@@ -32,6 +32,7 @@ export class Hud {
   }
   clear() {
     this._num = this._sub = this._hint = this._gauge = this._tries = this._combo = null; this._rush = -1;
+    this.sayAt(null);
     this.numEl.textContent = ''; this.subEl.textContent = ''; this.sayEl.innerHTML = ''; this.ladEl.innerHTML = '';
     this.hintEl.classList.remove('on'); this.gaugeEl.classList.remove('on', 'needle'); this.triesEl.innerHTML = ''; this.eventEl.innerHTML = '';
     this.comboEl.classList.remove('on');
@@ -72,6 +73,8 @@ export class Hud {
     this.sayEl.appendChild(d);
     setTimeout(() => d.remove(), dur * 1000);
   }
+  // where the words come up, as a share of the height (null: the usual place)
+  sayAt(y = null) { if (y !== this._sayAt) { this._sayAt = y; this.sayEl.style.top = y == null ? '' : `${y * 100}%`; } }
   combo(n) {
     if (n === this._combo) return;
     this._combo = n;

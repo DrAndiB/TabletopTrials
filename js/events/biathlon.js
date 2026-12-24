@@ -214,6 +214,7 @@ class Biathlon extends LoungeStage {
     }
     sound.setLoop('hiss', live && me.st !== 'shoot' ? clamp(me.v / 300, 0, 0.24) : 0, 1400 + me.v * 20);
     hud.rush(P === 'race' && me.st === 'ski' ? clamp(this.flow * 0.5 + (me.v - 62) / 30, 0, 0.7) : 0);
+    hud.sayAt(P === 'race' && me.st === 'shoot' ? 0.45 : null);      // not over the caps
     this.camera(real, tt);
   }
 
@@ -250,7 +251,7 @@ class Biathlon extends LoungeStage {
     if (P === 'race' && me.st === 'pen') { this.view({ x: PEN.x + 3 + (h.x - PEN.x) * 0.35, y: 3, z: PEN.z + 8, yaw: -0.45, pitch: 0.42, w: 44, fov: 36 }, { all: 3.5, yaw: 5 }, dt); this.ctx.R.setFocus(0.45, 0.5, 0.8); return; }
     if (P === 'race' && me.st === 'shoot') {
       const mid = this.targets[me.i][2];
-      this.view({ x: mid.x, y: mid.y - 7.5, z: mid.z, yaw: 0, pitch: 0.24, w: 21, fov: 34 }, { all: 5, x: 6 }, dt);
+      this.view({ x: mid.x, y: mid.y - 7.5, z: mid.z, yaw: 0, pitch: 0.24, w: 24, fov: 34 }, { all: 5, x: 6 }, dt);
       this.ctx.R.setFocus(0.45, 0.45, 0.8); return;
     }
     const ry = me.holder.rotation.y, dx = Math.cos(ry), dz = -Math.sin(ry), yaw = Math.atan2(-dx, -dz);

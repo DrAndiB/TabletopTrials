@@ -62,6 +62,8 @@ export function paintedFlagTexture(code, width = 256, seed = 1) {
     const t = TX.toTexture(paintedFlagCanvas(code, width, { seed }), { wrap: false });
     t.userData.shared = true;
     flagTexCache.set(key, t);
+    // a room uses a handful; the oldest go, so that a long session does not fill the memory with flags
+    if (flagTexCache.size > 24) { const [k, old] = flagTexCache.entries().next().value; old.dispose(); flagTexCache.delete(k); }
   }
   return flagTexCache.get(key);
 }

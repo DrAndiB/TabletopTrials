@@ -124,7 +124,7 @@ export class GameRenderer {
     this.target = new THREE.Vector3();
 
     const pm = new THREE.PMREMGenerator(r);
-    this.envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.envRT = pm.fromScene(new RoomEnvironment(), 0.04); this.envTex = this.envRT.texture;
     pm.dispose();
     this.scene.environment = this.envTex;
 
@@ -308,10 +308,10 @@ export class GameRenderer {
       else if (o.material.color) o.material.color.multiply(wall);
     });
     const pm = new THREE.PMREMGenerator(this.renderer);
-    const tex = pm.fromScene(env, 0.04).texture;
+    const rt = pm.fromScene(env, 0.04), tex = rt.texture;
     pm.dispose();
     env.dispose();
-    if (this.envTex) this.envTex.dispose();
+    this.envRT?.dispose(); this.envRT = rt;       // the target, not just its texture, or it stays on the graphics card
     this.envTex = tex;
     this.scene.environment = tex;
   }
