@@ -120,3 +120,9 @@ def fuzz(p, n, size, w=.075, lean=.95, k=(.88, 1.12), where=None):      # short 
 
 def ring(pts, r, mat, n=7): return tube(pts, r, mat, n, True)
 def hoop(c, rx, rz, r, mat, n=28, m=7, y=lambda t: 0): return tube([(c[0] + rx * math.cos(t), c[1] + y(t), c[2] + rz * math.sin(t)) for t in np.linspace(0, TAU, n + 1)[:-1]], r, mat, m, True)
+
+
+# ------------------------------------------------------------------ soft furnishings
+def cushion(f, a, b, h, n=6.):      # field of a stuffed cushion lying flat, middle at the origin: full in the middle, thin at the seam
+    s = ((np.abs(f.X) / a) ** n + (np.abs(f.Z) / b) ** n) ** (1 / n); return np.maximum((np.abs(f.Y) - h * (.07 + .93 * np.clip(1 - s ** 2.6, 0, 1) ** .52)) * .6, (s - 1) * min(a, b) * .8)
+def piping(a, b, r, mat, n=6., m=56): e = 2 / n; return ring([(a * np.sign(math.cos(t)) * abs(math.cos(t)) ** e, 0, b * np.sign(math.sin(t)) * abs(math.sin(t)) ** e) for t in np.arange(m) / m * TAU], r, mat, 6)

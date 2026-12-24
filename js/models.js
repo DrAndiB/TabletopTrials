@@ -52,10 +52,18 @@ export function model(path) {
 // (aMat.x: strength / 4), 26 stone, 28 weathered wood along X, 29 sand, 30 gingerbread, 31 icing and snow, 32 sugar,
 // 33 fur and wool, 35 toy wood along X, 36 toy wood upright, 37 needles, 39 cork, 40 leather, 41 fur in the instance's
 // colour, 42 the same, lighter, 43 painted wood, 44 toy wood along X in the instance's colour, 45 cardboard,
-// 46 knitted wool, 47 knitted wool in the instance's colour, 48 toy wood upright in the instance's colour.
+// 46 knitted wool, 47 knitted wool in the instance's colour, 48 toy wood upright in the instance's colour, 49 floorboards
+// along X in the instance's colour, 50 woven cloth and velvet, 51 the same in the instance's colour; 10 crumb, 11 citrus
+// peel, 12 baked crust, 13 banana, 14 apple, 27 terracotta, 34 dinosaur skin.
 // The surfaces as pieces of shader: [[codes], relief height at p] and [[codes], change of the colour `own`]. A material
 // only gets those that its objects use: all of them together would take Windows browsers many seconds to compile.
 const RELIEF = [
+  [[10], `h = -0.05 * smoothstep(0.42, 0.08, pits(p * 2.6)) - 0.03 * smoothstep(0.45, 0.1, pits(p * 5.5)) + 0.02 * vnoise(p * 4.0);`],
+  [[11], `h = -0.020 * smoothstep(0.5, 0.05, pits(p * 4.6));`],
+  [[12], `h = 0.05 * vnoise(p * vec3(1.4, 3.5, 1.4)) + 0.02 * vnoise(p * 6.0);`],
+  [[27], `h = 0.022 * vnoise(p * 5.0) - 0.008 * smoothstep(0.30, 0.10, pits(p * 2.9));`],
+  [[34], `h = -0.030 * smoothstep(0.20, 0.55, pits(p * 1.5)) + 0.010 * vnoise(p * 7.0);`],
+  [[50, 51], `h = 0.022 * vnoise(p * 7.0) + 0.05 * vnoise(p * 0.8);`],
   [[26], `h = 0.05 * vnoise(p * 2.6) + 0.018 * vnoise(p * 8.0);`],
   [[39], `h = 0.02 * vnoise(p * 6.0) - 0.07 * smoothstep(0.32, 0.10, pits(p * 1.6));`],
   [[28], `h = 0.045 * vnoise(p * vec3(0.5, 8.0, 8.0)) - 0.04 * smoothstep(0.72, 0.80, vnoise(p * vec3(0.10, 6.0, 6.0) + 9.0));`],
@@ -67,6 +75,24 @@ const RELIEF = [
   [[46, 47], `h = 0.045 * knit(p);`],
 ];
 const TINT = [
+  [[10], `own *= 1.0 - nearby * (0.42 * smoothstep(0.40, 0.10, pits(vObj * 2.6)) + 0.25 * smoothstep(0.42, 0.12, pits(vObj * 5.5)));`],
+  [[11], `own *= 1.0 - 0.12 * nearby * smoothstep(0.4, 0.1, pits(vObj * 4.6));`],
+  [[12], `own *= 1.0 + 0.30 * (vnoise(vObj * vec3(1.4, 3.5, 1.4)) - 0.5) + 0.22 * nearby * (vnoise(vObj * 6.0) - 0.5);`],
+  [[13], `{ float f = smoothstep(0.30, 0.16, pits(vObj * 1.7) + 0.30 * vnoise(vObj * 5.0)) * smoothstep(0.35, 0.60, vnoise(vObj * 0.6 + 3.0)); own = mix(own, vec3(0.12, 0.055, 0.02), 0.75 * f * nearby); }`],
+  [[14], `own = mix(own, vec3(0.80, 0.55, 0.25), 0.55 * nearby * smoothstep(0.20, 0.10, pits(vObj * 2.2)));`],
+  [[27], `own *= 0.86 + 0.26 * vnoise(vWp * 0.8) + nearby * (0.22 * (vnoise(vWp * 5.5) - 0.5) - 0.12 * smoothstep(0.30, 0.12, pits(vWp * 2.9)));`],
+  [[34], `own *= 0.92 + 0.14 * vnoise(vObj * 0.9) - 0.16 * nearby * smoothstep(0.34, 0.60, pits(vObj * 1.5));`],
+  // every board is cut from another place in the tree: its colour says which
+  [[49], `{ vec3 g = vWp;
+            #ifdef USE_COLOR
+              g += vec3(733.0, 0.0, 311.0) * fract(dot(vColor.rgb, vec3(91.7, 37.3, 61.1)));
+            #endif
+            float w = vnoise(vec3(g.x * 0.016, 1.0, g.z * 0.16)), far = 1.0 - smoothstep(0.25, 0.9, px);
+            float ring = 0.5 + 0.5 * sin((w * 9.0 + g.z * 0.22) * 6.2831), streak = vnoise(vec3(g.x * 0.07, 5.0, g.z * 2.6));
+            float pore = smoothstep(0.66, 0.86, vnoise(vec3(g.x * 0.30, 9.0, g.z * 9.0)));
+            own *= 0.92 + far * (0.16 * (ring * ring - 0.4) + 0.20 * (streak - 0.5)) - nearby * 0.30 * pore; }`],
+  [[50, 51], `{ float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+            own *= 0.86 + 0.18 * vnoise(vObj * 0.22) + nearby * 0.22 * (vnoise(vObj * 7.0) - 0.5) + 0.45 * rim * rim * rim; }`],
   [[20], `{ gleam = own * vMat.x * 4.0; own *= 0.05; }`],
   [[26], `own *= 0.84 + 0.30 * vnoise(vWp * 0.9) + nearby * (0.30 * (vnoise(vWp * 6.0) - 0.5) - 0.16 * smoothstep(0.30, 0.12, pits(vWp * 1.9)));`],
   [[39], `own *= (0.78 + 0.36 * vnoise(vObj * 1.2)) * (1.0 + nearby * (0.36 * (vnoise(vObj * 6.0) - 0.5) - 0.62 * smoothstep(0.32, 0.12, pits(vObj * 1.6))));`],
@@ -86,7 +112,7 @@ const TINT = [
   [[45], `own *= 0.93 + 0.10 * vnoise(vObj * vec3(0.30, 0.30, 0.30)) + nearby * 0.06 * (vnoise(vObj * vec3(9.0, 1.4, 9.0)) - 0.5);`],
   [[46, 47], `own *= mix(0.92, 0.72 + 0.36 * knit(vObj), nearby);`],
 ];
-const INSTANCE = [1, 2, 30, 32, 37, 41, 42, 44, 47, 48], LIGHTER = [2, 42];
+const INSTANCE = [1, 2, 30, 32, 37, 41, 42, 44, 47, 48, 49, 51], LIGHTER = [2, 42];
 
 export class ModelMaterial extends THREE.MeshPhysicalMaterial {
   // matte: for objects without any lacquer: looks the same and costs a good part less per pixel
@@ -150,7 +176,7 @@ export class ModelMaterial extends THREE.MeshPhysicalMaterial {
           if (${is(LIGHTER)}) own *= mix(vColor.rgb, vec3(1.0), 0.45);
           else if (${is(INSTANCE)}) own *= vColor.rgb;
         #endif
-        if (kind >= 20) {
+        if (kind >= 10) {
           ${pick(TINT)}
         }
         diffuseColor.rgb = own;`)
