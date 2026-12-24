@@ -34,7 +34,7 @@ export class Game {
     this.competitors = list.map((c, i) => ({ ...c, index: i, human: c === me, flag: flagURL(c.code, 72) }));
     this.kit = makeKit({ scene: this.R.scene, quality: this.R.quality, seed });
     this.sound.setScene?.(def.id);
-    await loadModels('figurine', 'hats', 'crowd', ...(def.models || []));
+    await loadModels('figurine', 'hats', 'crowd', 'gear', ...(def.models || []));
     this.ev = def.create(this.makeContext({ lv, seed, attract, easy }));
     await this.ev.build();
     if (attract) { this.state = 'attract'; this.ev.phase = 'attract'; } else { this.state = 'ready'; this.ev.reset(); }

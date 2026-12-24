@@ -201,7 +201,7 @@ export class PlayroomStage extends Play {
     this.crowd = crowd(g, spots, 61);
     const comps = this.ctx.competitors;
     [[-70, -40], [20, -46], [60, 30]].forEach(([x, z], k) => {
-      const b = banner(comps[k % comps.length].code, 14, { seed: 50 + k });
+      const b = banner(comps[k % comps.length].code, 14, { M: K.M, seed: 50 + k });
       b.position.set(x, 0, z); b.rotation.y = k === 2 ? -2.6 : 0.2;
       g.add(b);
     });

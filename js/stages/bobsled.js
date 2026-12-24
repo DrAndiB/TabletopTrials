@@ -232,7 +232,7 @@ export class AtticStage extends Play {
     this.crowd = crowd(g, spots, 71);
     [[this.track.finishS + 20, -1], [this.track.finishS - 50, 1]].forEach(([s, sd], k) => {
       const a = this.frameAt(s);
-      const b = banner(competitors[k % competitors.length].code, 16, { seed: 40 + k });
+      const b = banner(competitors[k % competitors.length].code, 16, { M: K.M, seed: 40 + k });
       b.position.set(a.c.x + a.r.x * sd * (RT + 8), 0, a.c.z + a.r.z * sd * (RT + 8)); b.rotation.y = ry + (sd > 0 ? Math.PI : 0);
       g.add(b);
     });

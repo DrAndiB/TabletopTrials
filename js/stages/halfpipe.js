@@ -211,7 +211,7 @@ export class GarageStage extends Play {
     // the crowd: tin robots and action figures, lights blinking on their heads
     this.crowd = robotCrowd(K.group, spots, 37);
     [[LEN + 14, -50], [LEN + 14, 50]].forEach(([x, z], k) => {
-      const b = banner(competitors[k % competitors.length].code, 16, { seed: 20 + k });
+      const b = banner(competitors[k % competitors.length].code, 16, { M: K.M, seed: 20 + k });
       b.position.set(x, 0, z); b.rotation.y = -Math.PI / 2;
       K.group.add(b);
     });

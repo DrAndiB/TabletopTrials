@@ -5,10 +5,12 @@ import { crowd } from '../crowds.js';
 import { Figurine, POSES } from '../figurine.js';
 import { banner, letterBlock, crayon } from '../props.js';
 import { Particles } from '../fx.js';
-import { sunbeams, bakeStatic } from '../venues.js';
+import { sunbeams, bakeStatic, daySky } from '../venues.js';
+import { S } from '../dressing.js';
 import { Play, closeRoom } from '../play.js';
 import { clamp, lerp, rng } from '../util.js';
 
+export const HALL_SETS = ['living', 'toys', 'attic'];
 export const FINISH = 300;          // track length (cm of floor)
 export const LANE = 11;             // lane width
 const TRACK_X0 = -40, TRACK_X1 = 360, TRACK_Z = 28;
@@ -32,7 +34,8 @@ export class HallStage extends Play {
     this.buildStands(K, competitors);
     this.buildWall(K);
     // the far end of the hall (a window with the garden behind it), the wall opposite, and the one behind the start
-    closeRoom(K, [{ x: 470, z: 20, ry: -Math.PI / 2, w: 230, window: [84, 74, 92] }, { x: 160, z: 112, ry: Math.PI, w: 640 }, { x: -150, z: 20, ry: Math.PI / 2, w: 230 }], { color: 0xd3dfc8 });
+    closeRoom(K, [{ x: 470, z: 20, ry: -Math.PI / 2, w: 230, window: [84, 74, 92], view: daySky(8) }, { x: 160, z: 112, ry: Math.PI, w: 640 }, { x: -150, z: 20, ry: Math.PI / 2, w: 230 }], { paper: this.paper });
+    this.furnish(K);
     this.buildForeground(K);
     this.buildFinish(K);
     this.particles = new Particles(g, 700);
@@ -50,7 +53,7 @@ export class HallStage extends Play {
       blocks.push({ x: -4.2, y: 0.6, z: z + 0.65, color: c.paint.shirt }, { x: -6.0, y: 0.6, z: z - 0.65, color: c.paint.shirt });
     });
     this.me = this.runners.find((ru) => ru.me);
-    K.instances(new K.RoundedBoxGeometry(1.4, 1.2, 1.1, 2, 0.18), K.plastic(0xffffff, 0.3), blocks, { colors: true });
+    K.M.many('gear/startblock', blocks);
   }
 
   // everything in the hall that moves by itself
@@ -68,16 +71,7 @@ export class HallStage extends Play {
   }
 
   buildFloor(K) {
-    const T = K.TX.woodTextures({ size: 1024, planks: 4, base: 0xa87650, dark: 0x6f4a2d, light: 0xc99c6c, seed: 21, ringFreq: 12, roughBase: 0.55, lacquer: 0.3, grainContrast: 0.8 });
-    const geo = new THREE.PlaneGeometry(900, 420, 1, 1);
-    geo.rotateX(-Math.PI / 2);
-    // planks run along the track (x): u across the boards (z), v along them (x)
-    const pos = geo.attributes.position, uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getZ(i) / 58, pos.getX(i) / 150);
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ ...T, roughness: 0.66, envMapIntensity: 0.35 }));
-    m.position.set(160, 0, -40);
-    m.receiveShadow = true;
-    K.group.add(m);
+    K.M.boards({ x0: -150, x1: 470, z0: -86, z1: 112, w: 9.4, len: 150, colors: [0xa87650, 0xa06d47, 0xb07f55, 0x996642, 0xa97148], seed: 21 });
   }
 
   // the chalk track: lane lines, start and finish, numbers and doodles drawn into one long texture
@@ -171,26 +165,20 @@ export class HallStage extends Play {
     K.group.add(m);
     // a few sticks of chalk and the chalk box by the start
     const sticks = [];
-    for (let i = 0; i < 7; i++) sticks.push({ x: -24 + i * 1.6 + this.r() * 0.5, y: 0.45, z: 30 + this.r() * 3, ry: this.r() * 3, rz: Math.PI / 2, color: ['#ffffff', '#ffd1dc', '#c9e7ff', '#fff3b0', '#ffffff'][i % 5] });
-    K.instances(new THREE.CylinderGeometry(0.45, 0.45, 4.2, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), sticks, { colors: true });
-    const box = new THREE.Mesh(new K.RoundedBoxGeometry(11, 2.6, 6, 2, 0.3), K.paint(0x2f6fe0));
-    box.position.set(-16, 1.3, 36); box.rotation.y = 0.2; box.castShadow = true; box.receiveShadow = true;
-    K.group.add(box);
+    for (let i = 0; i < 7; i++) sticks.push({ x: -24 + i * 1.6 + this.r() * 0.5, y: 0.44, z: 30 + this.r() * 3, ry: this.r() * 3, color: ['#ffffff', '#ffd1dc', '#c9e7ff', '#fff3b0', '#ffffff'][i % 5] });
+    K.M.many('gear/chalk', sticks);
+    K.M.place('gear/chalkbox', -16, 0, 36, { ry: 0.2, color: 0x2f6fe0 });
     K.contact(-16, 36, 7, 4.5, 0.35, 0.2);
   }
 
-  // a shoebox front: its colour, a lid band, the brand and a little shoe
-  shoeboxTexture(K, seed, label, body, lid) {
-    const c = K.TX.makeCanvas(512, 256), g = c.getContext('2d');
-    const r = rng(seed);
-    g.fillStyle = body; g.fillRect(0, 0, 512, 256);
-    g.fillStyle = lid; g.fillRect(0, 0, 512, 46);
-    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, 46, 512, 6);
-    const ink = ['#2b2b30', '#a5683a'].includes(body) ? '#f7f2e8' : '#2b2622';
-    g.fillStyle = ink; g.font = '58px "Lilita One", Impact, sans-serif'; g.textAlign = 'center';
-    g.fillText(label, 300, 172);
+  // what is printed on the front of a shoebox: the brand and a little shoe
+  shoeboxPrint(K, seed, label, body, lid) {
+    const c = K.TX.makeCanvas(512, 128), g = c.getContext('2d'), r = rng(seed);
+    const ink = ['#2b2b30', '#a5683a', '#2f6fe0', '#2fae5a'].includes(body) ? '#f7f2e8' : '#2b2622';
+    g.fillStyle = ink; g.font = '76px "Lilita One", Impact, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText(label, 150, 68);
     // a trainer in profile
-    g.save(); g.translate(92 + r() * 10, 150); g.scale(1.25, 1.25);
+    g.save(); g.translate(76, 66 + r() * 6); g.scale(1.5, 1.5);
     g.fillStyle = lid; g.strokeStyle = ink; g.lineWidth = 4;
     g.beginPath(); g.moveTo(-40, 20); g.lineTo(-40, -6); g.quadraticCurveTo(-36, -24, -18, -24); g.lineTo(-6, -8); g.quadraticCurveTo(24, -6, 40, 8); g.lineTo(40, 20); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = ink; g.fillRect(-42, 16, 84, 6);
@@ -203,20 +191,15 @@ export class HallStage extends Play {
     const g = K.group;
     // the stands: shoeboxes from the hall cupboard, each with its lid on
     const BOXES = [['RUN', '#e9e4da', '#d9472b'], ['KICKS', '#2f6fe0', '#f2c230'], ['SIZE 34', '#f6a33a', '#2b2622'], ['SLIPPERS', '#f2a7c0', '#ffffff'], ['WELLIES', '#2fae5a', '#f7f2e8'], ['ZOOM', '#2b2b30', '#7be495'], ['SANDALS', '#7fd0e6', '#ef7d2c'], ['BOOTS', '#a5683a', '#f2e3c4']];
-    const boxMats = BOXES.map(([l, body, lid], i) => {
-      const side = new THREE.MeshStandardMaterial({ color: body, roughness: 0.75 });
-      return { side, top: new THREE.MeshStandardMaterial({ color: lid, roughness: 0.7 }), front: new THREE.MeshStandardMaterial({ map: this.shoeboxTexture(K, 50 + i, l, body, lid), roughness: 0.75 }) };
-    });
-    const spots = [];
+    const prints = BOXES.map(([l, body, lid], i) => new THREE.MeshStandardMaterial({ map: this.shoeboxPrint(K, 50 + i, l, body, lid), roughness: 0.8, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const spots = [], cards = [];
     const addBox = (x0, x1, z, d, h, mi) => {
-      const w = x1 - x0;
-      const geo = new THREE.BoxGeometry(w, h, d);
-      const bm = boxMats[mi % boxMats.length];
-      const m = new THREE.Mesh(geo, [bm.side, bm.side, bm.top, bm.side, bm.front, bm.side]);
-      m.position.set((x0 + x1) / 2, h / 2, z);
-      m.castShadow = true; m.receiveShadow = true;
-      g.add(m);
-      K.contact((x0 + x1) / 2, z, w * 0.56, d * 0.75, 0.35);
+      const w = x1 - x0, x = (x0 + x1) / 2, [, body, lid] = BOXES[mi % BOXES.length], lh = Math.min(2.2, h * 0.34);
+      cards.push({ geo: K.M.box(w - 0.7, h - 0.3, d - 0.7, 0.12), color: parseInt(body.slice(1), 16), rough: 0.75, code: S.card, pos: [x, (h - 0.3) / 2, z] });
+      cards.push({ geo: K.M.box(w, lh, d, 0.16), color: parseInt(lid.slice(1), 16), rough: 0.7, code: S.card, pos: [x, h - lh / 2, z] });
+      const ph = (h - lh) * 0.92, p = new THREE.Mesh(new THREE.PlaneGeometry(ph * 4, ph), prints[mi % prints.length]);
+      p.position.set(x0 + 2 + ph * 2 + (w - 4 - ph * 4) * (mi % 3) / 2, (h - lh) / 2, z + d / 2 - 0.33); p.receiveShadow = true; g.add(p);
+      K.contact(x, z, w * 0.56, d * 0.75, 0.35);
       return { x0, x1, h, z };
     };
     const front = [], back = [];
@@ -239,12 +222,13 @@ export class HallStage extends Play {
       }
       bannerSpots.push({ x: b.x1 - 4, y: b.h });
     }
+    K.M.build(cards);
     this.crowd = crowd(g, spots, 7);
     // the competitors' banners, near the start and the finish
     const codes = competitors.map((c) => c.code);
     const near = bannerSpots.filter((s) => s.x > -60 && s.x < 60).concat(bannerSpots.filter((s) => s.x > FINISH - 70 && s.x < FINISH + 70));
     near.forEach((s, k) => {
-      const b = banner(codes[k % codes.length], 13, { seed: k + 1 });
+      const b = banner(codes[k % codes.length], 13, { M: K.M, seed: k + 1 });
       b.position.set(s.x, s.y, -45);
       b.rotation.y = (this.r() - 0.5) * 0.25;
       g.add(b);
@@ -260,6 +244,7 @@ export class HallStage extends Play {
     w.fillStyle = '#e8eedf'; w.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 4; i++) { w.fillStyle = '#c9d8bf'; w.fillRect(i * 64 + 8, 0, 22, 256); w.fillStyle = 'rgba(255,255,255,0.5)'; w.fillRect(i * 64 + 40, 0, 4, 256); }
     for (let y = 16; y < 256; y += 48) for (let x = 0; x < 4; x++) { w.fillStyle = 'rgba(178,140,96,0.5)'; w.beginPath(); w.arc(x * 64 + 49, y + (x % 2) * 24, 3.5, 0, Math.PI * 2); w.fill(); }
+    this.paper = K.TX.toTexture(wc, { wrap: true });
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(1000, 170), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(wc, { repeat: [16, 2.6] }), roughness: 0.95 }));
     wall.position.set(160, 85, ZW); wall.receiveShadow = true; g.add(wall);
     // white panelling up to a dado rail, with raised panels
@@ -291,47 +276,6 @@ export class HallStage extends Play {
     fan.position.set(0, DOOR.h + 3, 0.6); door.add(fan);
     const fanRim = new THREE.Mesh(new THREE.TorusGeometry(DOOR.w / 2 + 1.5, 1.6, 8, 32, Math.PI), white); fanRim.position.set(0, DOOR.h + 3, 1); door.add(fanRim);
     this.beams = sunbeams(g, { from: [DOOR.x, DOOR.h + 14, ZW + 3], dir: SUN.map((v) => -v), length: 190, width: 16, n: 3, spread: 15, opacity: 0.11 });
-    // a doormat and a welly boot or two by the door
-    const mc = K.TX.makeCanvas(256, 128), m2 = mc.getContext('2d');
-    m2.fillStyle = '#b5874f'; m2.fillRect(0, 0, 256, 128); m2.strokeStyle = '#6e4a2a'; m2.lineWidth = 10; m2.strokeRect(10, 10, 236, 108);
-    m2.fillStyle = '#4a2f1a'; m2.font = '40px "Lilita One", Impact, sans-serif'; m2.textAlign = 'center'; m2.fillText('HELLO', 128, 80);
-    const mat = new THREE.Mesh(new K.RoundedBoxGeometry(50, 1.2, 26, 2, 0.5), [0, 1, 2, 3, 4, 5].map((k) => k === 2 ? K.std({ map: K.TX.toTexture(mc, { wrap: false }), roughness: 1 }) : K.std({ color: 0x8a6238, roughness: 1 })));
-    mat.position.set(DOOR.x, 0.6, ZW + 18); mat.receiveShadow = true; g.add(mat);
-    // coats and a scarf on a row of hooks
-    const hookRail = new THREE.Mesh(new K.RoundedBoxGeometry(120, 5, 2.4, 2, 0.8), K.std({ color: 0x9a6a42, roughness: 0.6 })); hookRail.position.set(90, 118, ZW + 1.4); hookRail.castShadow = true; g.add(hookRail);
-    const coatM = K.felt(0xffffff, { vertexColors: true });
-    const coat = (x, col, len, tilt) => {
-      const geo = K.merge([
-        { geo: new K.RoundedBoxGeometry(24, len, 7, 3, 3), color: col, pos: [0, -len / 2 - 2, 0] },
-        { geo: new K.RoundedBoxGeometry(7, len * 0.75, 6, 3, 2.6), color: col, pos: [-13, -len * 0.42 - 2, 0.6], rot: [0, 0, 0.12] },
-        { geo: new K.RoundedBoxGeometry(7, len * 0.75, 6, 3, 2.6), color: col, pos: [13, -len * 0.42 - 2, 0.6], rot: [0, 0, -0.12] },
-        { geo: new THREE.SphereGeometry(7, 14, 10).scale(1.1, 0.8, 0.7), color: col, pos: [0, 0, 1.5] },
-        { geo: new THREE.CylinderGeometry(0.7, 0.7, 4, 6), color: 0xf2e3c4, pos: [0, -len * 0.3, 3.8], rot: [Math.PI / 2, 0, 0] },
-        { geo: new THREE.CylinderGeometry(0.7, 0.7, 4, 6), color: 0xf2e3c4, pos: [0, -len * 0.55, 3.8], rot: [Math.PI / 2, 0, 0] },
-      ]);
-      const m = new THREE.Mesh(geo, coatM);
-      m.position.set(x, 116, ZW + 5); m.rotation.z = tilt; m.castShadow = true; m.receiveShadow = true; g.add(m);
-    };
-    coat(52, 0xf2c230, 50, 0.04); coat(92, 0x2f4f7a, 58, -0.03); coat(130, 0xd9472b, 46, 0.06);
-    const sc = K.TX.makeCanvas(32, 128), s2 = sc.getContext('2d');
-    for (let y = 0; y < 128; y += 16) { s2.fillStyle = (y / 16) % 2 ? '#f7f2e8' : '#7a3fb0'; s2.fillRect(0, y, 32, 16); }
-    const scarf = new THREE.Mesh(new K.RoundedBoxGeometry(6, 60, 1.6, 2, 0.6), K.felt(0xffffff, { map: K.TX.toTexture(sc, { wrap: false }) }));
-    scarf.position.set(72, 88, ZW + 4); scarf.rotation.z = 0.05; scarf.castShadow = true; g.add(scarf);
-    // wellies and trainers along the skirting
-    const wellyM = K.plastic(0xffffff, 0.35, { vertexColors: true });
-    const welly = (x, col, ry) => {
-      const geo = K.merge([
-        { geo: new THREE.CylinderGeometry(5.6, 5, 24, 20), color: col, pos: [0, 15, 0] },
-        { geo: new K.RoundedBoxGeometry(18, 7, 11, 3, 3), color: col, pos: [4, 3.5, 0] },
-        { geo: new THREE.CylinderGeometry(5.9, 5.9, 2, 20), color: 0x2b2622, pos: [0, 26.5, 0] },
-      ]);
-      const m = new THREE.Mesh(geo, wellyM); m.position.set(x, 0, ZW + 12); m.rotation.y = ry; m.castShadow = true; g.add(m);
-    };
-    welly(40, 0x2fae5a, 0.3); welly(54, 0x2fae5a, 0.1); welly(118, 0xd9472b, -0.2); welly(131, 0xd9472b, 0.05);
-    // a radiator under the window-less wall, ribbed and white
-    const ribs = [];
-    for (let k = 0; k < 16; k++) ribs.push({ x: 196 + k * 3.4, y: 26, z: ZW + 5, sx: 2.6, sy: 34, sz: 5 });
-    K.instances(new K.RoundedBoxGeometry(1, 1, 1, 2, 0.3), white, ribs);
     // the kids' drawings, framed now, along the wall
     const kinds = ['sun', 'house', 'runner', 'rainbow', 'cat', 'flower'];
     const r = rng(9), frameMats = [0x2b2622, 0xd8b25e, 0xf7f2e8].map((c) => K.paint(c));
@@ -350,34 +294,10 @@ export class HallStage extends Play {
 
   // big toys passing in front (they sit low on screen, blurred by the tilt-shift)
   buildForeground(K) {
-    const g = K.group, r = this.r;
-    // striped rubber ball
-    const bc = K.TX.makeCanvas(256, 128), b = bc.getContext('2d');
-    const cols = ['#e23b2e', '#ffffff', '#2f6fe0', '#ffffff', '#f2c230', '#ffffff', '#2fae5a', '#ffffff'];
-    cols.forEach((col, i) => { b.fillStyle = col; b.fillRect(i * 32, 0, 32, 128); });
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(11, 40, 28), K.plastic(0xffffff, 0.25, { map: K.TX.toTexture(bc, { wrap: true }) }));
-    ball.position.set(75, 11, 52); ball.rotation.set(0.3, 0.5, 0.2);
-    ball.castShadow = true; ball.receiveShadow = true;
-    g.add(ball); K.contact(75, 52, 10, 10, 0.45);
-    // a stack of picture books
-    const bookCols = [0x3d7bd9, 0xe8c04a, 0xd2553f];
-    bookCols.forEach((col, i) => {
-      const bk = new THREE.Mesh(new K.RoundedBoxGeometry(26, 2.6, 19, 2, 0.4), K.paint(col, { roughness: 0.6, clearcoat: 0.2 }));
-      bk.position.set(170 + i * 1.5, 1.3 + i * 2.6, 44 + (i % 2) * 1.2); bk.rotation.y = 0.15 * (i - 1);
-      bk.castShadow = true; bk.receiveShadow = true;
-      g.add(bk);
-      const pages = new THREE.Mesh(new THREE.BoxGeometry(25, 2.0, 18.2), new THREE.MeshStandardMaterial({ color: 0xf7f2e4, roughness: 0.9 }));
-      pages.position.copy(bk.position); pages.position.x += 0.6; pages.rotation.y = bk.rotation.y;
-      g.add(pages);
-    });
-    K.contact(171, 45, 16, 12, 0.4);
-    // a xylophone
-    const bars = [];
-    const xc = ['#e23b2e', '#ef7d2c', '#f2c230', '#2fae5a', '#2f6fe0', '#6b4fc7', '#d84f9a'];
-    xc.forEach((col, i) => bars.push({ x: 248 + i * 3.2, y: 3.4, z: 48, sx: 2.6, sy: 0.7, sz: 12 - i * 0.9, color: col }));
-    K.instances(new K.RoundedBoxGeometry(1, 1, 1, 2, 0.2), K.paint(0xffffff, { roughness: 0.3, metalness: 0.2 }), bars, { colors: true });
-    for (const zz of [43.5, 52.5]) { const rail = new THREE.Mesh(new K.RoundedBoxGeometry(26, 3, 2, 2, 0.5), K.paint(0xd8a25e)); rail.position.set(258, 1.5, zz); rail.castShadow = true; g.add(rail); }
-    K.contact(258, 48, 15, 8, 0.4);
+    const g = K.group;
+    K.M.place('living/stripeball', 75, 11, 52, { rx: 0.3, ry: 0.5, rz: 0.2 }); K.contact(75, 52, 10, 10, 0.45);
+    K.M.bookStack({ x: 171, z: 44, n: 3, w: 26, d: 19, seed: 3, turn: 0.15 }); K.contact(171, 45, 16, 12, 0.4);
+    K.M.place('living/xylophone', 258, 0, 48); K.contact(258, 48, 15, 8, 0.4);
     // a little pyramid of letter blocks by the finish
     const lb = [['A', 'B', 'C', 'D', 'E', 'F'], ['G', 'O', 'L', 'D', 'W', 'I'], ['N', 'R', 'U', 'S', 'H', 'Y'], ['F', 'U', 'N', 'J', 'O', 'Y']];
     [[338, 2.8, 42, 0.2], [344.5, 2.8, 43, -0.15], [341, 8.4, 42.6, 0.4], [-48, 2.8, 40, 0.3]].forEach(([x, y, z, ry], i) => {
@@ -386,16 +306,39 @@ export class HallStage extends Play {
     });
     // a robot vacuum on its rounds, along the front of the hall
     const vac = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 3.4, 32), K.plastic(0x3a3d44, 0.4));
-    body.position.y = 1.9; body.castShadow = true; vac.add(body);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 7.6, 0.5, 32), K.plastic(0x6b7280, 0.25)); top.position.y = 3.7; vac.add(top);
-    const bump = new THREE.Mesh(new THREE.TorusGeometry(9, 0.6, 6, 24, Math.PI), K.plastic(0x1f2126, 0.5)); bump.rotation.set(Math.PI / 2, 0, -Math.PI / 2); bump.position.y = 1.8; vac.add(bump);
-    this.vacLed = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), new THREE.MeshBasicMaterial({ color: 0x7be495 })); this.vacLed.position.set(5, 4, 0); vac.add(this.vacLed);
+    K.M.place('living/vacuum', 0, 0, 0, { parent: vac });
+    this.vacLed = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), new THREE.MeshBasicMaterial({ color: 0x7be495 })); this.vacLed.position.set(4.6, 3.9, 0); vac.add(this.vacLed);
     g.add(vac);
     this.vac = { g: vac, x: -40, dir: 1, turn: 0 };
-    // crayons lying about and a sock
-    [[120, -30, 0.4], [124, -28, 1.2], [205, 31, 2.4], [-35, -30, 2.0]].forEach(([x, z, ry], i) => { const c = crayon(i * 2 + 1); c.position.set(x, 0.45, z); c.rotation.y = ry; g.add(c); });
-    void r;
+    // crayons lying about
+    [[120, -26, 0.4], [124, -24, 1.2], [205, 31, 2.4], [-35, -25, 2.0]].forEach(([x, z, ry], i) => crayon(K.M, i * 2 + 1, x, 0, z, ry));
+  }
+
+  // what stands along the walls: coats on their hooks, boots under them, a radiator, a table with a lamp, umbrellas by the door
+  furnish(K) {
+    const M = K.M, ZW = -86, hook = ZW + 6;
+    M.place('living/hookrail', 90, 118, ZW + 0.2);
+    M.many('living/coat', [{ x: 40, y: 117, z: hook, s: 0.86, color: 0xf2c230 }, { x: 101, y: 117, z: hook, color: 0x3a6296 }, { x: 140, y: 117, z: hook, s: 0.8, color: 0xd9472b }]);
+    M.place('living/scarf', 65, 117.5, hook + 2, { color: 0x7a3fb0 });
+    const pair = (x, z, d, o) => [{ x: x - d, z, ry: -1.45, ...o }, { x: x + d, z: z + 1.5, ry: -1.7, ...o }];
+    M.many('living/welly', [...pair(34, ZW + 11, 6.4, { color: 0x2fae5a }), ...pair(142, ZW + 11, 5.6, { s: 0.85, color: 0xd9472b }), ...pair(388, ZW + 11, 6.4, { color: 0x2f6fe0 })]);
+    M.many('living/trainer', [...pair(66, ZW + 13, 4.8, { color: 0x2f6fe0 }), ...pair(92, ZW + 12, 4.8, { color: 0xef7d2c }), ...pair(114, ZW + 13, 4.4, { s: 0.9, color: 0x8a55c9 })]);
+    M.place('living/radiator', 222, 0, ZW + 6.4); K.contact(222, ZW + 7, 32, 6, 0.3);
+    M.place('living/doormat', DOOR.x, 0, ZW + 18);
+    M.place('living/umbrellas', 306, 0, ZW + 15); K.contact(306, ZW + 15, 13, 13, 0.4);
+    // a hall table with a lamp and a globe; the teddy has the best seat
+    M.place('living/console', -62, 0, ZW + 15); K.contact(-62, ZW + 15, 48, 15, 0.4);
+    M.place('attic/lampold', -92, 42, ZW + 15, { scale: 1.7 }); M.place('toys/globe', -66, 42, ZW + 14, { ry: 0.4 });
+    M.place('attic/hatboxes', -36, 42, ZW + 14, { ry: 0.3, scale: 1.3 });
+    M.place('toys/teddy', 184, 0.6, ZW + 15, { ry: 0.25 }); K.contact(184, ZW + 15, 15, 13, 0.4);
+    // the far end: a window with curtains, a long-case clock and a big plant
+    const X = 470;
+    M.many('living/curtain', [-1, 1].map((k) => ({ x: X - 5, y: 73, z: 20 + k * 54, ry: -Math.PI / 2, sx: 1, sy: 0.86, sz: 1, color: 0xd9573f })));
+    M.build([{ geo: new THREE.CylinderGeometry(1.2, 1.2, 150, 12), color: 0xd8b25e, rough: 0.3, metal: 1, pos: [X - 5.2, 139, 20], rot: [Math.PI / 2, 0, 0] }, ...[-1, 1].map((k) => ({ geo: new THREE.SphereGeometry(2.4, 14, 10), color: 0xd8b25e, rough: 0.3, metal: 1, pos: [X - 5.2, 139, 20 + k * 76] }))]);
+    M.place('living/radiator', X - 6.4, 0, 20, { ry: -Math.PI / 2 });
+    M.place('attic/clock', X - 13, 0, -62, { ry: -Math.PI / 2 }); K.contact(X - 13, -62, 13, 17, 0.4);
+    M.place('living/monstera', X - 36, 0, 84, { ry: 0.8, scale: 1.05 }); K.contact(X - 36, 84, 16, 16, 0.45);
+    M.place('toys/trex', X - 22, 0, -22, { ry: -1.9 }); M.place('toys/drum', X - 20, 0, 52, { ry: 0.4 });
   }
 
   // block towers and the red wool finish tape

@@ -116,7 +116,7 @@ export class LivingRoomStage extends Play {
     this.pane = paneWindow(g, { x: wx, y: wy, z: WZ + 0.2, w: ww, h: wh, sky: snowSky(12), frame: 0xf6f2ea, snow: K.quality.grass > 0.5 ? 90 : 0, depth: 3 });
     this.winLights = new FairyLights(g, [[wx - 72, wy + 52, WZ + 4], [wx - 24, wy + 55, WZ + 4], [wx + 24, wy + 55, WZ + 4], [wx + 72, wy + 52, WZ + 4]], { sag: 5, per: 6, halo: 6, seed: 33 });
     // the Christmas tree in the corner, with a warm glow round it
-    this.tree = new ChristmasTree(g, { x: 262, z: -88, h: 100, seed: 6 });
+    this.tree = new ChristmasTree(K.M, g, { x: 262, z: -88, h: 100, seed: 6 });
     const glow = new THREE.PointLight(0xffb35c, 2600, 0, 2); glow.position.set(262, 60, -60); g.add(glow);
     // paper snowflakes on the window and the wall
     const fc = K.TX.makeCanvas(128), f = fc.getContext('2d');
@@ -513,7 +513,7 @@ export class LivingRoomStage extends Play {
     this.crowd = snowCrowd(g, spots, 23);
     const codes = competitors.map((c) => c.code);
     [[236, -56], [292, -52], [-40, -60], [100, -86]].forEach(([x, z], k) => {
-      const b = banner(codes[k % codes.length], 15, { seed: 40 + k });
+      const b = banner(codes[k % codes.length], 15, { M: K.M, seed: 40 + k });
       b.position.set(x, groundY(x, z), z); b.rotation.y = (this.r() - 0.5) * 0.3;
       g.add(b);
     });

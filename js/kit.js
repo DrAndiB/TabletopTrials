@@ -4,13 +4,17 @@ import * as THREE from '../vendor/three.bundle.js';
 import { RoundedBoxGeometry, BufferGeometryUtils } from '../vendor/three.bundle.js';
 import * as TX from './textures.js';
 import { rng, TAU } from './util.js';
+import { dressing } from './dressing.js';
 
 export function makeKit({ scene, quality, seed = 7 }) {
   const group = new THREE.Group();
   scene.add(group);
   const r = rng(seed);
 
+  let models = null;
   const kit = {
+    // the Blender models and what goes with them (js/dressing.js)
+    get M() { return models || (models = dressing(kit)); },
     THREE, TX, RoundedBoxGeometry, BufferGeometryUtils, group, quality, r, rng, TAU,
 
     add(obj, { cast = true, receive = true, parent = group } = {}) {

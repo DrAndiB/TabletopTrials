@@ -194,7 +194,7 @@ export class TableStage extends Play {
     // the crowd: boiled eggs in egg cups, some in knitted cosies
     this.crowd = eggCrowd(K.group, spots, 47);
     [[100, -48], [40, -50], [216, 10]].forEach(([x, z], k) => {
-      const b = banner(competitors[k % competitors.length].code, 12, { seed: 70 + k });
+      const b = banner(competitors[k % competitors.length].code, 12, { M: K.M, seed: 70 + k });
       b.position.set(x, 0, z); b.rotation.y = k === 2 ? -Math.PI / 2 : 0;
       K.group.add(b);
     });

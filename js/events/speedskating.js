@@ -265,6 +265,7 @@ export default {
   id: 'speedskating', name: 'Speed skating', season: 'Winter', better: 'lower',
   how: [{ g: 'slide', text: '<b>Slide</b> to move across the ice. The inside is the short way.' }, { g: 'hold', text: 'Tuck in <b>behind a rival</b>, then swing out: slingshot!' }],
   goal: 'Three laps, first over the line',
+  models: ['kitchen', 'home', 'xmas'],
   loading: 'Freezing the baking tray…',
   create: (ctx) => new SpeedSkating(ctx),
 };

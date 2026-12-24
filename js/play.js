@@ -139,17 +139,19 @@ export class Pacer {
 
 // The rest of a room: walls to close off the view a low camera gets. walls: [{ x, z, ry, w }], all `h` high,
 // in a soft paint colour with a white skirting board and a picture rail.
-export function closeRoom(K, walls, { h = 170, color = 0xd9e2cf, trim = 0xf7f2e8, skirt = 9 } = {}) {
+function view(K, sky, w, h) { const c = K.TX.makeCanvas(512, Math.round((512 * h) / w)); sky(c.getContext('2d'), c.width, c.height); return K.TX.toTexture(c, { wrap: false }); }
+export function closeRoom(K, walls, { h = 170, color = 0xd9e2cf, trim = 0xf7f2e8, skirt = 9, paper = null, tile = 62 } = {}) {
   const g = new THREE.Group(); K.group.add(g);
-  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.95 }), white = K.paint(trim, { roughness: 0.5 });
+  const paint = new THREE.MeshStandardMaterial(paper ? { map: paper, roughness: 0.95 } : { color, roughness: 0.95 }), white = K.paint(trim, { roughness: 0.5 });
   for (const w of walls) {
     const s = new THREE.Group(); s.position.set(w.x, w.y || 0, w.z); s.rotation.y = w.ry || 0; g.add(s);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w.w, h), paint); m.position.y = h / 2; m.receiveShadow = true; s.add(m);
+    if (paper) { const uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w.w) / tile, (uv.getY(i) * h) / tile); }
     if (skirt) { const b = new THREE.Mesh(new THREE.BoxGeometry(w.w, skirt, 2), white); b.position.set(0, skirt / 2, 1); b.receiveShadow = true; s.add(b); }
     const r = new THREE.Mesh(new THREE.BoxGeometry(w.w, 2.4, 1.6), white); r.position.set(0, h * 0.62, 0.8); s.add(r);
     if (w.window) {
       const [ww, wh, wy] = w.window;
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), new THREE.MeshBasicMaterial({ color: w.sky ?? 0xcfe9f7 })); glass.position.set(0, wy, 0.9); s.add(glass);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), new THREE.MeshBasicMaterial(w.view ? { map: view(K, w.view, ww, wh) } : { color: w.sky ?? 0xcfe9f7 })); glass.position.set(0, wy, 0.9); s.add(glass);
       for (const [bw, bh, bx, by] of [[ww + 8, 5, 0, wy + wh / 2], [ww + 12, 5, 0, wy - wh / 2], [5, wh, -ww / 2, wy], [5, wh, ww / 2, wy], [3, wh, 0, wy], [ww, 3, 0, wy]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 3), white); f.position.set(bx, by, 1.4); s.add(f); }
     }
   }

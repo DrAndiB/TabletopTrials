@@ -205,7 +205,7 @@ export class BowlStage extends Play {
     for (let k = 0; k < 5; k++) spots.push({ x: -50 + k * 12, y: 0, z: -40 - (k % 2) * 5, ry: 0.4, size: 11 });
     this.crowd = crowd(g, spots, 23);
     [[-40, -24], [100, 26]].forEach(([x, z], k) => {
-      const b = banner(competitors[k % competitors.length].code, 14, { seed: 30 + k });
+      const b = banner(competitors[k % competitors.length].code, 14, { M: K.M, seed: 30 + k });
       b.position.set(x, 0, z); b.rotation.y = k ? -0.7 : 0.3;
       g.add(b);
     });

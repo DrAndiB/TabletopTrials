@@ -7,7 +7,8 @@ import { banner } from '../props.js';
 import { Caustics, sunbeams, paneWindow, daySky } from '../venues.js';
 import { Particles } from '../fx.js';
 import { Play, closeRoom } from '../play.js';
-import { rng, makeNoise2D, TAU } from '../util.js';
+import { S, rugGeometry } from '../dressing.js';
+import { rng, TAU } from '../util.js';
 
 export const L = 150, W = 50;
 const T = 5;          // the tub inside: length, width; wall thickness
@@ -29,7 +30,6 @@ export class TubStage extends Play {
       envIntensity: 0.75, exposure: 1.0, background: 0xcfeaf2, shadowRadius: 4,
     });
     this.swimmers = [];
-    this.noise = makeNoise2D(71);
     this.buildRoom(K);
     this.buildTub(K);
     this.buildCrowd(K, competitors);
@@ -48,58 +48,31 @@ export class TubStage extends Play {
   buildRoom(K) {
     const g = K.group;
     const ZW = -W / 2 - T - 2;   // the back wall
-    // a black-and-white chequered floor
-    const fc = K.TX.makeCanvas(256), f = fc.getContext('2d');
-    f.fillStyle = '#b9b4aa'; f.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
-      f.fillStyle = (x + y) % 2 ? '#30353b' : '#f3efe6';
-      f.fillRect(x * 128 + 3, y * 128 + 3, 122, 122);
-    }
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 500).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(fc, { repeat: [45, 25] }), roughness: 0.32 }));
-    floor.position.set(L / 2, 0, 60); floor.receiveShadow = true; g.add(floor);
-    // mint subway tiles, a band of deep teal ones, white above the band
-    const subway = (base, grout, rows = 8) => {
-      const c = K.TX.makeCanvas(256), t = c.getContext('2d');
-      t.fillStyle = grout; t.fillRect(0, 0, 256, 256);
-      const h = 256 / rows;
-      for (let y = 0; y < rows; y++) for (let x = -1; x < 4; x++) {
-        const v = 0.93 + 0.07 * this.noise.noise(x * 3.1 + y, y * 2.7);
-        t.globalAlpha = v; t.fillStyle = base;
-        t.fillRect(x * 64 + (y % 2) * 32 + 2, y * h + 2, 60, h - 4);
-      }
-      t.globalAlpha = 1;
-      return c;
-    };
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(900, 200), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(subway('#cdeee4', '#a6cfc3'), { repeat: [56, 6] }), roughness: 0.22 }));
-    wall.position.set(L / 2, 100, ZW); wall.receiveShadow = true; g.add(wall);
-    const band = new THREE.Mesh(new THREE.PlaneGeometry(900, 8), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(subway('#2f8f83', '#1f6a61', 2), { repeat: [56, 1] }), roughness: 0.2 }));
-    band.position.set(L / 2, RIM + 46, ZW + 0.1); g.add(band);
+    const M = K.M;
+    // a black-and-white chequered floor; mint tiles on the wall with a band of deep teal ones
+    M.tiles({ floor: true, x0: -120, x1: 270, y0: ZW, y1: 180, z: 0, w: 10, h: 10, bond: 0, colorAt: (x, z, i, j) => ((i + j) % 2 ? 0x3a4047 : 0xf3efe6), grout: 0x9a958a, rough: 0.2, vary: 0.1, tilt: 0.004, gap: 0.3 });
+    const inWindow = (x, y) => Math.abs(x - WIN.x) < WIN.w / 2 - 6 && Math.abs(y - WIN.y) < WIN.h / 2 - 3;
+    M.tiles({ x0: -120, x1: 270, y0: 0, y1: 182, z: ZW, w: 13, h: 6.5, colorAt: (x, y) => (Math.abs(y - 87) < 4 ? 0x2f8f83 : 0xcdeee4), grout: 0x9cc7bb, rough: 0.14, vary: 0.12, seed: 8, skip: inWindow });
     // the window, the sun streaming in, a fern and a toy sailing boat on the sill
     this.pane = paneWindow(g, { x: WIN.x, y: WIN.y, z: ZW + 0.2, w: WIN.w, h: WIN.h, sky: daySky(5), depth: 3.2 });
-    const pot = new THREE.Mesh(K.lathe([[0.01, 0], [3.2, 0], [4.2, 6], [4.6, 6.6], [0.01, 6.6]], 20), K.paint(0xd8724a));
-    pot.position.set(WIN.x - WIN.w / 2 + 9, this.pane.sillY, ZW + 4); pot.castShadow = true; g.add(pot);
-    const leaves = [];
-    for (let k = 0; k < 11; k++) { const a = (k / 11) * TAU; leaves.push({ x: WIN.x - WIN.w / 2 + 9 + Math.cos(a) * 2.5, y: this.pane.sillY + 9, z: ZW + 4 + Math.sin(a) * 2.5, ry: -a, rz: 0.75 + (k % 3) * 0.2, s: 1, color: [0x4f9a4a, 0x6cb35a, 0x3d7f3f][k % 3] }); }
-    K.instances(new THREE.SphereGeometry(1.4, 8, 6).scale(1, 5, 0.35).translate(0, 4, 0), K.std({ color: 0xffffff, roughness: 0.6 }), leaves, { colors: true });
-    const boat = K.merge([
-      { geo: new K.RoundedBoxGeometry(10, 2.6, 3.6, 2, 1), color: 0xe23b2e },
-      { geo: new THREE.CylinderGeometry(0.25, 0.25, 9, 6), color: 0xd9b48a, pos: [0, 5.5, 0] },
-      { geo: new THREE.ConeGeometry(3.4, 7, 3).scale(1, 1, 0.12), color: 0xf7f4ee, pos: [1.6, 6, 0] },
-    ]);
-    const b = new THREE.Mesh(boat, K.plastic(0xffffff, 0.35, { vertexColors: true }));
-    b.position.set(WIN.x + WIN.w / 2 - 10, this.pane.sillY + 1.3, ZW + 4); b.rotation.y = 0.3; b.castShadow = true; g.add(b);
+    const sill = this.pane.sillY;
+    M.place('bath/pot', WIN.x - WIN.w / 2 + 10, sill, ZW + 6, { scale: 0.8 }); M.place('bath/geranium', WIN.x - WIN.w / 2 + 10, sill + 6.6, ZW + 6, { scale: 1.1 });
+    M.place('bath/yacht', WIN.x + WIN.w / 2 - 12, sill + 0.8, ZW + 5, { ry: 0.3, scale: 1.35 });
     this.beams = sunbeams(g, { from: [WIN.x, WIN.y, ZW + 2], dir: SUN.map((v) => -v), length: 170, width: 15, n: 3, spread: 17, opacity: 0.16 });
     // a striped towel on a rail by the far end, a shelf over the tub with a mirror above
-    const shelf = new THREE.Mesh(new K.RoundedBoxGeometry(L + 40, 2, 12, 2, 0.6), K.std({ color: 0xf7f4ee, roughness: 0.4 }));
-    shelf.position.set(L / 2, RIM + 30, -W / 2 - T + 4); shelf.castShadow = true; shelf.receiveShadow = true; g.add(shelf);
     this.shelfY = RIM + 31;
-    const tc = K.TX.makeCanvas(64, 128), t2 = tc.getContext('2d');
-    for (let y = 0; y < 128; y += 16) { t2.fillStyle = (y / 16) % 2 ? '#fff6ea' : '#ef6f6c'; t2.fillRect(0, y, 64, 16); }
-    t2.fillStyle = '#f7c948'; t2.fillRect(0, 60, 64, 6);
-    const towel = new THREE.Mesh(new K.RoundedBoxGeometry(26, 48, 2.5, 2, 1), K.felt(0xffffff, { map: K.TX.toTexture(tc, { wrap: false }) }));
-    towel.position.set(L + 46, 46, -W / 2 - T + 1); towel.castShadow = true; g.add(towel);
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 34, 10).rotateZ(Math.PI / 2), K.metal(0xd4aa5a, 0.25));
-    rail.position.set(L + 46, 70, -W / 2 - T + 2); g.add(rail);
+    const zs = -W / 2 - T + 4, brass = { color: 0xd8b25e, rough: 0.25, metal: 1 };
+    M.build([{ geo: M.box(L + 40, 2, 12, 0.5), color: 0xf7f4ee, rough: 0.4, pos: [L / 2, RIM + 30, zs] }, ...[-12, 26, 64, 102, 140, 162].map((x) => ({ geo: M.box(1.6, 5, 9, 0.5), pos: [x, RIM + 26.8, zs - 1.2], ...brass })),
+      { geo: new THREE.CylinderGeometry(0.8, 0.8, 40, 12), rot: [0, 0, Math.PI / 2], pos: [L + 46, 70, ZW + 6], ...brass }, ...[-19, 19].flatMap((x) => [{ geo: new THREE.CylinderGeometry(0.7, 0.7, 6, 10), rot: [Math.PI / 2, 0, 0], pos: [L + 46 + x, 70, ZW + 3], ...brass }, { geo: new THREE.CylinderGeometry(2.2, 2.2, 0.8, 18), rot: [Math.PI / 2, 0, 0], pos: [L + 46 + x, 70, ZW + 0.5], ...brass }])]);
+    M.place('home/towel', L + 46, 70, ZW + 6, { color: 0xef7f78 });
+    // bottles, cups, a brush and a sponge on the shelf
+    const at = (path, x, o = {}) => M.place(path, x, this.shelfY + (o.up || 0), zs + (o.dz || 0), o);
+    at('bath/shampoo', -6, { ry: 0.3 }); at('bath/pouf', 8, { up: 0.3, scale: 0.8 }); at('bath/stackcup', 22, { color: 0xf2c230 }); at('bath/stackcup', 22, { up: 5.6, scale: 0.84, color: 0x2fae5a }); at('bath/frog', 33, { ry: -1.2, scale: 1.1 });
+    at('bath/roll', 92, { scale: 0.95 }); at('bath/soapdish', 140, { scale: 0.72 }); at('bath/soap', 140, { up: 2.6, scale: 0.75 }); at('bath/sponge', 156, { ry: 0.2, scale: 0.85 }); at('bath/shampoo', 167, { ry: -0.4, scale: 0.8 });
+    // on the floor past the end of the tub: the laundry basket and the slippers on a mat
+    M.place('bath/basket', L + 62, -1.5, 34, { scale: 0.85 }); M.place('bath/laundry', L + 62, 34, 34, { ry: 0.5, scale: 1.05 }); K.contact(L + 62, 34, 24, 24, 0.45);
+    M.build([{ geo: rugGeometry(62, 34, 1.6, 5), color: 0x4aa6a0, rough: 0.95, code: S.fur, pos: [L / 2 - 30, 0, 58] }]);
+    M.place('bath/slipper0', L / 2 - 40, 1.6, 57, { ry: 1.2 }); M.place('bath/slipper1', L / 2 - 28, 1.6, 59, { ry: 1.5 });
     // a round mirror with a brass rim over the shelf
     const mc = K.TX.makeCanvas(128), m2 = mc.getContext('2d');
     const mg = m2.createLinearGradient(0, 0, 128, 128);
@@ -127,12 +100,9 @@ export class TubStage extends Play {
     for (const [w, x, z, ry] of [[L, L / 2, -W / 2 + 0.1, 0], [L, L / 2, W / 2 - 0.1, Math.PI], [W, 0.1, 0, Math.PI / 2], [W, L - 0.1, 0, -Math.PI / 2]]) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, WY - FLOOR + 0.4), pool); m.position.set(x, (WY + FLOOR) / 2, z); m.rotation.y = ry; m.receiveShadow = true; g.add(m);
     }
-    // brass claw feet
-    const brass = K.metal(0xd4aa5a, 0.28);
-    for (const x of [-T + 7, L + T - 7]) for (const z of [-W / 2 - 1, W / 2 + 1]) {
-      const f = new THREE.Mesh(new THREE.SphereGeometry(3.6, 18, 12), brass); f.position.set(x, 3.4, z); f.scale.set(1, 1.1, 1); f.castShadow = true; g.add(f);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3, 4, 14), brass); leg.position.set(x, 6.5, z); g.add(leg);
-    }
+    // brass claw feet, and the taps at the far end
+    for (const s of [-1, 1]) K.M.many('home/clawfoot', [-T + 9, L + T - 9].map((x) => ({ x, z: s * (W / 2 + T + 2.4), ry: s > 0 ? 0 : Math.PI })));
+    K.M.place('home/taps', L + T / 2, RIM, 0, { ry: -Math.PI / 2, scale: 0.9 });
     // painted outside: retro coral pink with a gold pinstripe under the white rim
     const paint = K.paint(0xf29a92, { clearcoat: 0.8 }), gold = K.metal(0xd8b25e, 0.25);
     const panel = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), paint); m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; g.add(m); return m; };
@@ -189,9 +159,10 @@ export class TubStage extends Play {
     const beads = [], cols = [0xe23b2e, 0xf6f2ea, 0x2f6fe0];
     for (let k = 1; k < 4; k++) {
       const z = -W / 2 + LANE_W * k;
-      for (let x = 2; x < L; x += 5.2) beads.push({ x, y: WY + 0.2, z, s: 1, color: x < 12 || x > L - 12 ? cols[0] : cols[1 + (Math.floor(x / 10) % 2)] });
+      for (let x = 2; x < L; x += 5.2) beads.push({ x, y: WY + 0.2, z, s: 0.95, color: x < 12 || x > L - 12 ? cols[0] : cols[1 + (Math.floor(x / 10) % 2)] });
     }
-    this.ropes = K.instances(new THREE.SphereGeometry(0.72, 10, 8), K.plastic(0xffffff, 0.3), beads, { colors: true });
+    this.ropes = K.M.many('gear/bead', beads);
+    this.ropes.add(K.M.build([1, 2, 3].map((k) => ({ geo: new THREE.CylinderGeometry(0.14, 0.14, L, 5), color: 0xf6f2ea, rough: 0.7, rot: [0, 0, Math.PI / 2], pos: [L / 2, WY + 0.2, -W / 2 + LANE_W * k] })), { cast: false }));
     // bunting across the tub before the turn, strung between two toothbrushes
     const flags = [];
     const fc = [0xe23b2e, 0xf2c230, 0x2f6fe0, 0x2fae5a];
@@ -199,18 +170,11 @@ export class TubStage extends Play {
     const tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, -1.2), new THREE.Vector3(0, 0, 1.2), new THREE.Vector3(0, -2.6, 0)]);
     tri.computeVertexNormals();
     K.instances(tri, new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.8 }), flags, { colors: true });
-    for (const z of [-W / 2 - T / 2, W / 2 + T / 2]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 9, 8), K.plastic(0x5bc0de)); p.position.set(TURN_ZONE[0], RIM + 4.5, z); p.castShadow = true; g.add(p); }
+    K.M.many('gear/toothbrush', [-1, 1].map((k) => ({ x: TURN_ZONE[0], y: RIM, z: k * (W / 2 + T / 2), ry: k > 0 ? Math.PI : 0, s: 1.42, color: k > 0 ? 0x5bc0de : 0xef6f6c })));
     // starting blocks: soap bars on the near rim
     const soapCols = [0xf2c4cf, 0xbfe6c7, 0xfff1a8, 0xc8d8f8];
     this.blockY = RIM + 2.2;
-    for (let k = 0; k < 4; k++) {
-      const z = -W / 2 + LANE_W * (k + 0.5);
-      const s = new THREE.Mesh(new K.RoundedBoxGeometry(6.5, 2.2, 5, 3, 0.9), K.phys({ color: soapCols[k], roughness: 0.35, clearcoat: 0.6 }));
-      s.position.set(-2.2, RIM + 1.1, z); s.castShadow = true; g.add(s);
-    }
-    // bottles, a cup of toothbrushes and rubber ducks along the back rim
-    const bottle = (x, col, h) => { const m = new THREE.Mesh(K.lathe([[0.01, 0], [3, 0], [3.2, h * 0.75], [1.4, h], [1.2, h + 2], [0.01, h + 2]], 24), K.plastic(col, 0.25)); m.position.set(x, this.shelfY, -W / 2 - T + 4); m.castShadow = true; g.add(m); };
-    bottle(10, 0x7bc6b0, 12); bottle(18, 0xf08aa3, 10); bottle(140, 0xffc93c, 13); bottle(148, 0x8a55c9, 9);
+    K.M.many('gear/soapbar', soapCols.map((color, k) => ({ x: -2.2, y: RIM, z: -W / 2 + LANE_W * (k + 0.5), color })));
   }
 
   updateFoam(t) {
@@ -237,7 +201,7 @@ export class TubStage extends Play {
     // the crowd: rubber ducks, mostly yellow, the odd pink, blue or green one
     this.crowd = duckCrowd(K.group, spots, 59);
     [[-T - 12, 34], [L + T + 14, 38]].forEach(([x, z], k) => {
-      const b = banner(competitors[k % competitors.length].code, 16, { seed: 90 + k });
+      const b = banner(competitors[k % competitors.length].code, 16, { M: K.M, seed: 90 + k });
       b.position.set(x, 0, z); b.rotation.y = k ? -0.8 : 0.8;
       K.group.add(b);
     });

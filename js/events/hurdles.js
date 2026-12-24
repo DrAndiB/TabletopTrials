@@ -4,8 +4,9 @@
 import * as THREE from '../../vendor/three.bundle.js';
 import { Runner } from './sprint.js';
 import { REST, blendPose, POSES } from '../figurine.js';
-import { FINISH, LANE } from '../stages/sprint.js';
+import { FINISH, LANE, HALL_SETS } from '../stages/sprint.js';
 import { clamp, damp } from '../play.js';
+import { model } from '../models.js';
 
 const DOM_H = 4.8, PENCIL_R = 0.38, BASE = 2;     // a domino on end; the red block under a high one
 const MAX = 14;                                     // hurdles in a lane, at most
@@ -25,28 +26,15 @@ class Hurdles extends Runner {
     await super.build();
     const { kit: K } = this.ctx, n = MAX * 4;
     this.row = []; this.pencils = [];
-    const dc = K.TX.makeCanvas(64, 128), d = dc.getContext('2d');
-    d.fillStyle = '#18181a'; d.fillRect(0, 0, 64, 128);
-    d.fillStyle = '#f4f1ea'; d.fillRect(8, 62, 48, 4);
-    const pip = (x, y) => { d.beginPath(); d.arc(x, y, 6, 0, Math.PI * 2); d.fill(); };
-    pip(32, 32); pip(18, 18); pip(46, 46);
-    pip(18, 82); pip(46, 82); pip(18, 110); pip(46, 110); pip(32, 96);
     const many = (geo, mat, count, shadow = true) => {
       const m = new THREE.InstancedMesh(geo, mat, count);
       m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
       K.group.add(m); return m;
     };
-    this.dominoes = many(new K.RoundedBoxGeometry(0.9, DOM_H, 2.4, 2, 0.2), new THREE.MeshPhysicalMaterial({ map: K.TX.toTexture(dc, { wrap: false }), roughness: 0.25, clearcoat: 0.7 }), n * 2);
-    this.blocks = many(new K.RoundedBoxGeometry(2.4, BASE, 2.8, 2, 0.25), K.paint(0xe0342b, { roughness: 0.4 }), n * 2);
-    // a pencil: yellow body, metal ferrule, pink eraser, sharpened tip
-    const L = 7.2, cyl = (len, r, seg = 6) => new THREE.CylinderGeometry(r, r, len, seg).rotateX(Math.PI / 2);
-    this.pencilMesh = many(K.merge([
-      { geo: cyl(L, PENCIL_R), color: 0xf2c230 },
-      { geo: cyl(0.5, PENCIL_R * 1.02, 10), color: 0xc8ccd2, pos: [0, 0, L / 2 + 0.25] },
-      { geo: cyl(0.6, PENCIL_R * 0.98, 10), color: 0xf08aa3, pos: [0, 0, L / 2 + 0.8] },
-      { geo: new THREE.ConeGeometry(PENCIL_R, 1.1, 6).rotateX(-Math.PI / 2), color: 0xe9c89a, pos: [0, 0, -L / 2 - 0.55] },
-      { geo: new THREE.ConeGeometry(PENCIL_R * 0.36, 0.4, 6).rotateX(-Math.PI / 2), color: 0x3a3634, pos: [0, 0, -L / 2 - 0.92] },
-    ]), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.4 }), n);
+    const models = (path, count, color) => { const m = K.M.many(path, Array.from({ length: count }, () => ({ x: 0, z: 0, color }))); m.frustumCulled = false; m.count = 0; return m; };
+    this.dominoes = models('gear/domino', n * 2, null);
+    this.blocks = models('gear/woodblock', n * 2, 0xe0342b);
+    this.pencilMesh = models(model('gear/pencil7').clone().rotateY(Math.PI / 2), n, 0xf2c230);      // across the lane
     // the take-off strips in the player's lane: green where a jump works, gold at the last moment
     const strip = (color, opacity) => many(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), MAX, false);
     this.green = strip(0x4be07f, 0.5); this.gold = strip(0xffc21a, 0.9);
@@ -232,6 +220,7 @@ export default {
   id: 'hurdles', name: 'Hurdles', season: 'Summer', better: 'lower',
   how: [{ g: 'tap', text: '<b>Tap</b> to jump. The later you jump, the faster you get.' }, { g: 'hold', text: '<b>Hold</b> for the high red ones and for two in a row.' }],
   goal: 'Over the pencils, first to the tape',
+  models: HALL_SETS,
   loading: 'Balancing pencils on dominoes…',
   create: (ctx) => new Hurdles(ctx),
 };

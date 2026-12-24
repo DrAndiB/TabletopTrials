@@ -1,5 +1,4 @@
-// Playroom props shared by every venue: wooden floorboards, the stuffed-animal crowd, kid-painted
-// cardboard flag banners, letter blocks and crayons. All procedural.
+// Playroom props shared by every venue: kid-painted cardboard flag banners, letter blocks and crayons.
 import * as THREE from '../vendor/three.bundle.js';
 import { RoundedBoxGeometry } from '../vendor/three.bundle.js';
 import * as TX from './textures.js';
@@ -69,7 +68,7 @@ export function paintedFlagTexture(code, width = 256, seed = 1) {
 }
 
 // A cardboard banner on two pencils, w units wide. Returns a Group standing on the floor, facing +z.
-export function banner(code, w = 14, { seed = 1, poleColor = 0xf2c230 } = {}) {
+export function banner(code, w, { M, seed = 1, poleColor = 0xf2c230 }) {
   const tex = paintedFlagTexture(code, 256, seed);
   const h = w * (tex.image.height / tex.image.width);
   const g = new THREE.Group();
@@ -83,64 +82,10 @@ export function banner(code, w = 14, { seed = 1, poleColor = 0xf2c230 } = {}) {
   front.position.y = poleH - h / 2 - 0.3;
   front.castShadow = true; front.receiveShadow = true;
   g.add(front);
-  const pencil = pencilGeometry(poleH);
-  const poles = mergeParts([-1, 1].flatMap((sx) => [
-    { geo: pencil.body, color: poleColor, pos: [sx * (w / 2 + 0.25), 0, -0.3], scale: [1, 1, 1] },
-    { geo: pencil.tip, color: 0xe6c8a0, pos: [sx * (w / 2 + 0.25), 0, -0.3], scale: [1, 1, 1] },
-  ]));
-  const pm = poleMat || (poleMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.5 }));
-  const pmesh = new THREE.Mesh(poles, pm);
-  pmesh.castShadow = true;
-  g.add(pmesh);
+  M.many('gear/pole', [-1, 1].map((k) => ({ x: k * (w / 2 + 0.25), z: -0.3, sx: 1, sy: poleH / 15, sz: 1, ry: seed + k, color: poleColor })), { parent: g });
   g.userData.height = poleH;
   g.userData.stands = true;   // stands on whatever is under it (placement checks)
   return g;
-}
-
-let pencilCache = null, poleMat = null;
-function pencilGeometry(len) {
-  if (pencilCache && pencilCache.len === len) return pencilCache;
-  const body = new THREE.CylinderGeometry(0.36, 0.36, len - 1.2, 6);
-  body.translate(0, (len - 1.2) / 2, 0);
-  const tip = new THREE.ConeGeometry(0.36, 1.2, 6);
-  tip.translate(0, len - 0.6, 0);
-  pencilCache = { body, tip, len };
-  return pencilCache;
-}
-
-function mergeParts(parts) {
-  const geos = parts.map((p) => {
-    const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(...p.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(p.rot || [0, 0, 0]), 'XYZ')), new THREE.Vector3(...p.scale));
-    g.applyMatrix4(m);
-    const c = new THREE.Color(p.color);
-    const n = g.attributes.position.count;
-    const cols = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    return g;
-  });
-  const out = mergeAll(geos);
-  return out;
-}
-function mergeAll(geos) {
-  let n = 0;
-  for (const g of geos) n += g.attributes.position.count;
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
-  let o = 0;
-  for (const g of geos) {
-    pos.set(g.attributes.position.array, o * 3);
-    nor.set(g.attributes.normal.array, o * 3);
-    col.set(g.attributes.color.array, o * 3);
-    if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
-    o += g.attributes.position.count;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return out;
 }
 
 // ---------- letter blocks and crayons ----------
@@ -206,21 +151,5 @@ export function letterBlock(letters, s = 6, seed = 1) {
 }
 
 const CRAYON = [0xd93a2b, 0x2c6fd6, 0xf1c232, 0x2ba150, 0xf07b23, 0x8b4fc7, 0xe36aa0, 0x5a3a24];
-let crayonGeo = null;
-export function crayon(colorIndex = 0, len = 9) {
-  if (!crayonGeo) {
-    const prof = [[0.001, 0], [0.42, 0.02], [0.45, 0.2], [0.45, 7.6], [0.42, 7.75], [0.18, 8.7], [0.12, 8.85], [0.001, 8.9]];
-    crayonGeo = new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), 16);
-    crayonGeo.rotateZ(-Math.PI / 2);
-  }
-  const c = CRAYON[colorIndex % CRAYON.length];
-  const m = new THREE.Mesh(crayonGeo, new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.45, clearcoat: 0.3, sheen: 0.3 }));
-  m.scale.setScalar(len / 8.9);
-  m.castShadow = true; m.receiveShadow = true;
-  // paper wrapper band
-  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 5, 16, 1, true), new THREE.MeshStandardMaterial({ color: new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.25), roughness: 0.9 }));
-  wrap.rotation.z = Math.PI / 2;
-  wrap.position.x = 3.6;
-  m.add(wrap);
-  return m;
-}
+// a wax crayon lying along x, on y = 0
+export function crayon(M, i, x, y, z, ry = 0, parent = undefined) { return M.place('gear/crayon', x, y, z, { ry, color: CRAYON[i % CRAYON.length], ...(parent && { parent }) }); }

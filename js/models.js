@@ -90,7 +90,7 @@ const TINT = [
             float w = vnoise(vec3(g.x * 0.016, 1.0, g.z * 0.16)), far = 1.0 - smoothstep(0.25, 0.9, px);
             float ring = 0.5 + 0.5 * sin((w * 9.0 + g.z * 0.22) * 6.2831), streak = vnoise(vec3(g.x * 0.07, 5.0, g.z * 2.6));
             float pore = smoothstep(0.66, 0.86, vnoise(vec3(g.x * 0.30, 9.0, g.z * 9.0)));
-            own *= 0.92 + far * (0.16 * (ring * ring - 0.4) + 0.20 * (streak - 0.5)) - nearby * 0.30 * pore; }`],
+            own *= 0.92 + far * (0.24 * (ring * ring - 0.4) + 0.34 * (streak - 0.5)) - nearby * 0.34 * pore; }`],
   [[50, 51], `{ float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
             own *= 0.86 + 0.18 * vnoise(vObj * 0.22) + nearby * 0.22 * (vnoise(vObj * 7.0) - 0.5) + 0.45 * rim * rim * rim; }`],
   [[20], `{ gleam = own * vMat.x * 4.0; own *= 0.05; }`],
@@ -231,8 +231,8 @@ export function roomModels(group) {
       return m;
     },
     // many copies as one instanced mesh. list: { x, y, z, rx, ry, rz, s or sx sy sz, color }
-    many(path, list, { mat: wish = mat, cast = true, parent = group } = {}) {
-      const geo = model(path), own = fit(wish, geo), im = new THREE.InstancedMesh(own.wear(geo), own, list.length);
+    many(path, list, { mat: wish = mat, cast = true, parent = group } = {}) {   // path: also a geometry
+      const geo = path.isBufferGeometry ? path : model(path), own = fit(wish, geo), im = new THREE.InstancedMesh(own.wear(geo), own, list.length);
       list.forEach((o, i) => {
         const k = o.s ?? 1;
         q.setFromEuler(e.set(o.rx || 0, o.ry || 0, o.rz || 0, o.order || 'YXZ'));

@@ -6,7 +6,8 @@ import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
 import { paneWindow, nightSky, FairyLights, Cat } from '../venues.js';
 import { Particles, SkidMarks } from '../fx.js';
-import { makeNoise2D, TAU } from '../util.js';
+import { S } from '../dressing.js';
+import { TAU } from '../util.js';
 import { Play, closeRoom } from '../play.js';
 
 export const SX = 36;                 // half the length of a straight
@@ -55,7 +56,7 @@ export class RinkStage extends Play {
       hemiSky: 0x4a5a8a, hemiGround: 0x3a2618, hemiIntensity: 0.3,
       envIntensity: 0.3, exposure: 1.04, background: 0x0c1020, shadowRadius: 5,
     });
-    this.noise = makeNoise2D(83); this.skaters = [];
+    this.skaters = [];
     this.buildKitchen(K);
     this.buildTray(K);
     this.buildCrowd(K, competitors);
@@ -76,74 +77,44 @@ export class RinkStage extends Play {
     const g = K.group;
     const ZW = -128;   // the back wall
     // a butcher-block worktop, oiled and warm
-    const T = K.TX.woodTextures({ size: 1024, planks: 12, base: 0xb98552, dark: 0x7a4e2a, light: 0xdcae78, seed: 41, ringFreq: 9, roughBase: 0.5, lacquer: 0.3, grainContrast: 0.7 });
-    for (const k of ['map', 'normalMap', 'roughnessMap']) if (T[k]) T[k].repeat.set(2.4, 1.2);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(520, 6, 220), new THREE.MeshStandardMaterial({ ...T }));
-    top.position.set(0, -3, -20); top.receiveShadow = true; g.add(top);
+    K.M.boards({ x0: -258, x1: 258, z0: ZW, z1: 90, w: 7, len: 80, colors: [0xb98552, 0xa9743f, 0xc99862, 0xb27c48, 0x9e6b3a], bevel: 0.12, gap: 0.06, rough: 0.34, seed: 41 });
     // a wall of bottle-green tiles with the window in the middle
-    const tc = K.TX.makeCanvas(256), t2 = tc.getContext('2d');
-    t2.fillStyle = '#16302a'; t2.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 8; y++) for (let x = -1; x < 4; x++) {
-      t2.globalAlpha = 0.9 + 0.1 * this.noise.noise(x * 2.3 + y, y * 3.1);
-      t2.fillStyle = '#2e5e50'; t2.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28);
-    }
-    t2.globalAlpha = 1;
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(520, 200), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(tc, { repeat: [26, 5] }), roughness: 0.18 }));
-    wall.position.set(0, 100, ZW); wall.receiveShadow = true; g.add(wall);
+    K.M.tiles({ x0: -258, x1: 258, y0: 0, y1: 180, z: ZW, w: 14, h: 7, color: 0x35705f, grout: 0x16302a, vary: 0.3, seed: 4, skip: (x, y) => Math.abs(x) < 58 && y > 46 && y < 118 });
     this.pane = paneWindow(g, { x: 0, y: 82, z: ZW + 0.2, w: 124, h: 76, sky: nightSky(9), frame: 0xf2efe8, snow: K.quality.grass > 0.5 ? 70 : 0, depth: 3.4 });
     // fairy lights along the top of the window
     this.windowLights = new FairyLights(g, [[-70, 124, ZW + 4], [-24, 126, ZW + 4], [24, 126, ZW + 4], [70, 124, ZW + 4]], { sag: 5, per: 6, halo: 6, seed: 12 });
-    // a candle in a jar on the sill, flickering
-    const sill = this.pane.sillY;
-    const jar = new THREE.Mesh(K.lathe([[0.01, 0], [3.4, 0], [3.6, 7], [3.2, 8], [0.01, 8]], 20), K.glass(0xfff0d0, 0.3));
-    jar.position.set(-44, sill, ZW + 4); g.add(jar);
-    const wax = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 3.2, 16), K.std({ color: 0xf6ead2, roughness: 0.7 }));
-    wax.position.set(-44, sill + 1.7, ZW + 4); g.add(wax);
-    this.flame = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8).scale(1, 2, 1), new THREE.MeshBasicMaterial({ color: 0xffc46a }));
-    this.flame.position.set(-44, sill + 4.6, ZW + 4); g.add(this.flame);
+    // a candle on the sill, flickering
+    const sill = this.pane.sillY, M = K.M;
+    M.place('home/candle', -44, sill, ZW + 5, { ry: 0.4, scale: 0.72 });
     this.candle = new THREE.PointLight(0xff9a3c, 900, 0, 2);
-    this.candle.position.set(-44, sill + 6, ZW + 8); g.add(this.candle);
+    this.candle.position.set(-44, sill + 12, ZW + 9); g.add(this.candle);
+    M.place('xmas/nutcracker', 40, sill, ZW + 4.4, { scale: 0.86 }); M.place('kitchen/lemon', 22, sill, ZW + 4.5, { ry: 0.6, scale: 0.9 });
     // the lamps over the counter (out of shot): two warm pools of light on the ice
     this.lamps = [-48, 48].map((x) => { const l = new THREE.PointLight(0xffb866, 9000, 0, 2); l.position.set(x, 90, 14); g.add(l); return l; });
-    // a mug of cocoa with marshmallows, a jar of biscuits, the rolling pin and the flour
-    const mug = new THREE.Mesh(K.lathe([[0.01, 0], [5.4, 0], [5.8, 11], [5.2, 11], [5, 1], [0.01, 1]], 28), K.paint(0xe23b2e));
-    mug.position.set(-122, 0, -76); mug.castShadow = true; g.add(mug);
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(3, 0.9, 8, 16, Math.PI), K.paint(0xe23b2e));
-    handle.position.set(-127.4, 6, -76); handle.rotation.z = Math.PI / 2; handle.castShadow = true; g.add(handle);
-    const cocoa = new THREE.Mesh(new THREE.CircleGeometry(5.2, 24).rotateX(-Math.PI / 2), K.std({ color: 0x5a3220, roughness: 0.35 }));
-    cocoa.position.set(-122, 9.6, -76); g.add(cocoa);
-    const mallows = [];
-    for (let k = 0; k < 5; k++) mallows.push({ x: -122 + Math.cos(k * 1.3) * 2.6, y: 10.3, z: -76 + Math.sin(k * 1.3) * 2.6, ry: k, s: 1, color: k % 2 ? 0xffffff : 0xffd7e2 });
-    K.instances(new K.RoundedBoxGeometry(1.8, 1.4, 1.8, 2, 0.4), K.std({ color: 0xffffff, roughness: 0.9 }), mallows, { colors: true });
-    const bj = new THREE.Mesh(K.lathe([[0.01, 0], [8, 0], [8.6, 3], [8.6, 20], [6, 22], [6, 24], [0.01, 24]], 32), K.glass(0xeaf4ff, 0.22));
-    bj.position.set(-150, 0, -98); g.add(bj);
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(6.6, 6.6, 2.4, 24), K.std({ color: 0xc89a62, roughness: 0.6 }));
-    lid.position.set(-150, 25, -98); lid.castShadow = true; g.add(lid);
-    const biscuits = [];
-    for (let k = 0; k < 7; k++) biscuits.push({ x: -150 + (k % 2 ? 2.5 : -2.5), y: 2 + k * 2.5, z: -98 + ((k * 7) % 3 - 1) * 2, rx: 1.3 + (k % 3) * 0.2, ry: k, s: 1, color: k % 3 ? 0xc98a4b : 0x7a4a2a });
-    K.instances(new THREE.CylinderGeometry(4.2, 4.2, 1.2, 18), K.std({ color: 0xffffff, roughness: 0.85 }), biscuits, { colors: true });
-    const pin = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 40, 18).rotateZ(Math.PI / 2), K.std({ color: 0xd9b48a, roughness: 0.5 }));
-    pin.position.set(-112, 3, 70); pin.rotation.y = 0.3; pin.castShadow = true; g.add(pin);
-    for (const s2 of [-1, 1]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 9, 12).rotateZ(Math.PI / 2), K.std({ color: 0xc89a62, roughness: 0.5 })); h.position.set(-112 + s2 * 23.5 * Math.cos(0.3), 3, 70 - s2 * 23.5 * Math.sin(0.3)); h.rotation.y = 0.3; g.add(h); }
-    const flour = new THREE.Mesh(new K.RoundedBoxGeometry(18, 26, 12, 3, 2.5), K.std({ color: 0xf2ead8, roughness: 0.9 }));
-    flour.position.set(150, 13, -96); flour.rotation.y = -0.3; flour.castShadow = true; g.add(flour);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(18.4, 7, 12.4), K.std({ color: 0x3d7bd9, roughness: 0.8 }));
-    band.position.set(150, 11, -96); band.rotation.y = -0.3; g.add(band);
+    // Christmas baking: cocoa with marshmallows, the biscuit jar, rolling pin, flour, the mixer, a gingerbread house
+    M.place('kitchen/mug', -124, 0, -70, { ry: 2.4, scale: 1.15 }); K.contact(-124, -70, 7, 7, 0.4);
+    M.many('kitchen/marsh', Array.from({ length: 6 }, (_, k) => ({ x: -124.3 + Math.cos(k * 1.3) * 2.4, y: 10.6 + (k % 2) * 0.3, z: -70 + Math.sin(k * 1.3) * 2.4, ry: k, s: 1.5 })));
+    M.place('home/jar', -150, 0, -96); K.contact(-150, -96, 11, 11, 0.4);
+    M.place('kitchen/mixer', -206, 0, -92, { ry: 0.7 }); K.contact(-206, -92, 20, 20, 0.4);
+    M.place('kitchen/rack', -112, 0, 66, { ry: 0.25 });
+    M.many('kitchen/cookie1', [[-119, 52], [-108, 55], [-117, 64], [-106, 67], [-114, 77]].map(([x, z], k) => ({ x, y: 1.8, z, ry: k * 2 })));
+    M.place('kitchen/pin', 128, 2.9, 62, { ry: 0.5 }); K.contact(128, 62, 22, 6, 0.3, 0.5);
+    M.place('kitchen/flourbag', 168, 0, -34, { ry: -0.5 }); M.place('kitchen/eggbox', 172, 0, 18, { ry: -0.3 }); K.contact(172, 18, 13, 16, 0.35, -0.3);
+    M.place('kitchen/bowl', 196, 0, -88, { ry: 2.4 }); K.contact(196, -88, 20, 19, 0.4); M.place('kitchen/timer', 158, 0, -76, { ry: 0.3 });
+    M.place('kitchen/house1', -86, 1.8, -102, { ry: 0.35, scale: 1.7 }); M.place('kitchen/stollen', 72, 0, -98, { ry: 0.15 }); K.contact(-86, -102, 13, 11, 0.4);
+    M.place('home/milk', 104, 0, -108, { ry: 0.3 }); M.many('kitchen/gumdrop', Array.from({ length: 12 }, (_, k) => ({ x: -70 + (k * 37 % 22), y: 0.15, z: -84 - (k * 23 % 9), ry: k, s: 1.4, color: [0xe23b2e, 0xf2c230, 0x2fae5a, 0xf08aa3][k % 4] })));
     // the cat, sitting on the worktop at the back, watching the leader go round
-    this.cat = new Cat(g, { x: 128, z: -96, ry: -2.45, size: 52, fur: 0xe8954a, belly: 0xfbe6c8 });
+    this.cat = new Cat(M, g, { x: 130, z: -92, ry: -2.45, size: 52 });
   }
 
   buildTray(K) {
     const g = K.group;
     const W = 2 * (R0 + 4 * LANE + 6), Lx = 2 * SX + W;
     // the baking tray: brushed aluminium with rolled edges
-    const M = K.TX.brushedMetalTextures({ size: 256, seed: 4 });
-    const alu = new THREE.MeshStandardMaterial({ ...M, color: 0xd6d9de, metalness: 0.85, roughness: 0.38 });
-    const base = new THREE.Mesh(new K.RoundedBoxGeometry(Lx + 6, 1.2, W + 6, 4, 0.5), alu);
-    base.position.set(0, 0.6, 0); base.castShadow = true; base.receiveShadow = true; g.add(base);
-    for (const [w, d, x, z] of [[Lx + 6, 1.4, 0, W / 2 + 2.3], [Lx + 6, 1.4, 0, -W / 2 - 2.3], [1.4, W + 6, Lx / 2 + 2.3, 0], [1.4, W + 6, -Lx / 2 - 2.3, 0]]) {
-      const e = new THREE.Mesh(new K.RoundedBoxGeometry(w, 4.2, d, 3, 0.6), alu); e.position.set(x, 2.1, z); e.castShadow = true; g.add(e);
-    }
+    const alu = { color: 0xd6d9de, metal: 0.9, rough: 0.34 }, px0 = Lx / 2 + 2.3, pz0 = W / 2 + 2.3, bar = (len, rot, pos) => ({ geo: new THREE.CylinderGeometry(0.75, 0.75, len, 10), rot, pos, ...alu });
+    K.M.build([{ geo: K.M.box(Lx + 6, 1.2, W + 6, 0.4), pos: [0, 0.6, 0], ...alu },
+      ...[-1, 1].flatMap((s) => [{ geo: K.M.box(Lx + 5, 3.4, 0.7, 0.3), pos: [0, 2.1, s * pz0], ...alu }, { geo: K.M.box(0.7, 3.4, W + 5, 0.3), pos: [s * px0, 2.1, 0], ...alu }, bar(Lx + 5, [0, 0, Math.PI / 2], [0, 3.9, s * pz0]), bar(W + 5, [Math.PI / 2, 0, 0], [s * px0, 3.9, 0])]),
+      ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ({ geo: new THREE.SphereGeometry(0.78, 12, 8), pos: [s * px0, 3.9, t * pz0], ...alu })))]);
     K.contact(0, 0, Lx / 2 + 8, W / 2 + 8, 0.4);
     // the ice: frosty white-blue with scratches, the lanes piped in icing, coloured sugar on the bends
     const C = 1024, ic = K.TX.makeCanvas(C, C / 2), c = ic.getContext('2d');
@@ -172,12 +143,11 @@ export class RinkStage extends Play {
     for (const bend of [1, 2]) for (let k = 0; k <= 10; k++) {
       const a = (k / 10) * Math.PI, r = R0 - 1.6;
       const x = bend === 1 ? SX + r * Math.sin(a) : -SX - r * Math.sin(a), z = bend === 1 ? r * Math.cos(a) : -r * Math.cos(a);
-      sweets.push({ x, y: Y + 0.9, z, s: 1, ry: a * 3, color: cols[(k + bend) % cols.length] });
+      sweets.push({ x, y: Y, z, s: 0.95, ry: bend === 1 ? a : -a, color: cols[(k + bend) % cols.length] });
     }
-    K.instances(new K.RoundedBoxGeometry(1.8, 1.8, 1.8, 2, 0.5), K.plastic(0xffffff, 0.2, { clearcoat: 0.9 }), sweets, { colors: true });
+    K.M.many('gear/sweet', sweets);
     // an icing-sugar island in the middle with the lap board
-    const isl = new THREE.Mesh(new K.RoundedBoxGeometry(2 * SX + 18, 1, 2 * R0 - 10, 4, 0.5), K.std({ color: 0xffffff, roughness: 0.95 }));
-    isl.position.set(0, Y + 0.5, 0); isl.receiveShadow = true; g.add(isl);
+    K.M.build([{ geo: K.M.box(2 * SX + 18, 1, 2 * R0 - 10, 0.45), color: 0xffffff, rough: 0.9, code: S.snow, pos: [0, Y + 0.5, 0] }], { cast: false });
     this.lc = K.TX.makeCanvas(256, 128);
     this.lapTex = K.TX.toTexture(this.lc, { wrap: false });
     const board = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), new THREE.MeshStandardMaterial({ map: this.lapTex, roughness: 0.8 }));
@@ -209,10 +179,10 @@ export class RinkStage extends Play {
     // fairy lights on cocktail sticks round the back and the ends of the tray (the front stays clear)
     const px = Lx / 2 + 9, pz = W / 2 + 9, PH = 9;
     const posts = [[-px, pz], [-px, 0], [-px, -pz], [-px / 2, -pz], [0, -pz], [px / 2, -pz], [px, -pz], [px, 0], [px, pz]];
-    K.instances(new THREE.CylinderGeometry(0.35, 0.35, PH, 6).translate(0, PH / 2, 0), K.std({ color: 0xe9d3a8, roughness: 0.7 }), posts.map(([x, z]) => ({ x, y: 0, z })));
+    K.M.build(posts.map(([x, z]) => ({ geo: new THREE.CylinderGeometry(0.35, 0.3, PH, 8), color: 0xe9d3a8, rough: 0.7, code: S.woodUp, pos: [x, PH / 2, z] })));
     this.rinkLights = new FairyLights(K.group, posts.map(([x, z]) => [x, PH, z]), { sag: 2.2, per: 5, bulb: 0.45, halo: 4.5, seed: 21 });
     [[-40, -W / 2 - 26], [40, -W / 2 - 26]].forEach(([x, z], k) => {
-      const b = banner(competitors[k % competitors.length].code, 16, { seed: 80 + k });
+      const b = banner(competitors[k % competitors.length].code, 16, { M: K.M, seed: 80 + k });
       b.position.set(x, 0, z);
       K.group.add(b);
     });
@@ -225,7 +195,7 @@ export class RinkStage extends Play {
     this.rinkLights.update(tt); this.windowLights.update(tt);
     this.pane.update(dt, tt);
     const fl = 0.8 + 0.12 * Math.sin(tt * 17) + 0.08 * Math.sin(tt * 31 + 1);
-    this.candle.intensity = 900 * fl; this.flame.scale.set(1, fl, 1);
+    this.candle.intensity = 900 * fl;
     this.cat.update(tt, dt, look, this.excite);
     // a few flakes of icing-sugar snow drifting down onto the ice
     this.snowT = (this.snowT || 0) - dt;

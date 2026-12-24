@@ -157,7 +157,7 @@ export class RugStage extends Play {
       const leaf = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), leafM); leaf.position.set(372 + Math.cos(a) * h * 0.4, 18 + h, -128 + Math.sin(a) * h * 0.4); leaf.rotation.set(-Math.PI / 2 + lean, -a + Math.PI / 2, 0, 'YXZ'); leaf.castShadow = true; g.add(leaf);
     }
     // the dog, fast asleep on its bed by the lamp
-    this.dog = new Dog(g, { x: -62, z: -86, ry: -0.5, size: 34, coat: 0xc98a4b });
+    this.dog = new Dog(K.M, g, { x: -62, z: -86, ry: -0.5, size: 34 });
     bakeStatic(g);
   }
 
@@ -243,7 +243,7 @@ export class RugStage extends Play {
     for (let k = 0; k < 3; k++) spots.push({ x: -70 + k * 16, y: 1.2, z: -52, ry: 0.4, size: 10 });
     this.crowd = crowd(K.group, spots, 41);
     [[-30, -46], [60, -66], [150, -64], [230, -50]].forEach(([x, z], k) => {
-      const b = banner(competitors[k % competitors.length].code, 14, { seed: 60 + k });
+      const b = banner(competitors[k % competitors.length].code, 14, { M: K.M, seed: 60 + k });
       b.position.set(x, RUG_Y, z); b.rotation.y = (this.r() - 0.5) * 0.3;
       K.group.add(b);
     });

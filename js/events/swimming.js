@@ -228,6 +228,7 @@ export default {
   id: 'swimming', name: 'Swimming', season: 'Summer', better: 'lower',
   how: [{ g: 'hold', text: '<b>Hold</b> to dive, <b>let go</b> to leap. Go through the rings.' }, { g: 'tap', text: 'Press <b>just as you touch the water</b>, and at the wall.' }],
   goal: 'Two lengths of the tub, dolphin style',
+  models: ['bath', 'home'],
   loading: 'Running the bath…',
   create: (ctx) => new Swimming(ctx),
 };

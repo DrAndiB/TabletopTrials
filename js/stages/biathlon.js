@@ -168,7 +168,7 @@ export class LoungeStage extends Play {
     const books = [], cols = [0xb5473a, 0x2f4f7a, 0x2fae5a, 0xf2c230, 0x8a55c9, 0xef7d2c, 0xf7f2e8, 0x3d7bd9];
     for (let k = 0; k < 4; k++) for (let z = -54; z < 174;) { const w = 5 + this.r() * 6, h = 26 + this.r() * 10; if (Math.abs(z - 60) > 7 && this.r() > 0.08) books.push({ x: -318, y: 8.5 + k * 45 + h / 2, z: z + w / 2, sx: 24, sy: h, sz: w * 0.94, color: cols[Math.floor(this.r() * cols.length)] }); z += w; }
     K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.05), K.std({ roughness: 0.7 }), books, { colors: true });
-    this.tree = new ChristmasTree(g, { x: 268, z: -138, h: 170, seed: 6 });
+    this.tree = new ChristmasTree(K.M, g, { x: 268, z: -138, h: 170, seed: 6 });
     for (const z of [-20, 130]) paneWindow(g, { x: 339, y: 120, z, w: 90, h: 100, ry: -Math.PI / 2, sky: nightSky(5 + z), frame: 0xf2efe8, depth: 3.4 });
   }
   // lined up behind the start
@@ -204,7 +204,7 @@ export class LoungeStage extends Play {
     w2.fillStyle = 'rgba(255,220,180,0.08)'; for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) { w2.beginPath(); w2.moveTo(x + 32, y + 8); w2.lineTo(x + 48, y + 32); w2.lineTo(x + 32, y + 56); w2.lineTo(x + 16, y + 32); w2.fill(); }
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(1000, 300), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(wc, { repeat: [16, 5] }), roughness: 0.95 }));
     wall.position.set(0, 150, -200); wall.receiveShadow = true; g.add(wall);
-    this.fire = new Fireplace(g, { x: 30, z: -200, w: 110, h: 86, light: 22000 });
+    this.fire = new Fireplace(K.M, g, { x: 30, z: -200, w: 110, h: 86, light: 22000 });
     this.pane = paneWindow(g, { x: -170, y: 110, z: -199.6, w: 90, h: 80, sky: nightSky(21), frame: 0xf2efe8, snow: K.quality.grass > 0.5 ? 60 : 0, depth: 3.4 });
     // the coffee table in the middle, plush fans on top
     const wood = new THREE.MeshPhysicalMaterial({ color: 0x8a5a36, roughness: 0.35, clearcoat: 0.6 });
@@ -358,7 +358,7 @@ export class LoungeStage extends Play {
     // the crowd: penguins, some in bobble hats
     this.crowd = penguinCrowd(K.group, spots, 33);
     [[110, -112], [-150, 100], [-200, -10], [10, -HZ - 44]].forEach(([x, z], k) => {
-      const b = banner(competitors[k % competitors.length].code, 15, { seed: 80 + k });
+      const b = banner(competitors[k % competitors.length].code, 15, { M: K.M, seed: 80 + k });
       b.position.set(x, Math.abs(x) < 199 && Math.abs(z) < 124 ? 1 : 0, z); b.rotation.y = (this.r() - 0.5) * 0.4;   // on the rug, or the floor
       K.group.add(b);
     });

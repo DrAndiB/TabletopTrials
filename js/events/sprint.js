@@ -2,7 +2,7 @@
 // the next note of a galop and makes you faster, which brings the next print sooner. Miss one and you stumble.
 import * as THREE from '../../vendor/three.bundle.js';
 import { POSES, blendPose } from '../figurine.js';
-import { HallStage, FINISH, laneZ } from '../stages/sprint.js';
+import { HallStage, FINISH, HALL_SETS, laneZ } from '../stages/sprint.js';
 import { Pacer, ORD, clamp, damp } from '../play.js';
 
 const STEP = 5.7;                       // cm between footfalls
@@ -244,6 +244,7 @@ export default {
   id: 'sprint', name: 'Sprint', season: 'Summer', quiet: true, better: 'lower',
   how: [{ g: 'tap2', text: 'Tap <b>as each foot lands</b> on its print. Every hit makes you faster.' }],
   goal: 'First to the wool tape',
+  models: HALL_SETS,
   loading: 'Chalking the lanes…',
   create: (ctx) => new Sprint(ctx),
 };
