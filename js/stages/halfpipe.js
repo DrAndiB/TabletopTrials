@@ -68,7 +68,7 @@ class Halfpipe {
       { geo: new THREE.BoxGeometry(0.6, 0.5, 1.6), color: 0x1f1a17, pos: [2.2, 0.3, 0] },
     ]);
     competitors.forEach((c, i) => {
-      const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number });
+      const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number, hat: c.hat });
       fig.setGear('helmet');
       const rig = new THREE.Group(), spin = new THREE.Group();
       rig.add(spin); spin.add(fig.root);
@@ -222,269 +222,21 @@ class Halfpipe {
     });
   }
 
-  attract() {}
-
-  start() {
-    this.ctx.sound.setLoop('crowd', 0.25);
-    this.turn = -1; this.run = 1;
-    this.next();
-  }
-
-  next() {
-    this.turn++;
-    if (this.turn >= this.riders.length) {
-      if (this.run < RUNS) { this.run++; this.turn = 0; this.ctx.hud.message('Second run', 'small', '#ffc93c', 1.4); } else { this.finishAll(); return; }
-    }
-    const rd = this.cur = this.riders[this.turn];
-    this.rs = { x: X0, q: QL, dir: -1, E: H + DROP, air: null, score: 0, airs: [], pumped: false, lastCross: -1, wipe: 0, crashT: 0, history: [] };
-    this.phase = 'ready'; this.t = 0;
-    this.placeWaiting();
-    rd.fig.setExpression('focus');
-    if (rd.bot) rd.bot.go = 0.6 + rd.bot.r() * 0.6;
-    else this.skipper.update(false, false);
-    this.ctx.competitors.forEach((c, i) => this.ctx.hud.chip(i, this.riders[i].runs.length ? `${this.riders[i].best}` : '', i === rd.i ? 'active' : ''));
-    // Phone mode: a tap drops in and pumps at the bottom; in the air, drag a finger sideways to spin
-    // that way and down to grab, and lift it before landing.
-    this.ph = !!rd.c.phone && !helped(rd.c);
-    this.ctx.gest?.scheme('tap');
-    if (rd.c.human && this.ph) this.ctx.hud.message('Tap to drop in', 'small', '#fff');
-    else if (rd.c.human) this.ctx.hud.message(`${rd.c.short}: tap ${rd.c.type === 'touch' ? '●' : 'action'} to drop in`, 'small', '#fff');
-    else this.ctx.hud.message('');
-    this.updateCard();
-  }
-
-  // ---------------------------------------------------------------- per step
-  botUpdate(rd, now) {
-    const b = rd.bot, s = this.rs, pad = rd.c.pad, B = BOT[this.ctx.skillName] || BOT.normal;
-    const tap = (k) => { pad.push(k, true, now); pad.push(k, false, now + 0.03); };
-    if (this.phase === 'ready' && this.t > b.go) tap('action');
-    if (this.phase !== 'ride') return;
-    if (!s.air) {
-      if (b.plan) { pad.push('left', false, now); pad.push('right', false, now); }
-      b.plan = null;
-      // pump somewhere in the window, better riders nearer the middle
-      if (Math.abs(s.q) < PUMP_W && !s.pumped && b.pumpAt == null && Math.sign(s.q) !== s.dir) b.pumpAt = clamp(1 - (B.pump[0] + b.r.gauss() * B.pump[1]), 0, 1) * PUMP_W;
-      if (b.pumpAt != null && Math.abs(s.q) <= b.pumpAt + 0.4 && !s.pumped) { tap('action'); b.pumpAt = null; }
-      if (Math.abs(s.q) > PUMP_W) b.pumpAt = null;
-      if (b.holding) { pad.push('action', false, now); b.holding = false; }
-      return;
-    }
-    const a = s.air;
-    if (!b.plan) {
-      // what fits in this air: half turns at the spin rate, maybe a grab; now and then a mistake
-      const halves = clamp(Math.floor((a.T - 0.3) * SPIN * 2 * B.spin + b.r() * 0.7), 0, 6);
-      const oops = b.r() < B.land;
-      b.plan = { halves: halves + (oops && b.r() < 0.6 ? 1 : 0), dir: b.r() < 0.5 ? 'left' : 'right', grab: b.r() < B.grab && a.T > 0.7, grabEnd: a.T - 0.2 - b.r() * 0.2 + (oops ? 0.25 : 0) };
-    }
-    const p = b.plan;
-    // hold the spin until the last half turn is under way, then let go (it finishes by itself)
-    const want = p.halves > 0 && a.t > 0.06 && a.spun < (p.halves - 1) / 2 + 0.08;
-    pad.push(p.dir, want, now);
-    const wantGrab = p.grab && a.t > 0.15 && a.t < p.grabEnd;
-    if (wantGrab !== !!b.holding) { pad.push('action', wantGrab, now); b.holding = wantGrab; }
-  }
-
-  update(dt) {
-    const ctx = this.ctx, now = ctx.time();
-    this.t += dt;
-    if (this.phase === 'pre') { for (const r of this.riders) ctx.presses(r.i); return; }
-    if (this.phase === 'done') {
-      for (const r of this.riders) ctx.presses(r.i);
-      if (this.t > 1.6 && this.results) { const r = this.results; this.results = null; ctx.finish(r); }
-      return;
-    }
-    const rd = this.cur, s = this.rs;
-    if (rd.bot) this.botUpdate(rd, now);
-    let q = [], skip = false;
-    for (const x of this.riders) {
-      const e = ctx.presses(x.i);
-      if (x === rd) q = e;
-      if (x.c.human && e.some((y) => y.b === 'action' && y.down)) skip = true;
-    }
-    // watching a computer rider: action fast-forwards
-    this.skipper.update(!!rd.bot, skip);
-    // Little riders pump by themselves and spin with any button (no grabs to worry about)
-    const little = rd.c.human && helped(rd.c);
-    if (this.phase === 'ready') {
-      if (q.some((e) => e.down && (e.b === 'action' || little)) || this.t > 8) { this.phase = 'ride'; this.t = 0; ctx.hud.message(''); ctx.sound.whoosh(0.4); }
-      return;
-    }
-    if (this.phase === 'ended') {
-      if (skip && this.t > 0.8) this.t = Math.max(this.t, 2.6);
-      if (this.t > 3.2) this.next();
-      return;
-    }
-    // the end: riding out of the pipe
-    if (s.out) { this.rideOut(dt); return; }
-    // ride
-    s.x += DRIFT * dt;
-    const held = ctx.held(rd.i);
-    if (s.air) {
-      const a = s.air;
-      a.t += dt;
-      // hold left or right to spin that way; let go and the half turn under way finishes by itself
-      const dirHeld = little ? (held.left || held.right || held.action ? 1 : 0) : held.left && !held.right ? -1 : held.right && !held.left ? 1 : 0;
-      if (dirHeld && !a.spinDir) a.spinDir = dirHeld;
-      a.spinning = dirHeld !== 0 && dirHeld === a.spinDir && a.t > 0.04;
-      if (a.spinning) { a.spun += SPIN * dt; a.goal = Math.ceil(a.spun * 2 - 1e-6) / 2; } else if (a.spun < a.goal) a.spun = Math.min(a.goal, a.spun + SPIN * dt);
-      a.grabbing = !little && held.action && a.t > 0.08;
-      if (a.grabbing) { a.grabT += dt; a.lastGrab = a.t; }
-      if (a.t >= a.T) this.landAir();
-    } else if (s.crashT > 0) {
-      // a wipe-out: sliding down the wall on your bottom, the board skidding beside you, then back up
-      s.crashT -= dt;
-      s.q = damp(s.q, 0, 2.2, dt); s.v = 0;
-      if (s.crashT <= 0) { s.E = H * 0.62; s.dir = s.q > 0 ? -1 : 1; s.pumped = false; }
-    } else {
-      const auto = little && !s.pumped && Math.abs(s.q) <= PUMP_W * 0.3 && Math.sign(s.q) !== s.dir;
-      for (const e of auto ? [{ down: true, b: 'action' }] : q) if (e.down && e.b === 'action' && Math.abs(s.q) <= PUMP_W && !s.pumped && !(little && !auto)) {
-        const qual = auto ? 0.75 : clamp(1 - (Math.abs(s.q) / PUMP_W) * 0.85 / winFor(rd.c, 1), 0, 1);
-        s.pumped = true; s.pumpQ = qual;
-        s.E = Math.min(EMAX, s.E + PUMP * (0.4 + 0.6 * qual));
-        if (rd.c.human) s.note = { text: qual > 0.7 ? 'great pump!' : 'pump', col: qual > 0.7 ? '#7be495' : '#fff1d6', t: 0 };
-        ctx.sound.thump(0.25);
-        if (this.ph) ctx.buzz(qual > 0.7 ? 'good' : 'tap');
-      }
-      this.slide(dt);
-    }
-    if (s.x >= XEND && !s.air) this.startOut();
-  }
-
-  // past the end marker: no more tricks. The rider carves down to the bottom, rolls out of the end of
-  // the U onto the floor and skids to a stop in a spray of icing sugar; then the score.
-  startOut() {
-    this.rs.out = { t: 0, vx: DRIFT, skid: 0, turn: 0, face: -this.rs.dir * 0.35 };
-  }
-
-  rideOut(dt) {
-    const s = this.rs, o = s.out;
-    o.t += dt;
-    if (s.crashT > 0) s.crashT -= dt;         // a wipe-out on the last air: sit it out, then roll home
-    const p0 = surf(s.q);
-    s.q = damp(s.q, 0, s.crashT > 0 ? 2.2 : 2.8, dt);
-    const p1 = surf(s.q);
-    s.v = Math.hypot(p1.z - p0.z, p1.y - p0.y) / Math.max(dt, 1e-6);
-    o.face = damp(o.face, 0, 3, dt);
-    if (!o.skid) {
-      // down the pipe a little faster once settled at the bottom
-      o.vx = damp(o.vx, Math.abs(s.q) < FB / 2 ? 20 : DRIFT, 1.5, dt);
-      s.x += o.vx * dt;
-      if (s.x >= LEN + 2 && s.crashT <= 0) { o.skid = 1; this.ctx.sound.whoosh(0.35); }
-      if (s.x >= LEN + 30) o.skid = 1;     // never ride into the crowd
-    } else {
-      // turn the board across and dig in
-      o.turn = damp(o.turn, 1, 7, dt);
-      o.vx = Math.max(0, o.vx - dt * 26);
-      s.x += o.vx * dt;
-      if (o.vx > 1.5) for (let k = 0; k < 2; k++) this.particles.emit(s.x + 1.5, 0.8, (Math.random() - 0.5) * 3, { vx: o.vx * 0.6, spread: 4, up: 4 + Math.random() * 3, color: 0xffffff, size: 0.75, life: 0.5, alpha: 0.8, grav: 14 });
-      if (o.vx <= 0 && o.turn > 0.9) this.endRun();
-    }
-  }
-
-  // moving along the U with the energy we have: turn back where it runs out, fly off the lip if it doesn't
-  slide(dt) {
-    const s = this.rs;
-    const p = surf(s.q);
-    const v2 = 2 * G * (s.E - p.y);
-    const v = Math.sqrt(Math.max(0.6, v2));
-    const q0 = s.q;
-    s.q += s.dir * v * dt;
-    // crossing the middle costs a little, and resets the pump
-    if ((q0 < 0) !== (s.q < 0) && q0 !== 0) { s.E = Math.max(H * 0.55, s.E - LOSS); s.pumped = false; }
-    if (Math.abs(s.q) >= QL) {
-      s.q = Math.sign(s.q) * QL;
-      if (s.E > H + 0.3) this.takeOff(); else s.dir = -s.dir;
-    } else if (v2 <= 0.6 && Math.sign(s.q) === s.dir) s.dir = -s.dir;
-    s.v = v;
-  }
-
-  takeOff() {
-    const s = this.rs;
-    const h = s.E - H, vUp = Math.sqrt(2 * G * h);
-    s.air = { t: 0, T: (2 * vUp) / G, vUp, side: Math.sign(s.q), goal: 0, spun: 0, spinDir: 0, grabT: 0, grabbing: false, lastGrab: -1, h };
-    if (this.ph) this.ctx.gest.scheme('stick', { dead: 20 });
-    this.ctx.sound.whoosh(0.5);
-  }
-
-  landAir() {
-    const s = this.rs, a = s.air, rd = this.cur, ctx = this.ctx;
-    if (this.ph) ctx.gest.scheme('tap');
-    s.air = null; s.dir = -a.side; s.q = a.side * (QL - 0.01);
-    const left = (a.goal - a.spun) * 360 + (a.spinning ? 45 : 0);  // degrees still to turn (still holding: more)
-    const late = a.lastGrab >= 0 ? a.T - a.lastGrab : 9;           // time since the grab was let go
-    let quality = 'clean';
-    // smaller riders get away with more
-    if (left > winFor(rd.c, 80)) quality = 'crash';
-    else if (left > winFor(rd.c, 30) || late < 0.08 / winFor(rd.c, 1)) quality = 'sketchy';
-    const { name, pts } = this.airPoints(a.h, Math.round(a.spun * 2), a.grabT, quality, s.airs);
-    if (quality === 'crash') { s.crashT = 1.3; s.crashSpin = 0; ctx.sound.thump(0.6); ctx.sound.aww(); this.particles.emit(s.x, H * 0.8, a.side * (ZL - 2), { vx: 0, spread: 6, up: 4, color: 0xffffff, size: 0.9, life: 0.6, alpha: 0.7, grav: 14, n: 18 }); } else ctx.sound.thump(0.3);
-    if (rd.c.human) s.note = { text: quality === 'crash' ? (left > 70 ? 'wipe-out: spin not finished' : 'wipe-out: still grabbing') : quality === 'sketchy' ? 'sketchy landing' : 'clean landing!', col: quality === 'clean' ? '#7be495' : quality === 'sketchy' ? '#ffc93c' : '#ff8a65', t: 0 };
-    if (this.ph) ctx.buzz(quality === 'crash' ? 'bad' : quality === 'clean' ? 'good' : 'thump');
-    s.airs.push({ name, pts, quality });
-    s.score += pts;
-    const col = quality === 'clean' ? '#7be495' : quality === 'sketchy' ? '#ffc93c' : '#ff8a65';
-    ctx.hud.flash(quality === 'crash' ? 'Wipe-out!' : `${name} +${pts}${quality === 'sketchy' ? ' (sketchy)' : ''}`, col);
-    if (quality === 'clean' && pts >= 20) ctx.sound.cheer(0.5);
-    this.updateCard();
-  }
-
-  airPoints(h, halves, grabT, quality, airs) {
-    const name = `${halves ? `${halves * 180}` : ''}${grabT > 0.2 ? `${halves ? ' ' : ''}grab` : ''}` || 'air';
-    let pts = Math.round(h * 0.9 + (SPIN_PTS[Math.min(6, halves)] ?? 40) + (grabT > 0.2 ? 4 + 8 * clamp(grabT / 0.6, 0, 1) : 0));
-    if (airs.some((x) => x.name === name && x.quality !== 'crash')) pts = Math.round(pts * 0.7);   // the judges like variety
-    if (quality === 'sketchy') pts = Math.round(pts * 0.5);
-    if (quality === 'crash') pts = 0;
-    return { name, pts };
-  }
 
 
-  endRun() {
-    const s = this.rs, rd = this.cur, ctx = this.ctx;
-    this.phase = 'ended'; this.t = 0;
-    rd.runs.push(s.score);
-    rd.best = Math.max(rd.best, s.score);
-    ctx.hud.message(`${s.score} pts`, '', s.score >= rd.best && s.score > 0 ? '#ffc93c' : '#fff');
-    ctx.sound.cheer(clamp(s.score / 120, 0.3, 1.1)); ctx.sound.clap(6);
-    ctx.hud.chip(rd.i, `${rd.best}`, 'active');
-    rd.fig.setExpression(s.score >= 90 ? 'wow' : 'happy');
-    for (const b of ['left', 'right', 'action']) rd.c.pad.push(b, false, ctx.time());
-    if (rd.bot) rd.bot.holding = false;
-    this.updateCard();
-  }
 
-  finishAll() {
-    this.phase = 'done'; this.t = 0;
-    this.cur = null;
-    this.placeWaiting();
-    const ranked = [...this.riders].sort((a, b) => b.best - a.best);
-    this.winner = ranked[0];
-    this.ctx.hud.message(`${ranked[0].c.short} wins!`, 'small', '#ffc93c');
-    this.guide.show(false);
-    this.tags.clear();
-    this.results = this.riders.map((r) => ({ value: r.best, text: `${r.best} pts`, short: `${r.best}`, sub: r.runs.join(' · ') }));
-    this.updateCard();
-  }
 
-  placeWaiting() {
-    this.riders.forEach((r) => {
-      if (this.cur === r) return;
-      r.rig.position.set(r.home.x, r.home.y, r.home.z);
-      r.rig.rotation.set(0, 0, 0);
-      r.spin.rotation.set(0, 0.4, 0);
-      r.fig.root.rotation.set(0, Math.PI / 2, 0);
-      r.fig.root.position.set(0, 0, 0);
-      r.fig.ground = true;
-      r.board.position.set(-3, 0.3, 4); r.board.rotation.set(0, 0, 1.3);
-    });
-  }
 
-  updateCard() {
-    const rd = this.cur, s = this.rs;
-    const humans = this.riders.some((x) => x.c.human);
-    const line = rd ? `Run ${this.run} of ${RUNS} · ${s ? s.score : 0} pts${rd.runs.length ? ` · best ${rd.best}` : ''}${rd.bot && humans ? ' · action: fast-forward' : ''}` : 'Best runs';
-    const ranked = [...this.riders].filter((x) => x.runs.length).sort((a, b) => b.best - a.best);
-    this.card.set(rd ? rd.c : null, line, ranked.map((x) => ({ c: x.c, text: `${x.best}`, me: x === rd })));
-  }
+
+
+
+
+
+
+
+
+
+
 
   // ---------------------------------------------------------------- per frame
   frame(dt, paused) {
@@ -568,104 +320,10 @@ class Halfpipe {
     fig.setPose(pose);
   }
 
-  updateHud(tt) {
-    const rd = this.cur, s = this.rs, ph = this.phase;
-    const show = rd && rd.c.human && (ph === 'ready' || ph === 'ride');
-    this.guide.show(!!show);
-    if (show) {
-      const touch = rd.c.type === 'touch', act = touch ? '●' : 'action', lr = touch ? '◀ ▶' : 'left/right';
-      const little = helped(rd.c);
-      this.guide.tip(little ? (ph === 'ready' ? 'tap any button to drop in' : s.air ? 'hold any button to spin · let go before you land' : 'you pump by yourself: get ready to spin!')
-        : ph === 'ready' ? `tap ${act} to drop in` : s.air ? `hold ${lr} to spin, let go to stop · hold ${act}: grab · let go of both before landing` : `tap ${act} as you cross the blue strip at the bottom to pump higher`);
-      this.guide.bar('en', clamp((s.E - H * 0.7) / (EMAX - H * 0.7), 0, 1), { go: s.E > H + 6, mark: (H - H * 0.7) / (EMAX - H * 0.7), hide: ph === 'ready' });
-    }
-    const hint = this.tags.kit?.hint;
-    if (hint) {
-      if (!show || !this.ph || (s && s.out)) hint.set('');
-      else if (ph === 'ready') hint.set('tap', 'Tap to drop in', 'go');
-      else if (s.air) {
-        const a = s.air, close = a.T - a.t < 0.4 && (a.goal - a.spun > 0.05 || a.spinning || a.grabbing);
-        hint.set(close ? 'release' : 'slide', close ? 'Let go!' : 'Drag sideways: spin · down: grab', close ? 'warn' : '');
-      } else hint.set('tap', s.crashT > 0 ? '' : 'Tap on the blue strip: pump');
-    }
-    if (!rd || !s || !rd.c.human || ph !== 'ride' || s.out) { this.tags.hide('hp'); return; }
-    if (s.note) s.note.t += 1 / 60;
-    const note = s.note && s.note.t < 1.0 ? `<span class="pill" style="--tc:${s.note.col}">${s.note.text}</span><br>` : '';
-    let html = note, y, z;
-    if (s.air) {
-      // what the trick is so far, and a warning when the landing is close
-      const a = s.air, left = a.goal - a.spun, toLand = a.T - a.t;
-      const k = Math.round(a.goal * 2) * 180;
-      // how much more spin still fits before the landing
-      const room = Math.max(0, Math.floor((toLand - 0.12) * SPIN * 2 - left * 2)) * 180;
-      const warn = toLand < 0.4 && (left > 0.05 || a.spinning || a.grabbing) ? `<span class="pill big" style="--tc:${Math.sin(tt * 14) > 0 ? '#ff8a65' : '#ffc93c'}">${a.grabbing ? 'let go!' : 'stop spinning!'}</span><br>` : room ? `<span class="pill" style="--tc:#fff1d6">room for ${room}</span><br>` : '';
-      html += `${warn}<span class="pill big" style="--tc:${left > 0.05 || a.spinning ? '#ffc93c' : '#7be495'}">${k ? k : 'air'}${a.grabbing || a.grabT > 0.2 ? ' grab' : ''}</span>`;
-      y = H + a.vUp * a.t - 0.5 * G * a.t * a.t + 11; z = a.side * (ZL - 4);
-    } else {
-      const p = surf(s.q);
-      const coming = !s.pumped && s.crashT <= 0 && Math.sign(s.q) === -s.dir && Math.abs(s.q) < QT * 0.75;
-      const onStrip = Math.abs(s.q) <= PUMP_W && !s.pumped;
-      if (s.crashT > 0) html += '<span class="pill" style="--tc:#ff8a65">ouch!</span>';
-      else if (onStrip && !helped(rd.c)) html += `<span class="pill big" style="--tc:${Math.sin(tt * 14) > 0 ? '#7be495' : '#fff1d6'}">pump now!</span>`;
-      else if (coming && !helped(rd.c)) html += '<span class="pill" style="--tc:#fff1d6">pump at the bottom</span>';
-      y = p.y + 11; z = p.z;
-    }
-    if (html) { this.tags.set('hp', html); this.tags.place('hp', s.x, y, z); } else this.tags.hide('hp');
-  }
 
-  applyCamera(dt) {
-    const R = this.ctx.R, c = this.cam, ph = this.phase, s = this.rs;
-    let want;
-    if ((ph === 'ride' || ph === 'ready' || ph === 'ended') && s) {
-      // from down the pipe, looking back up at the rider
-      const ry = s.air ? H + s.air.vUp * s.air.t - 0.5 * G * s.air.t * s.air.t : surf(s.q).y;
-      want = { x: s.x, y: H * 0.42 + ry * 0.45, z: 0, yaw: Math.PI / 2 - 0.1, pitch: 0.22, width: ph === 'ready' ? 70 : 92 };
-      // the run-out: round to the side, so the end of the pipe and the robots are in the picture
-      if (s.out) { const k = clamp(s.out.t / 1.6, 0, 1); want.yaw = Math.PI / 2 - 0.1 - 0.7 * k; want.width = 92 - 22 * k; want.y = H * 0.3 + ry * 0.4; want.z = -6 * k; }
-    } else want = { x: X0, y: H, z: -ZL - 8, yaw: Math.PI / 2 + 0.6, pitch: 0.3, width: 80 };
-    for (const k of Object.keys(want)) c[k] = dt >= 1 ? want[k] : damp(c[k], want[k], 3, Math.min(dt, 0.1));
-    R.orbit(c.x, c.y, c.z, { yaw: c.yaw, pitch: c.pitch, width: c.width, shadowSpan: Math.max(180, c.width * 1.6), full: true });
-    R.setFocus(0.5, 0.36, 0.7);
-  }
 
-  // ---------------------------------------------------------------- cinematics
-  get room() { return 'The garage, on a winter evening'; }
-  flyIn() {
-    return [
-      { x: 110, y: 110, z: -60, yaw: 0, pitch: 0.04, width: 180 },
-      { x: -30, y: 28, z: -70, yaw: -0.5, pitch: 0.1, width: 100 },
-      { x: X0 + 30, y: H, z: 0, yaw: Math.PI / 2, pitch: 0.28, width: 90 },
-    ];
-  }
   // on the workbench, paint tins for a podium, the pegboard behind
   ceremonySpot() { return { x: 110, y: 52, z: -136, style: 'tins', gear: 'helmet', yaw: 0, pitch: 0.12, width: 50 }; }
 
-  dispose() {
-    for (const r of this.riders) r.fig.dispose();
-    this.tags?.clear();
-  }
 }
-
-export default {
-  id: 'halfpipe', name: 'Halfpipe', season: 'Winter',
-  blurb: 'A cardboard U dusted with icing sugar and a lolly-stick snowboard: pump, fly, spin and grab.',
-  venue: 'The garage on a winter evening: a big sheet of cardboard bent into a U between two walls of books, dusted with icing sugar.',
-  loading: 'Dusting the halfpipe with icing sugar…',
-  how: [
-    { verb: 'Timing', text: 'Tap <b>action</b> to drop in, then tap it each time you cross the <b>blue strip</b> at the bottom to pump: higher every time.' },
-    { verb: 'Steer', text: 'In the air, <b>hold left</b> or <b>right</b> to spin; let go and the half turn finishes by itself. Hold <b>action</b> to grab. The label over you says how much more spin still fits.' },
-    { verb: 'Timing', text: 'Land with the spin finished and the grab let go, or it\'s a wipe-out. Mix your tricks: the judges like variety. Two runs.' },
-  ],
-  // phone mode (one touch player, gestures): the whole how-to
-  phoneHow: [
-    { g: 'tap', text: 'Tap to drop in, and tap each time you cross the <b>blue strip</b> to pump.' },
-    { g: 'slide', text: 'In the air, <b>drag sideways</b> to spin and <b>down</b> to grab. Lift your finger before you land.' },
-  ],
-  helpers: {
-    little: 'You <b>pump by yourself</b>. In the air, hold <b>any button</b> to spin, and let go before you land.',
-    kid: 'Pumps count a bit early or late, and the landings forgive an unfinished spin.',
-  },
-  better: 'higher',
-  resultsDelay: 0.6,
-  create: (ctx) => new Halfpipe(ctx),
-};
+

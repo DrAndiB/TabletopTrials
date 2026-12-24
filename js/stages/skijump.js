@@ -75,7 +75,7 @@ class SkiJump {
     this.particles.setScale(R.renderer.domElement.height * 0.9);
 
     competitors.forEach((c, i) => {
-      const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number });
+      const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number, hat: c.hat });
       fig.setGear('ski');
       const holder = new THREE.Group();
       holder.add(fig.root);
@@ -149,7 +149,7 @@ class SkiJump {
     g.add(skirt);
     // the window: snow falling on the hills outside, fairy lights along the top
     const wx = 70, wy = 125, ww = 120, wh = 92;
-    this.win = paneWindow(g, { x: wx, y: wy, z: WZ + 0.2, w: ww, h: wh, sky: snowSky(12), frame: 0xf6f2ea, snow: K.quality.grass > 0.5 ? 90 : 0, depth: 3 });
+    this.pane = paneWindow(g, { x: wx, y: wy, z: WZ + 0.2, w: ww, h: wh, sky: snowSky(12), frame: 0xf6f2ea, snow: K.quality.grass > 0.5 ? 90 : 0, depth: 3 });
     this.winLights = new FairyLights(g, [[wx - 72, wy + 52, WZ + 4], [wx - 24, wy + 55, WZ + 4], [wx + 24, wy + 55, WZ + 4], [wx + 72, wy + 52, WZ + 4]], { sag: 5, per: 6, halo: 6, seed: 33 });
     // the Christmas tree in the corner, with a warm glow round it
     this.tree = new ChristmasTree(g, { x: 262, z: -88, h: 100, seed: 6 });
@@ -581,368 +581,21 @@ class SkiJump {
     K.group.add(this.gustSign);
   }
 
-  buildHud() {
-    const el = this.ctx.hud.el;
-    // watching a computer jumper: action fast-forwards
-    const hk = hudKit(this.ctx);
-    this.hint = hk.hint;
-    this.skipper = new Skipper(this.ctx, hk);
-    const style = document.createElement('style');
-    style.textContent = `.sj-card{position:absolute;left:12px;top:12px;width:min(250px,40vw);background:rgba(255,244,220,.95);border:3px solid #1f1a17;border-radius:14px;box-shadow:0 3px 0 #1f1a17;padding:8px 10px;font:700 12px/1.25 Rubik,sans-serif;color:#1f1a17}
-      .sj-card .who{display:flex;align-items:center;gap:7px;font:400 18px/1.1 "Lilita One",Impact,sans-serif}.sj-card .who img{height:20px;width:30px;object-fit:cover;border:2px solid #1f1a17;border-radius:3px}
-      .sj-card .rd{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#4a413a;font-weight:800;margin-top:2px}
-      .sj-card ol{list-style:none;margin:6px 0 0;padding:6px 0 0;border-top:2px dashed rgba(31,26,23,.25);display:grid;gap:2px}
-      .sj-card li{display:grid;grid-template-columns:28px 22px 1fr auto;gap:5px;align-items:center;font-variant-numeric:tabular-nums}.sj-card li img{height:13px;width:20px;object-fit:cover;border-radius:2px}
-      .sj-card li.me{background:#ffc93c;border-radius:6px}
-      .sj-gauge{position:absolute;left:50%;bottom:calc(18px + var(--tb,0px));transform:translateX(-50%);width:min(400px,84vw);background:rgba(255,244,220,.95);border:3px solid #1f1a17;border-radius:14px;box-shadow:0 3px 0 #1f1a17;padding:6px 12px 8px;font:800 12px/1.2 Rubik,sans-serif;color:#1f1a17;text-align:center}
-      .sj-gauge.sj-ph.sj-inrun .lab,.sj-gauge.sj-ph.sj-inrun .g{display:none}
-      .sj-gauge .lab{display:flex;justify-content:space-between;color:#4a413a;font-weight:700}.sj-gauge .lab b{color:#1f1a17}
-      .sj-gauge .g{position:relative;height:18px;border:2px solid #1f1a17;border-radius:99px;background:linear-gradient(90deg,#f6b3a8,#fff3c4 34%,#bfe6c7 42%,#bfe6c7 58%,#fff3c4 66%,#f6b3a8);margin-top:4px}
-      .sj-gauge .g i{position:absolute;top:-5px;bottom:-5px;width:6px;margin-left:-3px;left:50%;background:#1f1a17;border-radius:3px}
-      .sj-gauge .g em{position:absolute;top:50%;transform:translateY(-50%);font:400 22px/1 "Lilita One",Impact,sans-serif;color:#e23b2e;-webkit-text-stroke:1.5px #1f1a17;paint-order:stroke fill;display:none;animation:sjp .35s ease-in-out infinite alternate}
-      .sj-gauge .g em.l{left:-30px}.sj-gauge .g em.r{right:-30px}.sj-gauge .g em.on{display:block}
-      @keyframes sjp{from{transform:translateY(-50%) scale(1)}to{transform:translateY(-50%) scale(1.25)}}
-      .sj-gauge .p{position:relative;height:10px;border:2px solid #1f1a17;border-radius:99px;background:#fff;margin-top:6px;overflow:hidden}
-      .sj-gauge .p s{position:absolute;top:0;bottom:0;background:#f2c230}.sj-gauge .p u{position:absolute;top:0;bottom:0;right:0;background:#2fae5a}.sj-gauge .p i{position:absolute;top:0;bottom:0;left:0;background:rgba(47,111,224,.55)}
-      .sj-gauge .p b{position:absolute;top:-2px;bottom:-2px;width:4px;background:#1f1a17;border-radius:2px;margin-left:-2px}
-      .sj-score{position:absolute;left:50%;bottom:calc(16px + var(--tb,0px));transform:translateX(-50%);display:grid;justify-items:center;gap:6px;font:800 14px Rubik,sans-serif;color:#1f1a17}
-      .sj-score .cards{display:flex;gap:6px}.sj-score .cards span{background:#fffdf6;border:3px solid #1f1a17;border-radius:8px;padding:3px 8px;font:400 22px "Lilita One",Impact,sans-serif;box-shadow:0 3px 0 #1f1a17}
-      .sj-score .cards span.x{opacity:.45;text-decoration:line-through}
-      .sj-score .sum{background:rgba(255,244,220,.95);border:3px solid #1f1a17;border-radius:12px;padding:4px 12px;box-shadow:0 3px 0 #1f1a17;font-variant-numeric:tabular-nums}
-      .sj-score .skip{font:700 12px Rubik,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
-      .sj-wind{position:absolute;right:12px;top:64px;background:rgba(255,244,220,.95);border:3px solid #1f1a17;border-radius:12px;box-shadow:0 3px 0 #1f1a17;padding:4px 10px;font:800 12px Rubik,sans-serif;color:#1f1a17}
-      .sj-wind.warn{background:#ffc93c;font-size:15px;animation:sjw .3s ease-in-out infinite alternate}
-      @keyframes sjw{from{transform:scale(1)}to{transform:scale(1.08)}}
-      .sj-hidden{display:none}`;
-    el.appendChild(style);
-    const mk = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; el.appendChild(d); return d; };
-    this.hudCard = mk('sj-card', '<div class="who"></div><div class="rd"></div><ol></ol>');
-    this.hudGauge = mk('sj-gauge sj-hidden', '<div class="lab"><span>◀ left</span><b></b><span>right ▶</span></div><div class="g"><em class="l">◀</em><em class="r">▶</em><i></i></div><div class="p"><s></s><u></u><i></i></div>');
-    const p = this.hudGauge.querySelector('.p');
-    p.querySelector('u').style.width = `${(P.JUMP_ZONE / P.INRUN_LEN) * 100}%`;
-    const s = p.querySelector('s');
-    s.style.right = `${(P.JUMP_ZONE / P.INRUN_LEN) * 100}%`; s.style.width = `${((P.ARMED - P.JUMP_ZONE) / P.INRUN_LEN) * 100}%`;
-    this.hudScore = mk('sj-score sj-hidden', '<div class="cards"></div><div class="sum"></div><div class="skip"></div>');
-    this.hudWind = mk('sj-wind sj-hidden', '');
-    if (this.ctx.competitors.some((c) => c.type === 'touch')) { const tb = this.ctx.phone ? '58px' : '110px'; this.hudGauge.style.setProperty('--tb', tb); this.hudScore.style.setProperty('--tb', tb); }
-    if (this.ctx.phone) this.hudGauge.classList.add('sj-ph');
-  }
 
-  // ---------------------------------------------------------------- computer jumpers
-  makeBot() { return { next: 0, steer: 0, tapAt: null, landAt: null, upAt: 0, gustSeen: -1 }; }
 
-  botUpdate(j, now) {
-    const pad = j.c.pad, b = j.bot, B = BOT[this.ctx.skillName] || BOT.normal;
-    const press = (k, down) => { if (pad.held[k] !== down) pad.push(k, down, now); };
-    const steerTo = (v) => { press('left', v < 0); press('right', v > 0); };
-    const tap = () => { press('action', true); b.upAt = now + 0.08; };
-    if (pad.held.action && now >= b.upAt) press('action', false);
-    if (this.phase === 'gate') {
-      if (b.tapAt == null) { b.tapAt = clamp(B.tap[0] + this.r.gauss() * B.tap[1], 0.6, P.ARMED - 0.5); b.go = now + 0.7 + this.r() * 0.7; b.tapped = false; }
-      if (now >= b.go && !pad.held.action && !b.started) { tap(); b.started = true; }
-    } else if (this.phase === 'inrun') {
-      const st = this.inrun;
-      if (now >= b.next) {
-        // look at the balance every so often (less often and less precisely when less skilled)
-        b.next = now + B.look * (0.7 + this.r() * 0.6);
-        b.steer = Math.abs(st.wobble) > B.thr ? -Math.sign(st.wobble) * B.push : 0;
-      }
-      steerTo(b.steer);
-      if (!b.tapped && P.INRUN_LEN - st.s <= b.tapAt && !pad.held.action) { tap(); b.tapped = true; }
-    } else if (this.phase === 'flight') {
-      const f = this.flight, real = f.t / P.FLIGHT.timeScale;
-      if (b.oops == null) b.oops = this.r() < B.oops;
-      // a slip: leaning the wrong way just before the landing
-      if (b.oops && this.timeToContact() < 1.1) b.steer = (f.lean >= 0 ? 1 : -1) * 0.8;
-      else if (now >= b.next) {
-        b.next = now + B.look * (0.7 + this.r() * 0.6);
-        b.steer = Math.abs(f.lean) > B.fly ? -Math.sign(f.lean + f.lv * 0.12) * Math.min(1, B.push + Math.abs(f.lean) * 0.4) : 0;
-        // some see a gust coming and lean into it a moment early
-        const w = P.gustWarning(real, this.gusts);
-        if (w && w.inS < 0.2 && w.inS > -0.3) {
-          const id = Math.round(w.amp * 1000);
-          if (b.gustSeen !== id) { b.gustSeen = id; b.gustOn = this.r() < B.gust; }
-          if (b.gustOn) b.steer = -Math.sign(w.amp) * 0.6;
-        }
-      }
-      steerTo(b.steer);
-      if (b.landAt == null) b.landAt = 0.22 + this.r.gauss() * B.land;
-      if (!b.landed && this.timeToContact() <= b.landAt && !pad.held.action) { tap(); b.landed = true; }
-    } else {
-      steerTo(0);
-      b.tapAt = null; b.landAt = null; b.started = false; b.landed = false; b.oops = null;
-    }
-  }
 
-  // ---------------------------------------------------------------- flow
-  attract() {}
 
-  start() {
-    this.ctx.sound.setLoop('crowd', 0.3);
-    this.ctx.sound.setLoop('fan', 0.35);
-    this.order = this.jumpers.map((j) => j.i);
-    this.round = 1;
-    this.gusts = P.makeGusts(rng(Math.floor(this.r() * 1e9)));
-    this.turn = -1;
-    this.nextJumper();
-  }
 
-  nextJumper() {
-    this.turn++;
-    if (this.turn >= this.order.length) {
-      if (this.round === 1 && this.jumpers.length) {
-        // round 2: reverse order of the standings, leader last; the fan has a new mood
-        this.round = 2;
-        this.gusts = P.makeGusts(rng(Math.floor(this.r() * 1e9)));
-        this.order = [...this.jumpers].sort((a, b) => a.total - b.total || b.i - a.i).map((j) => j.i);
-        this.turn = 0;
-        this.ctx.hud.message('Round 2', 'small', '#ffc93c', 1.4);
-      } else { this.finishAll(); return; }
-    }
-    const j = this.cur = this.jumpers[this.order[this.turn]];
-    this.inrun = { s: P.START_S, v: 0, wobble: 0, bias: 0, early: false, wobSum: 0, n: 0 };
-    this.flight = null;
-    this.land = null;
-    this.tap = null;
-    this.landPress = null;
-    this.phase = 'gate';
-    this.t = 0;
-    this.placeWaiting(false);
-    j.fig.setExpression('focus');
-    this.ctx.competitors.forEach((c, i) => this.ctx.hud.chip(i, this.chipInfo(this.jumpers[i]), i === j.i ? 'active' : ''));
-    // the green jump zone on the in-run bar: wider for smaller players
-    const zw = Math.min(P.ARMED - 2, winFor(j.c, P.JUMP_ZONE)), gp = this.hudGauge.querySelector('.p');
-    gp.querySelector('u').style.width = `${(zw / P.INRUN_LEN) * 100}%`;
-    Object.assign(gp.querySelector('s').style, { right: `${(zw / P.INRUN_LEN) * 100}%`, width: `${((P.ARMED - zw) / P.INRUN_LEN) * 100}%` });
-    this.ctx.gest?.scheme('tap');
-    if (j.c.human && j.c.phone) this.ctx.hud.message('Tap to go!', 'small', '#fff');
-    else if (j.c.human) this.ctx.hud.message(`Tap ${helped(j.c) ? 'any button' : j.c.type === 'touch' ? '●' : 'your action key'} to go!`, 'small', '#fff');
-    else this.ctx.hud.message('');
-    this.updateCard();
-  }
 
-  chipInfo(j) {
-    const n = j.jumps.length;
-    return n ? `${j.total.toFixed(1)}` : '';
-  }
 
-  // real seconds until the skis touch the hill
-  timeToContact() {
-    const f = this.flight;
-    if (!f) return Infinity;
-    const slope = P.hillSlope(f.x), h = f.y - P.hillY(f.x);
-    const vrel = -(f.vy - slope * f.vx) / Math.hypot(1, slope);
-    return h / Math.max(vrel, 2) / P.FLIGHT.timeScale;
-  }
 
-  update(dt) {
-    const ctx = this.ctx, now = ctx.time();
-    this.t += dt;
-    if (this.phase === 'pre') { for (let i = 0; i < this.jumpers.length; i++) ctx.presses(i); return; }
-    if (this.phase === 'done') {
-      for (let i = 0; i < this.jumpers.length; i++) ctx.presses(i);
-      if (this.t > 1.8 && this.results) { const r = this.results; this.results = null; ctx.finish(r); }
-      return;
-    }
-    const j = this.cur;
-    if (j && j.bot) this.botUpdate(j, now);
-    // the jumper's presses drive the jump; any human's tap can skip the scoring
-    let q = [], skip = false;
-    for (let i = 0; i < this.jumpers.length; i++) {
-      const e = ctx.presses(i);
-      if (j && i === j.i) q = e;
-      if (this.jumpers[i].c.human && e.some((x) => x.b === 'action' && x.down)) skip = true;
-    }
-    this.skipper.update(!!(j && j.bot), skip);
-    if (!j) return;
-    const held = ctx.held(j.i);
-    // Little jumpers: any button is the tap, and the balance and the landing look after themselves;
-    // Kids get a steadying hand on the balance
-    // Phone mode: the balance on the way down looks after itself (the one trick there is the jump);
-    // in the air a thumb on the glass slides up to lean forward and down to lean back, and lifting it
-    // (or a tap) just before touchdown is the telemark.
-    const ph = !!j.c.phone && !helped(j.c), g = ph ? ctx.gest : null;
-    const little = j.c.human && helped(j.c);
-    let assist = little ? 2.2 : j.c.human && helped(j.c, 1) ? 0.5 : 0;
-    if (ph && this.phase === 'inrun') assist = 1.6;
-    let steer = little || (ph && this.phase === 'inrun') ? 0 : ph ? (j.c.pad.ax ?? 0) : (held.right ? 1 : 0) - (held.left ? 1 : 0);
-    const tapped = q.some((e) => e.down && (e.b === 'action' || little));
 
-    if (this.phase === 'gate') {
-      if (tapped || this.t > 12) {
-        this.phase = 'inrun'; this.t = 0;
-        this.inrun.v = 6;
-        ctx.hud.message('');
-        ctx.sound.pop();
-      }
-    } else if (this.phase === 'inrun') {
-      const st = this.inrun;
-      const d = P.INRUN_LEN - st.s;
-      // a tap near the end is the jump: the pop happens at the edge, its strength set by where you tapped
-      if (tapped && this.tap == null && d <= P.ARMED) {
-        this.tap = d;
-        const zone = winFor(j.c, P.JUMP_ZONE);
-        this.pendingQ = d <= zone ? 1 : P.popQuality(d - zone + P.JUMP_ZONE);
-        if (d > zone) { st.early = true; ctx.hud.flash('A bit early!', '#ffc93c'); }
-      }
-      if (assist) steer = clamp(steer - st.wobble * assist, -1, 1);
-      P.stepInrun(st, dt, { steer }, this.r.gauss(), this.r.gauss());
-      st.wobSum += Math.abs(st.wobble); st.n++;
-      if (st.s >= P.INRUN_LEN) this.takeoff(this.tap != null ? this.pendingQ : P.popQuality(null, null));
-      ctx.sound.setLoop('hiss', clamp(st.v / 50, 0, 1), 4200 + st.v * 32);
-    } else if (this.phase === 'flight') {
-      const f = this.flight, real = f.t / P.FLIGHT.timeScale;
-      // a late tap still gets a little hop
-      if (this.lateHop && tapped && real < 0.18) { f.vy += P.TAKEOFF.pop * 0.4; this.lateHop = false; }
-      else if (this.landPress == null && !little && !ph && tapped && real > 0.3) this.landPress = { tc: this.timeToContact() };
-      if (ph) {
-        const rel = g.take(), tc = this.timeToContact();
-        if (g.down && !this.wasDown && real > 0.3 && tc < 0.6 && this.landPress == null) this.landPress = { tc };
-        else if (rel && real > 0.3 && tc < 1.0 && this.landPress == null) this.landPress = { tc };
-        if (this.landPress && !this.landBuzz) { this.landBuzz = true; ctx.buzz('tap'); }
-        this.wasDown = g.down;
-      }
-      if (little && this.landPress == null && real > 0.3 && this.timeToContact() <= 0.2) this.landPress = { tc: this.timeToContact() };
-      if (assist) steer = clamp(steer - (f.lean + f.lv * 0.12) * assist, -1, 1);
-      const gust = P.gustAt(real, this.gusts);
-      this.gust = gust;
-      P.stepFlight(f, dt * P.FLIGHT.timeScale, { steer }, gust, this.r.gauss());
-      f.leanSum += Math.abs(f.lean); f.n++;
-      if (f.y <= P.hillY(f.x) + 0.15 || f.y < TRAY_Y) this.touchdown(now);
-      ctx.sound.setLoop('wind', clamp(Math.hypot(f.vx, f.vy) / 55, 0, 1) * (0.7 + 0.3 * Math.abs(gust)));
-      ctx.sound.setLoop('hiss', 0);
-      this.excite = clamp(0.25 + (f.x / 110) * 0.75, 0, 1);
-    } else if (this.phase === 'landed') {
-      const L = this.land;
-      // slide down and out along the outrun
-      const slope = L.x < OUTRUN_X ? P.hillSlope(L.x) : 0;
-      L.v += (-slope * 22 - (L.fall ? 28 : 7) - L.v * 0.05) * dt;
-      L.v = Math.max(0, L.v);
-      L.x = Math.min(OUTRUN_X + 62, L.x + L.v * dt);
-      ctx.sound.setLoop('hiss', clamp(L.v / 60, 0, 0.8));
-      if (skip && this.t > 0.9) {
-        if (!L.scored) this.t = Math.max(this.t, 2.3);
-        else if (this.t > 2.6) this.t = 99;
-      }
-      if (this.t > 1.1 && !L.shown) { L.shown = true; this.showDistance(); }
-      if (this.t > 2.3 && !L.scored) { L.scored = true; this.showScores(); }
-      if (this.t > 5.6) {
-        this.hudScore.classList.add('sj-hidden');
-        for (const jj of this.judges) jj.up = 0;
-        this.nextJumper();
-      }
-    }
-  }
 
-  takeoff(q) {
-    const ctx = this.ctx, st = this.inrun;
-    const p = P.inrunAt(Math.min(st.s, P.INRUN_LEN));
-    this.flight = { x: p.x, y: p.y + 0.05, vx: st.v * Math.cos(p.ang), vy: st.v * Math.sin(p.ang) + P.TAKEOFF.pop * q, lean: (this.r() - 0.5) * 0.1, lv: 0, t: 0, leanSum: 0, n: 0, q, vEdge: st.v };
-    this.lateHop = this.tap == null;
-    this.phase = 'flight'; this.t = 0;
-    if (this.cur.c.phone && !helped(this.cur.c)) { ctx.gest.scheme('none', { steer: { axis: 'y', range: 60 } }); this.wasDown = ctx.gest.down; this.landBuzz = false; ctx.buzz('thump'); }
-    ctx.sound.whoosh(1);
-    if (q >= 0.95) ctx.hud.flash('Perfect take-off!', '#7be495');
-    else if (this.tap == null) ctx.hud.flash('Late!', '#ff8a65');
-    this.particles.emit(p.x, p.y + 0.5, 0, { vx: 6, spread: 8, up: 4, color: 0xffffff, size: 1.6, life: 0.9, alpha: 0.6, grav: 6, grow: 1.5, n: 18 });
-  }
 
-  touchdown(now) {
-    const ctx = this.ctx, f = this.flight, j = this.cur;
-    if (j.c.phone) { ctx.gest.scheme('tap'); ctx.buzz('thump'); }
-    const x = f.x, slope = P.hillSlope(x);
-    const vn = Math.abs((f.vy - slope * f.vx) / Math.hypot(1, slope));
-    const metres = P.roundHalf(P.metresAt(Math.min(x, P.HILL_END + 30)));
-    // the landing: a tap just before touchdown is a telemark
-    let kind;
-    const before = this.landPress ? this.landPress.tc : null;
-    if (Math.abs(f.lean) > 0.85 || vn > 36 || x > P.HILL_END - 8) kind = 'fall';
-    else if (before != null && before >= 0.03 && before <= winFor(j.c, 0.5)) kind = 'telemark';
-    else if (before != null && before > winFor(j.c, 0.5)) kind = 'two-footed';
-    else kind = Math.abs(f.lean) > 0.6 ? 'fall' : 'no telemark';
-    const inrunWob = this.inrun.wobSum / Math.max(1, this.inrun.n);
-    const leanAvg = f.leanSum / Math.max(1, f.n);
-    // five judges: deductions for wobble, lean and the landing, each with their own opinion
-    const ded = clamp(inrunWob * 3, 0, 3) + clamp(leanAvg * 4.5, 0, 3) + (f.q < 0.6 ? 0.5 : 0)
-      + { telemark: 0, 'two-footed': 2, 'no telemark': 3, fall: 8.5 }[kind];
-    const scores = Array.from({ length: JUDGES }, () => clamp(P.roundHalf(19.5 - ded + this.r.gauss() * 0.45), 0, 20));
-    const sorted = scores.map((s, k) => [s, k]).sort((a, b) => a[0] - b[0]);
-    const dropped = [sorted[0][1], sorted[JUDGES - 1][1]];
-    const style = scores.reduce((a, s, k) => a + (dropped.includes(k) ? 0 : s), 0);
-    const dpts = P.distancePoints(metres);
-    const jump = { metres, kind, scores, dropped, style, dpts, points: Math.round((dpts + style) * 10) / 10, lean: f.lean, vn, press: before };
-    j.jumps.push(jump);
-    j.total = Math.round(j.jumps.reduce((a, b) => a + b.points, 0) * 10) / 10;
-    this.land = { x, v: Math.hypot(f.vx, f.vy) * 0.75, fall: kind === 'fall', kind, jump, t0: now };
-    this.phase = 'landed'; this.t = 0;
-    ctx.sound.setLoop('wind', 0);
-    ctx.sound.thump(kind === 'fall' ? 1.2 : 0.8);
-    ctx.sound.puff();
-    this.particles.emit(x, P.hillY(x) + 0.5, 0, { vx: 10, spread: 14, up: kind === 'fall' ? 12 : 6, color: 0xffffff, size: kind === 'fall' ? 3 : 1.8, life: 1.2, alpha: 0.7, grav: 7, grow: 1.8, n: kind === 'fall' ? 50 : 28 });
-    if (kind === 'fall') { ctx.sound.aww(); j.fig.setExpression('sad'); } else { ctx.sound.cheer(clamp((metres - 70) / 35, 0.3, 1.2)); j.fig.setExpression(metres >= 95 ? 'wow' : 'happy'); }
-    const label = { telemark: 'Telemark!', 'two-footed': 'Two-footed landing', 'no telemark': 'No telemark', fall: 'Ouch, a tumble!' }[kind];
-    ctx.hud.flash(label, kind === 'telemark' ? '#7be495' : kind === 'fall' ? '#ff8a65' : '#ffffff');
-    ctx.hud.message('');
-  }
 
-  showDistance() {
-    const L = this.land;
-    this.ctx.hud.message(`${L.jump.metres.toFixed(1)} m`, '', L.jump.metres >= 100 ? '#ffc93c' : '#ffffff');
-    if (L.jump.metres >= 100) this.ctx.sound.cheer(1.3);
-  }
 
-  showScores() {
-    const { jump } = this.land, j = this.cur;
-    this.setJudgeCards(jump.scores, jump.dropped);
-    for (const jj of this.judges) jj.up = 1;
-    this.ctx.sound.clap(10);
-    this.hudScore.querySelector('.cards').innerHTML = jump.scores.map((s, k) => `<span class="${jump.dropped.includes(k) ? 'x' : ''}">${s.toFixed(1)}</span>`).join('');
-    this.hudScore.querySelector('.sum').textContent = `Distance ${jump.dpts.toFixed(1)} + style ${jump.style.toFixed(1)} = ${jump.points.toFixed(1)} · total ${j.total.toFixed(1)}`;
-    const touch = this.ctx.competitors.some((c) => c.type === 'touch'), anyHuman = this.ctx.competitors.some((c) => c.human);
-    this.hudScore.querySelector('.skip').textContent = anyHuman ? `${touch ? 'Tap ●' : 'Press action'} to carry on` : '';
-    this.hudScore.classList.remove('sj-hidden');
-    this.ctx.hud.message('');
-    this.ctx.hud.chip(j.i, this.chipInfo(j), 'active');
-    this.updateCard();
-  }
 
-  finishAll() {
-    const ctx = this.ctx;
-    this.phase = 'done'; this.t = 0;
-    this.cur = null;
-    this.placeWaiting(true);
-    ctx.sound.setLoop('hiss', 0); ctx.sound.setLoop('wind', 0);
-    const ranked = [...this.jumpers].sort((a, b) => b.total - a.total);
-    this.winner = ranked[0];
-    ctx.hud.message(`${ranked[0].c.short} wins!`, 'small', '#ffc93c');
-    this.hudGauge.classList.add('sj-hidden');
-    this.hudWind.classList.add('sj-hidden');
-    this.results = this.jumpers.map((j) => ({
-      value: j.total, text: `${j.total.toFixed(1)} pts`, short: `${j.total.toFixed(1)} pts`,
-      sub: j.jumps.map((x) => `${x.metres.toFixed(1)} m${x.kind === 'fall' ? ' (fall)' : x.kind === 'telemark' ? ' (telemark)' : ''}`).join(' · '),
-    }));
-  }
 
-  placeWaiting(all) {
-    this.jumpers.forEach((j) => {
-      if (!all && this.cur === j) return;
-      j.holder.position.set(j.home.x, groundY(j.home.x, j.home.z), j.home.z);
-      j.holder.rotation.set(0, 0, 0);
-      j.fig.ground = true;
-    });
-  }
-
-  updateCard() {
-    const j = this.cur;
-    const who = this.hudCard.querySelector('.who'), rd = this.hudCard.querySelector('.rd'), ol = this.hudCard.querySelector('ol');
-    if (j) {
-      who.innerHTML = `<img src="${j.c.flag}" alt=""><span>${j.c.short}</span>`;
-      rd.textContent = `Round ${this.round} · jumper ${this.turn + 1} of ${this.order.length}` + (j.bot && this.ctx.competitors.some((c) => c.human) ? ' · action: fast-forward' : '');
-    }
-    const ranked = [...this.jumpers].filter((x) => x.jumps.length).sort((a, b) => b.total - a.total);
-    ol.innerHTML = ranked.map((x, k) => `<li class="${x === j ? 'me' : ''}"><span>${ORD[k]}</span><img src="${x.c.flag}" alt=""><span>${x.c.short}</span><b>${x.total.toFixed(1)}</b></li>`).join('');
-    ol.style.display = ranked.length ? '' : 'none';
-  }
 
   // ---------------------------------------------------------------- per frame
   frame(dt, paused) {
@@ -982,7 +635,7 @@ class SkiJump {
     }
     const lvl = this.phase === 'flight' ? this.excite : this.phase === 'landed' && this.land && !this.land.fall ? 0.7 : this.phase === 'done' ? 0.6 : 0.15;
     this.crowd.update(tt, lvl);
-    if (!paused) { this.tree.update(tt); this.winLights.update(tt); this.win.update(dt, tt); }
+    if (!paused) { this.tree.update(tt); this.winLights.update(tt); this.pane.update(dt, tt); }
     for (const jj of this.judges) jj.a.update(tt, jj.up ? 0.25 : 0);
     if (!paused) ctx.sound.setLoop('crowd', 0.2 + lvl * 0.5);
     const sign = this.gustSign, f = this.flight;
@@ -1041,122 +694,10 @@ class SkiJump {
     if (this.phase === 'landed' && this.land.v > 6 && Math.random() < 0.6) this.particles.emit(x - 2, y + 0.4, (Math.random() - 0.5) * 3, { vx: -3, spread: 4, up: 3, color: 0xffffff, size: 1.2, life: 0.6, alpha: 0.5, grav: 5, n: 2 });
   }
 
-  updateHud(warn) {
-    const ph = this.phase, j = this.cur;
-    const human = j && j.c.human;
-    const showGauge = human && (ph === 'gate' || ph === 'inrun' || ph === 'flight');
-    this.hudGauge.classList.toggle('sj-hidden', !showGauge);
-    if (showGauge) {
-      const flying = ph === 'flight';
-      const v = flying ? this.flight.lean : this.inrun.wobble;
-      const d = P.INRUN_LEN - this.inrun.s;
-      const tapKey = helped(j.c) ? 'any button' : j.c.type === 'touch' ? '●' : 'action';
-      const pm = !!j.c.phone && !helped(j.c);
-      this.hudGauge.classList.toggle('sj-inrun', pm && !flying);
-      if (this.hint) {
-        if (!pm) this.hint.set('');
-        else if (ph === 'gate') this.hint.set('tap', 'Tap to go', 'go');
-        else if (ph === 'inrun') this.hint.set('tap', this.tap != null ? 'Jump!' : 'Tap in the green: jump!', d <= P.ARMED && this.tap == null ? 'go' : '');
-        else if (this.landPress) this.hint.set('');
-        else if (this.timeToContact() < 0.7) this.hint.set('release', 'Lift your thumb: land!', 'go');
-        else this.hint.set('slidev', warn ? (warn.amp > 0 ? 'Gust! Slide down' : 'Gust! Slide up') : 'Thumb down, slide to lean', warn ? 'warn' : '');
-      }
-      this.hudGauge.querySelector('.lab b').textContent = flying ? (helped(j.c) ? 'Flying!' : 'Lean into the wind')
-        : ph === 'gate' ? `Tap ${tapKey} to go` : this.tap != null ? 'Jump!' : d <= P.ARMED + 6 ? `Tap ${tapKey} in the green!` : helped(j.c) ? 'Get ready to jump…' : 'Keep your balance';
-      const lab = this.hudGauge.querySelectorAll('.lab span');
-      lab[0].textContent = flying ? (pm ? '▼ back' : '◀ back') : '◀ left'; lab[1].textContent = flying ? (pm ? 'forward ▲' : 'forward ▶') : 'right ▶';
-      this.gaugeV = this.gaugeV == null ? v : this.gaugeV + (v - this.gaugeV) * 0.3;
-      this.hudGauge.querySelector('.g i').style.left = `${clamp(50 + this.gaugeV * 42, 2, 98)}%`;
-      // the arrows show which way to push for an announced gust
-      const ems = this.hudGauge.querySelectorAll('.g em');
-      ems[0].classList.toggle('on', !!(flying && warn && warn.amp > 0));
-      ems[1].classList.toggle('on', !!(flying && warn && warn.amp < 0));
-      const prog = this.hudGauge.querySelector('.p');
-      prog.style.display = flying ? 'none' : '';
-      prog.querySelector('i').style.width = `${clamp((this.inrun.s / P.INRUN_LEN) * 100, 0, 100)}%`;
-    }
-    // LAND! prompt
-    if (ph === 'flight' && human && !helped(j.c) && !this.landPress && this.timeToContact() < 0.7) {
-      if (!this.landShown) { this.landShown = true; this.ctx.hud.message('LAND!', 'big', '#ffc93c'); }
-    } else if (this.landShown && ph !== 'flight') { this.landShown = false; }
-    if (ph === 'flight' && this.landPress && this.landShown) { this.landShown = false; this.ctx.hud.message(''); }
-    // the fan
-    const windOn = ph === 'flight' || ph === 'inrun' || ph === 'gate';
-    this.hudWind.classList.toggle('sj-hidden', !windOn);
-    if (windOn) {
-      const w = !!warn;
-      this.hudWind.classList.toggle('warn', w);
-      this.hudWind.textContent = w ? (j && j.c.phone ? (warn.amp > 0 ? 'Gust! lean back ▼' : 'Gust! lean forward ▲') : warn.amp > 0 ? 'Gust! ◀ lean back' : 'Gust! lean forward ▶') : `Fan ${'≋'.repeat(1 + Math.round(clamp(Math.abs(this.gust), 0, 1) * 2))}`;
-    }
-  }
 
-  applyCamera(dt) {
-    const R = this.ctx.R, c = this.cam, ph = this.phase;
-    let want;
-    if (ph === 'gate' || ph === 'pre') {
-      const p = P.inrunAt(P.START_S);
-      want = { x: p.x + 12, y: p.y - 5, z: 0, yaw: 0.2, pitch: 0.2, width: 58 };
-    } else if (ph === 'inrun') {
-      const p = P.inrunAt(this.inrun.s);
-      want = { x: p.x + 11, y: p.y - 4, z: 0, yaw: 0.15, pitch: 0.18, width: 50 };
-    } else if (ph === 'flight') {
-      const f = this.flight;
-      // close on the jumper in the air; pull back just before the landing to show the distance lines
-      const tc = this.timeToContact();
-      const k = clamp((1.1 - tc) / 0.6, 0, 1);
-      const ahead = f.x + 20;
-      want = { x: f.x + 9 + 7 * k, y: (f.y - 2) * (1 - k) + ((f.y + P.hillY(ahead)) / 2) * k, z: 0, yaw: 0.12, pitch: 0.22 + 0.1 * k, width: 58 + 46 * k };
-    } else if (ph === 'landed') {
-      const L = this.land;
-      want = { x: Math.min(L.x + 14, 214), y: Math.max(14, P.hillY(L.x) + 6), z: -14, yaw: 0.16, pitch: 0.26, width: 124 };
-    } else {
-      want = { x: 246, y: 10, z: -22, yaw: 0.2, pitch: 0.22, width: 112 };
-    }
-    const rate = ph === 'flight' ? 3.5 : ph === 'inrun' ? 6 : 2.2;
-    for (const k of Object.keys(want)) c[k] = dt >= 1 ? want[k] : damp(c[k], want[k], rate, Math.min(dt, 0.1));
-    R.orbit(c.x, c.y, c.z, { yaw: c.yaw, pitch: c.pitch, width: c.width, shadowSpan: Math.max(170, c.width * 1.8) });
-    R.setFocus(0.5, 0.26, 0.85);
-  }
 
-  // ---------------------------------------------------------------- cinematics
-  get room() { return 'The living room in December'; }
-  flyIn() {
-    const p = P.inrunAt(P.START_S);
-    return [
-      { x: 262, y: 72, z: -40, yaw: -0.2, pitch: 0.08, width: 130 },
-      { x: 70, y: 112, z: -60, yaw: 0, pitch: 0.04, width: 200 },
-      { x: p.x + 14, y: p.y - 2, z: 0, yaw: 0.25, pitch: 0.2, width: 90 },
-    ];
-  }
   // on a stack of presents in front of the snowmen and the Christmas tree
   ceremonySpot() { return { x: 268, y: 0, z: -20, style: 'gifts', gear: 'ski', yaw: 0.12, pitch: 0.14, width: 64 }; }
 
-  dispose() {
-    for (const j of this.jumpers) j.fig.dispose();
-    this.ctx.sound.setLoop('fan', 0); this.ctx.sound.setLoop('hiss', 0); this.ctx.sound.setLoop('wind', 0);
-  }
 }
-
-export default {
-  id: 'skijump', name: 'Ski jump', season: 'Winter',
-  blurb: 'Down an ironing board, over a mountain of sofa cushions: two jumps each, judged for distance and style.',
-  venue: 'The living room in December, the tree up: an ironing board leaned on the sofa, a ruler on a step stool, and a duvet over every cushion in the house.',
-  loading: 'Piling up the sofa cushions…',
-  how: [
-    { verb: 'Timing', text: 'Tap <b>action</b> to push off. On the ruler, tap <b>action</b> again in the <b>green zone</b> to jump.' },
-    { verb: 'Steer', text: 'On the way down, <b>left</b> and <b>right</b> keep you balanced: a steady tuck is a fast tuck. In the air, <b>right</b> leans forward and <b>left</b> leans back. Gusts from the fan are announced: lean against them.' },
-    { verb: 'Timing', text: 'When it says <b>LAND!</b>, tap <b>action</b> just before you touch down for a telemark and top style marks.' },
-  ],
-  // phone mode (one touch player, gestures): the whole how-to
-  phoneHow: [
-    { g: 'tap', text: 'Tap to go, and tap again in the <b>green zone</b> to jump.' },
-    { g: 'slidev', text: 'In the air, keep a thumb down and <b>slide up or down</b> to lean against the gusts. <b>Lift</b> it just before touchdown to land.' },
-  ],
-  helpers: {
-    little: 'Tap <b>any button</b> to go, then once more in the <b>green</b> to jump. Your balance and the landing look after themselves.',
-    kid: 'A bigger green zone, a steadying hand on your balance, and more time for the telemark.',
-  },
-  better: 'higher',
-  resultsDelay: 0.6,
-  create: (ctx) => new SkiJump(ctx),
-};
+

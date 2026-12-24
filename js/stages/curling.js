@@ -102,7 +102,7 @@ class Curling {
     const capGeo = this.capGeometry(K);
     const toothbrush = this.toothbrushGeometry(K);
     competitors.forEach((c, i) => {
-      const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number });
+      const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number, hat: c.hat });
       fig.setGear('none');
       fig.root.rotation.y = Math.PI / 2;
       K.group.add(fig.root);
@@ -166,7 +166,7 @@ class Curling {
     wall.position.set(80, 40, -150); g.add(wall);
     const cup = K.std({ color: 0x9cc7a3, roughness: 0.5 });
     // the window over the sink, between the cupboards
-    this.win = paneWindow(g, { x: 66, y: 76, z: -149.6, w: 112, h: 72, sky: sunriseSky(3), depth: 3 });
+    this.pane = paneWindow(g, { x: 66, y: 76, z: -149.6, w: 112, h: 72, sky: sunriseSky(3), depth: 3 });
     for (let k = 0; k < 7; k++) {
       if (k >= 2 && k <= 4) continue;
       const m = new THREE.Mesh(new K.RoundedBoxGeometry(58, 70, 4, 2, 1), cup);
@@ -280,335 +280,23 @@ class Curling {
     });
   }
 
-  buildHud() {
-    const el = this.ctx.hud.el;
-    // watching a computer curler: action fast-forwards
-    const hk = hudKit(this.ctx);
-    this.hint = hk.hint;
-    this.skipper = new Skipper(this.ctx, hk);
-    const style = document.createElement('style');
-    style.textContent = `.cu-card{position:absolute;left:12px;top:12px;width:min(260px,42vw);background:rgba(255,244,220,.95);border:3px solid #1f1a17;border-radius:14px;box-shadow:0 3px 0 #1f1a17;padding:8px 10px;font:700 12px/1.25 Rubik,sans-serif;color:#1f1a17}
-      .cu-card .who{display:flex;align-items:center;gap:7px;font:400 18px/1.1 "Lilita One",Impact,sans-serif}.cu-card .who img{height:20px;width:30px;object-fit:cover;border:2px solid #1f1a17;border-radius:3px}
-      .cu-card .rd{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#4a413a;font-weight:800;margin-top:2px}
-      .cu-card ol{list-style:none;margin:6px 0 0;padding:6px 0 0;border-top:2px dashed rgba(31,26,23,.25);display:grid;gap:2px}
-      .cu-card li{display:grid;grid-template-columns:28px 22px 1fr auto;gap:5px;align-items:center;font-variant-numeric:tabular-nums}.cu-card li img{height:13px;width:20px;object-fit:cover;border-radius:2px}
-      .cu-card li.me{background:#ffc93c;border-radius:6px}
-      .cu-g{position:absolute;left:50%;bottom:calc(18px + var(--tb,0px));transform:translateX(-50%);width:min(400px,84vw);background:rgba(255,244,220,.95);border:3px solid #1f1a17;border-radius:14px;box-shadow:0 3px 0 #1f1a17;padding:6px 12px 8px;font:800 12px/1.2 Rubik,sans-serif;color:#1f1a17;text-align:center}
-      .cu-g .row{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center;margin-top:5px;text-align:left;color:#4a413a}
-      .cu-g .bar{position:relative;height:12px;border:2px solid #1f1a17;border-radius:99px;background:#fff;overflow:hidden}
-      .cu-g .bar i{position:absolute;inset:0 auto 0 0;width:0;background:#ef7d2c}.cu-g .bar.go i{background:#2fae5a}.cu-g .bar b{position:absolute;top:-3px;bottom:-3px;width:5px;margin-left:-2.5px;background:#f2c230;border:1.5px solid #1f1a17;border-radius:2px}
-      .cu-pts{position:absolute;transform:translate(-50%,-100%);font:400 22px "Lilita One",Impact,sans-serif;color:#fff;-webkit-text-stroke:2px #1f1a17;paint-order:stroke fill;pointer-events:none}
-      .cu-hidden{display:none}`;
-    el.appendChild(style);
-    const mk = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; el.appendChild(d); return d; };
-    this.hudCard = mk('cu-card', '<div class="who"></div><div class="rd"></div><ol></ol>');
-    this.hudG = mk('cu-g cu-hidden', '<div class="tip"></div><div class="row pw"><span>Strength</span><div class="bar"><i></i><b title="reaches the middle"></b></div></div><div class="row sw"><span>Sweeping</span><div class="bar"><i></i></div></div>');
-    this.ptsEl = mk('cu-layer', '');
-    if (this.ctx.competitors.some((c) => c.type === 'touch')) this.hudG.style.setProperty('--tb', this.ctx.phone ? '58px' : '110px');
-  }
 
-  // ---------------------------------------------------------------- flow
-  attract() {}
 
-  start() {
-    this.ctx.sound.setLoop('crowd', 0.25);
-    this.end = 0;
-    this.startEnd();
-  }
 
-  startEnd() {
-    this.end++;
-    for (const s of this.stones) s.mesh.removeFromParent();
-    this.stones = [];
-    // throwing order: everyone in turn, twice; the first thrower moves on each end (the last cap is an advantage)
-    const n = this.players.length, first = (this.end - 1) % n;
-    this.queue = [];
-    for (let k = 0; k < this.stonesPer; k++) for (let j = 0; j < n; j++) this.queue.push((first + j) % n);
-    this.throwNo = -1;
-    if (this.end > 1) this.ctx.hud.message(this.end === this.ends ? 'Last end!' : `End ${this.end}`, 'small', '#ffc93c', 1.4);
-    this.nextThrow();
-  }
 
-  nextThrow() {
-    this.throwNo++;
-    if (this.throwNo >= this.queue.length) { this.scoreEnd(); return; }
-    const p = this.cur = this.players[this.queue[this.throwNo]];
-    this.aim = 0; this.power = 0; this.powerDir = 1; this.holding = false; this.pathKey = null;
-    this.sweep = { rhythm: fitRhythm(new Rhythm({ target: SWEEP_TARGET }), p.c), effort: 0, anim: 0 };
-    this.thrown = null;
-    this.held = new THREE.Mesh(this.capGeo, p.mats);
-    this.held.castShadow = true;
-    this.ctx.kit.group.add(this.held);
-    this.phase = 'aim'; this.t = 0;
-    this.placeWaiting();
-    p.fig.setExpression('focus');
-    if (p.bot) this.planBot(p);
-    this.ctx.competitors.forEach((c, i) => this.ctx.hud.chip(i, `${this.players[i].total} pts`, i === p.i ? 'active' : ''));
-    // Phone mode: one finger does the throw. Drag sideways to aim, pull back for strength (the meter
-    // follows the pull), let go; then rub the glass to sweep.
-    this.ph = !!p.c.phone && !helped(p.c);
-    if (this.ph) this.sweep.rhythm.target = SWEEP_TARGET * 0.85;
-    this.ctx.gest?.scheme(this.ph ? 'none' : 'tap');
-    if (this.ph) this.ctx.gest.take();
-    if (p.c.human) this.ctx.hud.message(`${p.c.short}: your cap!`, 'small', '#fff', 1.5);
-    else if (this.throwNo > 0) this.ctx.hud.message('');
-    this.updateCard();
-  }
 
-  // the strength that brings a lone cap to rest at x (with the current aim, no sweeping)
-  powerFor(x) {
-    let lo = 0, hi = 1;
-    for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (restingPoint(this.aim, m, 0).x < x) lo = m; else hi = m; }
-    return (lo + hi) / 2;
-  }
 
-  // the dotted aim path at the strength that reaches the middle (recomputed when the aim moves)
-  updatePath() {
-    const key = Math.round(this.aim * 10);
-    if (key === this.pathKey) return;
-    this.pathKey = key;
-    this.midPower = this.powerFor(TEE);
-    const { pts, stop } = pathFor(this.aim, this.midPower);
-    const m = new THREE.Matrix4();
-    const n = Math.min(pts.length, this.dots.instanceMatrix.count);
-    for (let k = 0; k < n; k++) { m.makeTranslation(pts[k][0], 0, pts[k][1]); this.dots.setMatrixAt(k, m); }
-    this.dots.count = n;
-    this.dots.instanceMatrix.needsUpdate = true;
-    this.aimRing.position.x = stop.x; this.aimRing.position.z = stop.z;
-  }
 
-  // where the sliding cap will stop if the sweeping carries on like this (collisions aside)
-  predictStop() {
-    const s = this.thrown;
-    if (!s || !s.live) return null;
-    const q = { x: s.x, z: s.z, vx: s.vx, vz: s.vz, curl: s.curl };
-    const e = this.sweep.effort;
-    for (let k = 0; k < 600 && slide(q, 1 / 30, e); k++);
-    return q;
-  }
 
-  // ---------------------------------------------------------------- computer curlers
-  planBot(p) {
-    const B = BOT[this.ctx.skillName] || BOT.normal;
-    // pick a target: the middle, or knock out the best cap of a rival if there's one near the middle
-    let tx = TEE, tz = 0;
-    const rival = this.stones.filter((s) => s.owner !== p && Math.hypot(s.x - TEE, s.z) < 7).sort((a, b) => Math.hypot(a.x - TEE, a.z) - Math.hypot(b.x - TEE, b.z))[0];
-    let hit = false;
-    if (rival && this.r() < 0.6) { tx = rival.x + 6; tz = rival.z; hit = true; }
-    // search aim and strength on the no-collision model; like real curlers they like a curling shot
-    // (each bot has a favourite side), and a path blocked by a cap in front of the target is no good
-    if (p.bot.side == null) p.bot.side = this.r() < 0.5 ? -1 : 1;
-    const blockers = this.stones.filter((s) => s.live && s.x < tx - 3);
-    let best = null;
-    for (let aim = -AIM_MAX; aim <= AIM_MAX; aim += 0.5) {
-      const straight = Math.abs(aim) < 2.5, wrongSide = Math.sign(aim) !== p.bot.side;
-      for (let pw = 0.3; pw <= 1; pw += 0.02) {
-        const s = restingPoint(aim, pw, 0);
-        let d = Math.hypot(s.x - tx, s.z - tz) + (straight ? 2.2 : 0) + (wrongSide && !straight ? 0.8 : 0);
-        if (d > (best ? best.d : 1e9)) continue;
-        if (blockers.length && !hit) {
-          const { pts } = pathFor(aim, pw, 4);
-          if (pts.some(([px, pz]) => px < tx - 4 && blockers.some((b) => Math.hypot(b.x - px, b.z - pz) < 2 * R + 0.5))) d += 6;
-        }
-        if (!best || d < best.d) best = { aim, pw, d };
-      }
-    }
-    p.bot.aim = clamp(best.aim + this.r.gauss() * B.aim, -AIM_MAX, AIM_MAX);
-    p.bot.power = clamp(best.pw + (hit ? 0.06 : 0) + this.r.gauss() * B.power, 0.05, 1);
-    p.bot.thinkT = B.think * (0.8 + this.r() * 0.4);
-    p.bot.held = false; p.bot.sweeping = false;
-  }
 
-  botUpdate(p, now) {
-    const b = p.bot, pad = p.c.pad;
-    if (this.phase === 'aim') {
-      const d = b.aim - this.aim;
-      pad.push('left', d < -0.3, now); pad.push('right', d > 0.3, now);
-      if (this.t > b.thinkT && Math.abs(d) <= 0.3) { pad.push('left', false, now); pad.push('right', false, now); pad.push('action', true, now); b.held = true; }
-    } else if (this.phase === 'power') {
-      if (this.power >= b.power - 0.005 && this.powerDir > 0) pad.push('action', false, now);
-    } else if (this.phase === 'slide' && this.thrown) {
-      // sweep if the cap looks like stopping short of where it was meant to go
-      const s = this.thrown;
-      const v = Math.hypot(s.vx, s.vz);
-      const stop = s.x + (v * v) / (2 * DECEL);
-      const want = stop < TEE - 2 && s.x < TEE;
-      if (want && !b.sweeping) { b.sweeping = true; b.tap.start(now); }
-      if (!want && b.sweeping) { b.sweeping = false; b.tap.stop(); }
-      if (b.sweeping) b.tap.update(now, SWEEP_TARGET * 1.02, 0.08, 0);
-    }
-  }
 
-  // ---------------------------------------------------------------- per step
-  update(dt) {
-    const ctx = this.ctx, now = ctx.time();
-    this.t += dt;
-    if (this.phase === 'pre') { for (let i = 0; i < this.players.length; i++) ctx.presses(i); return; }
-    if (this.phase === 'done') {
-      for (let i = 0; i < this.players.length; i++) ctx.presses(i);
-      if (this.t > 1.6 && this.results) { const r = this.results; this.results = null; ctx.finish(r); }
-      return;
-    }
-    const p = this.cur;
-    if (p && p.bot) this.botUpdate(p, now);
-    let q = [], skip = false;
-    for (let i = 0; i < this.players.length; i++) {
-      const e = ctx.presses(i);
-      if (p && i === p.i) q = e;
-      if (this.players[i].c.human && e.some((x) => x.b === 'action' && x.down)) skip = true;
-    }
-    this.skipper.update(!!(p && p.bot), skip);
-    // Little curlers: the aim is straight at the middle, any button holds the strength, and the
-    // sweeping happens by itself
-    const little = !!p && p.c.human && helped(p.c);
-    if (this.ph && (this.phase === 'aim' || this.phase === 'power')) {
-      const g = ctx.gest, rel = g.take();
-      if (g.down) {
-        this.aim = clamp((g.dx / 80) * AIM_MAX, -AIM_MAX, AIM_MAX);
-        this.power = clamp((g.dy - 12) / 150, 0, 1);
-        if (this.phase === 'aim' && (g.dy > 12 || Math.abs(g.dx) > 8)) { this.phase = 'power'; this.t = 0; ctx.sound.pop(); }
-        this.updatePath();
-      } else if (rel && this.phase === 'power') {
-        if (this.power > 0.03) { ctx.buzz('thump'); this.release(); ctx.gest.scheme('rub'); }
-        else { this.phase = 'aim'; this.t = 0; }
-      }
-      if (this.t > 20) { this.power = (this.midPower ?? 0.5) * 0.7; this.release(); ctx.gest.scheme('rub'); }   // nobody waits for ever: a short one
-    } else if (this.phase === 'aim') {
-      const held = ctx.held(p.i);
-      if (!little) this.aim = clamp(this.aim + ((held.right ? 1 : 0) - (held.left ? 1 : 0)) * 7 * dt, -AIM_MAX, AIM_MAX);
-      if (q.some((e) => (e.b === 'action' || little) && e.down)) { this.phase = 'power'; this.t = 0; this.power = 0; this.powerDir = 1; ctx.sound.pop(); this.updatePath(); }
-      if (this.t > 15) { this.phase = 'power'; this.t = 0; }
-    } else if (this.phase === 'power') {
-      // the strength meter swings up and down while ACTION is held
-      // the meter swings more slowly for smaller players
-      const slow = winFor(p.c, 1), held = ctx.held(p.i);
-      this.power += this.powerDir * dt / (1.3 * slow);
-      if (this.power >= 1) { this.power = 1; this.powerDir = -1; } else if (this.power <= 0) { this.power = 0; this.powerDir = 1; }
-      const letGo = little ? !(held.action || held.left || held.right) : q.some((e) => e.b === 'action' && !e.down);
-      if (letGo || this.t > 6 * slow) this.release();
-    } else if (this.phase === 'slide') {
-      if (little) {
-        const s = this.thrown, v = s ? Math.hypot(s.vx, s.vz) : 0;
-        this.sweep.effort = s && s.x < TEE && s.x + (v * v) / (2 * DECEL) < TEE - 2 ? 1 : 0;
-        if (this.sweep.effort) this.sweep.beat = 0.1;
-      } else {
-        for (const e of q) if (e.down && e.b !== 'action') { this.sweep.rhythm.press(this.ph ? (this.sweep.rhythm.last === 'left' ? 'right' : 'left') : e.b, e.t); this.sweep.beat = 0.1; }
-        this.sweep.effort = this.thrown && this.thrown.x < BACK ? clamp(this.sweep.rhythm.effort(now), 0, 1) : 0;
-      }
-      this.physics(dt);
-      if (this.stones.every((s) => s.vx === 0 && s.vz === 0)) { this.phase = 'settle'; this.t = 0; p.bot?.tap.stop(); ctx.gest?.scheme('tap'); }
-    } else if (this.phase === 'settle') {
-      if (this.t > 0.9) this.nextThrow();
-    } else if (this.phase === 'scored') {
-      if (skip && this.t > 0.8) this.t = Math.max(this.t, 3.4);
-      if (this.t > 3.8) { this.clearPoints(); if (this.end >= this.ends) this.finishAll(); else this.startEnd(); }
-    }
-  }
 
-  release() {
-    const p = this.cur, ctx = this.ctx;
-    const a = deg(this.aim), v0 = V_MIN + this.power * (V_MAX - V_MIN);
-    const mesh = this.held;
-    this.held = null;
-    const s = { x: REL_X, z: 0, vx: v0 * Math.cos(a), vz: v0 * Math.sin(a), curl: curlFor(this.aim), owner: p, mesh, spin: 0, live: true };
-    this.stones.push(s);
-    this.thrown = s;
-    this.phase = 'slide'; this.t = 0;
-    ctx.sound.whoosh(0.6);
-    ctx.hud.message('');
-    ctx.sound.setLoop('hiss', 0.4, 3000);
-  }
 
-  physics(dt) {
-    const ctx = this.ctx;
-    for (const s of this.stones) {
-      if (!s.live) continue;
-      const moving = slide(s, dt, s === this.thrown ? this.sweep.effort : 0);
-      if (moving) s.spin += dt * 2.6 * s.curl;   // only a curling cap spins
-    }
-    // caps knock each other about (equal weights, a little bounce lost)
-    const L = this.stones.filter((s) => s.live);
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const a = L[i], b = L[j];
-      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
-      if (d > 0 && d < 2 * R) {
-        const nx = dx / d, nz = dz / d;
-        const rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
-        const push = (2 * R - d) / 2;
-        a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
-        if (rel > 0) {
-          const imp = rel * (1 + 0.88) / 2;
-          a.vx -= imp * nx; a.vz -= imp * nz; b.vx += imp * nx; b.vz += imp * nz;
-          // a struck cap slides straight
-          b.curl = 0; a.curl *= 0.5;
-          ctx.sound.clack(0); this.particles.emit((a.x + b.x) / 2, 0.6, (a.z + b.z) / 2, { vx: 0, spread: 3, up: 2, color: 0xffffff, size: 0.5, life: 0.3, alpha: 0.6, grav: 4, n: 6 });
-        }
-      }
-    }
-    // off the sides or past the back line: out of play; a cap that stops short of the hog line too
-    for (const s of L) {
-      const out = Math.abs(s.z) > SIDE + R || s.x > BACK + R;
-      const short = s.vx === 0 && s.vz === 0 && s.x < HOG;
-      if (out || short) {
-        s.live = false; s.vx = 0; s.vz = 0; s.gone = 0;
-        if (s === this.thrown) ctx.hud.flash(short ? 'Short of the red line' : 'Out!', '#ff8a65');
-      }
-    }
-    const v = this.thrown ? Math.hypot(this.thrown.vx, this.thrown.vz) : 0;
-    ctx.sound.setLoop('hiss', clamp(v / 70, 0, 0.6), 2600 + v * 30);
-  }
 
-  scoreEnd() {
-    const ctx = this.ctx;
-    this.phase = 'scored'; this.t = 0;
-    ctx.sound.setLoop('hiss', 0);
-    const pts = new Map(this.players.map((p) => [p, 0]));
-    this.labels = [];
-    for (const s of this.stones) {
-      if (!s.live) continue;
-      const d = Math.hypot(s.x - TEE, s.z);
-      const ring = RINGS.find(([r]) => d <= r + R * 0.5);
-      if (ring) { pts.set(s.owner, pts.get(s.owner) + ring[1]); this.labels.push({ s, n: ring[1] }); }
-    }
-    for (const p of this.players) { const n = pts.get(p); p.endPts.push(n); p.total += n; }
-    const best = [...pts.entries()].sort((a, b) => b[1] - a[1])[0];
-    if (best && best[1] > 0) { ctx.hud.message(`${best[0].c.short} +${best[1]}`, 'small', '#ffc93c'); ctx.sound.cheer(0.8); ctx.sound.clap(8); } else { ctx.hud.message('Nobody scores', 'small', '#fff'); ctx.sound.aww(); }
-    this.ptsEl.innerHTML = this.labels.map((l, k) => `<div class="cu-pts" data-k="${k}">+${l.n}</div>`).join('');
-    this.ctx.competitors.forEach((c, i) => this.ctx.hud.chip(i, `${this.players[i].total} pts`, ''));
-    this.cur = null;
-    this.updateCard();
-  }
 
-  clearPoints() { this.ptsEl.innerHTML = ''; this.labels = []; }
 
-  finishAll() {
-    this.phase = 'done'; this.t = 0;
-    this.cur = null;
-    this.placeWaiting();
-    const ranked = [...this.players].sort((a, b) => b.total - a.total);
-    this.winner = ranked[0];
-    this.ctx.hud.message(ranked[0].total > 0 ? `${ranked[0].c.short} wins!` : 'A draw at nil!', 'small', '#ffc93c');
-    this.hudG.classList.add('cu-hidden');
-    this.results = this.players.map((p) => ({ value: p.total, text: `${p.total} pts`, short: `${p.total} pts`, sub: `ends: ${p.endPts.join(' · ')}` }));
-  }
 
-  placeWaiting() {
-    this.players.forEach((p) => {
-      if (this.cur === p) return;
-      p.fig.root.position.set(p.home.x, 0, p.home.z);
-      p.fig.root.rotation.y = 0.3;
-      p.fig.ground = true;
-    });
-  }
 
-  updateCard() {
-    const p = this.cur;
-    const who = this.hudCard.querySelector('.who'), rd = this.hudCard.querySelector('.rd'), ol = this.hudCard.querySelector('ol');
-    if (p) who.innerHTML = `<img src="${p.c.flag}" alt=""><span>${p.c.short}</span>`;
-    rd.textContent = `End ${this.end} of ${this.ends}${p ? ` · cap ${Math.floor(this.throwNo / this.players.length) + 1} of ${this.stonesPer}` : ''}` + (p && p.bot && this.ctx.competitors.some((c) => c.human) ? ' · action: fast-forward' : '');
-    const ranked = [...this.players].sort((a, b) => b.total - a.total);
-    ol.innerHTML = ranked.map((x, k) => `<li class="${x === p ? 'me' : ''}"><span>${ORD[k]}</span><img src="${x.c.flag}" alt=""><span>${x.c.short}</span><b>${x.total}</b></li>`).join('');
-  }
 
   // ---------------------------------------------------------------- per frame
   frame(dt, paused) {
@@ -709,70 +397,8 @@ class Curling {
     } else this.holdBrush(p, false);
   }
 
-  updateHud() {
-    const p = this.cur, ph = this.phase;
-    const show = p && p.c.human && (ph === 'aim' || ph === 'power' || ph === 'slide');
-    this.hudG.classList.toggle('cu-hidden', !show);
-    if (this.hint) {
-      if (!show || !this.ph) this.hint.set('');
-      else if (ph === 'aim') this.hint.set('pull', 'Drag to aim, pull back');
-      else if (ph === 'power') { const ok = this.midPower != null && Math.abs(this.power - this.midPower) < 0.05; this.hint.set('release', ok ? 'Let go!' : 'Pull to the yellow mark', ok ? 'go' : ''); }
-      else this.hint.set('rub', 'Rub to sweep: it goes further');
-    }
-    if (!show) return;
-    const touch = p.c.type === 'touch';
-    const tip = helped(p.c) ? (ph === 'aim' ? 'hold any button for strength' : ph === 'power' ? 'let go at the yellow mark' : 'your toothbrush sweeps by itself: watch it go!')
-      : ph === 'aim' ? `${touch ? '◀ ▶' : 'left/right'} aim: the dots show the path · hold ${touch ? '●' : 'action'} for strength`
-      : ph === 'power' ? 'let go at the yellow mark to stop on the dots' : `sweep ${touch ? '◀ ▶' : 'left, right'}: the ring shows where it stops`;
-    this.hudG.querySelector('.tip').textContent = tip;
-    const pw = this.hudG.querySelector('.pw'), sw = this.hudG.querySelector('.sw');
-    pw.style.display = ph === 'slide' ? 'none' : ''; sw.style.display = ph === 'slide' ? '' : 'none';
-    pw.querySelector('i').style.width = `${(this.power * 100).toFixed(0)}%`;
-    const mark = pw.querySelector('b');
-    mark.style.display = this.midPower != null ? '' : 'none';
-    if (this.midPower != null) mark.style.left = `${(this.midPower * 100).toFixed(1)}%`;
-    sw.querySelector('i').style.width = `${(this.sweep.effort * 100).toFixed(0)}%`;
-    sw.querySelector('.bar').classList.toggle('go', this.sweep.effort > 0.85);
-  }
 
-  applyCamera(dt) {
-    const RR = this.ctx.R, c = this.cam, ph = this.phase;
-    let want;
-    if (ph === 'aim' || ph === 'power' || ph === 'pre') {
-      // behind the thrower, looking down the whole table
-      RR.look(-70, 44, 0, 62, -7, 0, 220);
-      RR.setFocus(0.42, 0.4, 0.6);
-      Object.assign(c, { x: 62, y: 0, z: 0, yaw: -Math.PI / 2 + 0.12, pitch: 0.5, width: 90 });
-      return;
-    }
-    if (ph === 'slide' && this.thrown) {
-      // follow just behind the cap, looking down the table towards where it will stop
-      const s = this.thrown, ch = this.chase || (this.chase = { x: s.x, z: s.z });
-      const k = Math.min(dt, 0.1);
-      ch.x = damp(ch.x, Math.min(s.x, TEE + 4), 4, k); ch.z = damp(ch.z, s.z * 0.6, 3, k);
-      RR.look(ch.x - 34, 25, ch.z, Math.min(ch.x + 24, TEE + 2), -5, ch.z, 170);
-      RR.setFocus(0.5, 0.36, 0.7);
-      Object.assign(c, { x: Math.min(ch.x + 10, TEE), y: 0, z: ch.z, yaw: -Math.PI / 2 + 0.1, pitch: 0.55, width: 70 });
-      return;
-    }
-    this.chase = null;
-    if (ph === 'settle' || ph === 'scored') want = { x: TEE - 6, y: 0, z: 0, yaw: -Math.PI / 2 + 0.2, pitch: 0.95, width: 52 };
-    else want = { x: 20, y: 4, z: -18, yaw: 0.3, pitch: 0.35, width: 80 };
-    const rate = ph === 'slide' ? 3 : 2.4;
-    for (const k of Object.keys(want)) c[k] = dt >= 1 ? want[k] : damp(c[k], want[k], rate, Math.min(dt, 0.1));
-    RR.orbit(c.x, c.y, c.z, { yaw: c.yaw, pitch: c.pitch, width: c.width, shadowSpan: Math.max(160, c.width * 1.8) });
-    RR.setFocus(0.5, 0.3, 0.8);
-  }
 
-  // ---------------------------------------------------------------- cinematics
-  get room() { return 'The kitchen table, at breakfast'; }
-  flyIn() {
-    return [
-      { x: 66, y: 76, z: -100, yaw: 0, pitch: 0.04, width: 160 },
-      { x: 170, y: 10, z: -10, yaw: 0.65, pitch: 0.2, width: 90 },
-      { x: 40, y: 4, z: 0, yaw: -1.2, pitch: 0.4, width: 110 },
-    ];
-  }
   // on a saucer of sugar cubes, right on the target
   ceremonySpot() {
     for (const st of this.stones) if (st.mesh) st.mesh.visible = false;
@@ -780,32 +406,5 @@ class Curling {
     return { x: TEE, y: 0, z: 0, style: 'sugar', gear: 'none', yaw: 0.35, pitch: 0.22, width: 44 };
   }
 
-  dispose() {
-    for (const p of this.players) p.fig.dispose();
-    this.ctx.sound.setLoop('hiss', 0);
-  }
 }
-
-export default {
-  id: 'curling', name: 'Curling', season: 'Winter',
-  blurb: 'Bottle caps down the polished kitchen table at a paper target. Knock the others out!',
-  venue: 'The kitchen table at breakfast on a winter morning, polished till it shines, with a paper target taped at the far end.',
-  loading: 'Polishing the kitchen table…',
-  how: [
-    { verb: 'Steer', text: 'Aim with <b>left</b> and <b>right</b>. Aimed straight, the cap slides straight. Aimed to one side, it spins and curls back towards the middle, round a cap in the way. The dotted line shows the path.' },
-    { verb: 'Power', text: 'Hold <b>action</b>: the strength meter swings up and down. Let go at the yellow mark to stop at the end of the dots.' },
-    { verb: 'Rhythm', text: 'While it slides, tap <b>left</b> and <b>right</b> in turn to sweep with your toothbrush: it goes further and straighter. In the target, the middle is worth 3, the red ring 2, the blue ring 1.' },
-  ],
-  // phone mode (one touch player, gestures): the whole how-to
-  phoneHow: [
-    { g: 'pull', text: 'One finger: <b>drag sideways</b> to aim, <b>pull back</b> to the yellow mark for strength, let go.' },
-    { g: 'rub', text: 'While the cap slides, <b>rub</b> the glass to sweep: it goes further and straighter.' },
-  ],
-  helpers: {
-    little: 'Your cap is <b>aimed for you</b> and you <b>sweep by yourself</b>. Hold <b>any button</b> and let go at the yellow mark.',
-    kid: 'The strength meter swings more slowly, and your sweeping beat is slower.',
-  },
-  better: 'higher',
-  resultsDelay: 0.6,
-  create: (ctx) => new Curling(ctx),
-};
+

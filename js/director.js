@@ -65,7 +65,7 @@ export class Ceremony {
     this.pod = pod;
     const MED = { gold: 0xf2c230, silver: 0xd9dde3, bronze: 0xcd7f45 };
     this.figs = medallists.map((m) => {
-      const fig = new Figurine({ paint: m.c.paint, seed: m.c.seed, number: m.c.number });
+      const fig = new Figurine({ paint: m.c.paint, seed: m.c.seed, number: m.c.number, hat: m.c.hat });
       fig.setGear(spot.gear || 'none');
       fig.root.userData.ceremony = true;
       const slot = m.slot ?? m.place, top = pod.tops[slot];

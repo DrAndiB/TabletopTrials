@@ -375,6 +375,30 @@ export class Sound {
   puff() { this.noiseBurst(0.5, { freq: 900, q: 0.5, type: 'lowpass', vol: 0.18, attack: 0.02 }); }
   whoosh(vol = 1) { this.sweep(0.7, { from: 300, to: 2400, q: 0.9, vol: 0.1 * vol, attack: 0.2 }); }
   pop() { this.tone(500, 0.12, { type: 'sine', vol: 0.16, slideTo: 1100 }); }
+  // ---------- the feel of a hit or a miss ----------
+  // a wooden bar, struck: climbs the scale with every hit in a row, brighter when it was perfect
+  hit(q = 1, streak = 1) {
+    const SC = [0, 2, 4, 7, 9], k = Math.min(14, Math.max(0, streak - 1)), m = 72 + SC[k % 5] + 12 * Math.floor(k / 5);
+    this.piano(m, 0.22, 0, 0.13);
+    if (q >= 2) { this.piano(m + 7, 0.3, 0.045, 0.1); this.tone(mtof(m + 24), 0.25, { type: 'sine', vol: 0.04, when: 0.05 }); }
+  }
+  miss() { this.tone(210, 0.16, { type: 'triangle', vol: 0.15, slideTo: 120 }); this.noiseBurst(0.08, { freq: 700, vol: 0.12 }); }
+  // past a rival's mark: 0 = into the lead
+  climb(place = 0) { const b = place === 0 ? 79 : place === 1 ? 74 : 70; [0, 5, 9].forEach((k, i) => this.kazoo(b + k, i === 2 ? 0.24 : 0.09, i * 0.075, 0.07)); }
+  // footfalls play the galop from Offenbach's "Orpheus in the Underworld", one step at a time
+  galop(i, q = 1) {
+    const T = 'C...DFEDG.G.GAEFD.D.DFEDCcBAGFEDC...DFEDG.G.GAEFD.D.DFEDCGDEC.C.', N = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11, c: 12 };
+    const BASS = [0, 7, 0, 7, 0, 7, 0, 7], ch = T[i % T.length], bar = Math.floor((i % T.length) / 4);
+    if (ch !== '.') { this.piano(72 + N[ch], 0.24, 0, 0.13); this.kazoo(72 + N[ch], 0.12, 0, q >= 2 ? 0.06 : 0.035); }
+    if (i % 2 === 0) this.piano(48 + (bar % 8 === 2 || bar % 8 === 3 ? 7 : bar % 8 === 4 || bar % 8 === 5 ? 2 : 0) + BASS[i % 8] % 7, 0.14, 0, 0.1);
+    else this.tone(mtof(ch === '.' ? 64 : 60), 0.05, { type: 'triangle', vol: 0.05 });
+  }
+  splash(v = 1, pan = 0) { this.noiseBurst(0.35 * (0.6 + v * 0.6), { freq: 1100, q: 0.6, type: 'bandpass', vol: 0.22 * v, pan, attack: 0.008 }); this.sweep(0.3, { from: 1800, to: 500, q: 0.8, vol: 0.09 * v, pan, attack: 0.01 }); }
+  boing(v = 1) { this.tone(170, 0.45, { type: 'triangle', vol: 0.18 * v, slideTo: 420, vib: 26, vibRate: 22 }); this.block(false); }
+  coin(k = 0) { this.tone(mtof(84 + k * 2), 0.09, { type: 'square', vol: 0.035 }); this.tone(mtof(91 + k * 2), 0.28, { type: 'square', vol: 0.035, when: 0.07 }); }
+  // a chocolate coin lands on the table
+  slam(big = false) { this.thump(big ? 1.2 : 0.8); this.tone(1250, 0.4, { type: 'sine', vol: 0.08 }); this.tone(1870, 0.5, { type: 'sine', vol: 0.05, when: 0.01 }); }
+  blipAt(f = 1200, v = 0.05) { this.tone(f, 0.03, { type: 'triangle', vol: v }); }
   // the crowd's reactions: silent for now (the events still call them, so they can come back)
   cheer() {}
   aww() {}
@@ -431,6 +455,7 @@ export class Sound {
   // ---------- background music: three-voice chip tunes ----------
   // name: 'menu' | 'summer' | 'winter'; level: 1 in the menus, lower during the events
   playMusic(name, level = 1) {
+    if (this.musicOn === false) { this.wantSong = null; return; }
     this.wantSong = name; this.musicLevel = level;
     if (!this.ensure()) return;   // it starts with the first tap or key
     const t = this.ctx.currentTime, S = SONGS[name];

@@ -74,7 +74,7 @@ class Bobsled {
     this.particles.setScale(R.renderer.domElement.height * 0.9);
     const ff = this.frameAt(this.track.finishS + 40);
     competitors.forEach((c, i) => {
-      const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number });
+      const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number, hat: c.hat });
       fig.setGear('helmet');
       const sled = this.buildSled(K, c);
       K.group.add(sled); K.group.add(fig.root);
@@ -344,256 +344,18 @@ class Bobsled {
     return grp;
   }
 
-  attract() {}
 
-  start() {
-    this.ctx.sound.setLoop('crowd', 0.25);
-    this.turn = -1; this.run = 1;
-    this.runs = RUNS;
-    this.order = this.crews.map((c) => c.i);
-    // a flight down the whole course first (any player's action skips it)
-    this.phase = 'intro'; this.t = 0;
-    this.ctx.hud.message('The course', 'small', '#fff', 2);
-  }
 
-  next() {
-    this.turn++;
-    if (this.turn >= this.crews.length) {
-      if (this.run < this.runs) {
-        this.run++; this.turn = 0;
-        // the second run in reverse order of the standings: the leader goes last
-        this.order = [...this.crews].sort((a, b) => b.total - a.total).map((c) => c.i);
-        this.ctx.hud.message('Second run: the leader goes last', 'small', '#ffc93c', 1.8);
-      } else { this.finishAll(); return; }
-    }
-    const cr = this.cur = this.crews[this.order[this.turn]];
-    this.sl = { s: 0, v: 0, phi: 0, w: 0, wob: 0, rhythm: fitRhythm(new Rhythm({ target: TARGET }), cr.c), little: cr.c.human && helped(cr.c), kid: cr.c.human && helped(cr.c, 1), pushing: false, inside: false, jumpT: -1, startT: null, time: null, anim: 0, hist: [], note: null, split: 0, splits: [], splitNote: null };
-    if (!cr.bot) this.skipper.update(false, false);
-    this.camInit = false;   // cut to the start
-    this.phase = 'ready'; this.t = 0;
-    this.placeWaiting();
-    cr.fig.setExpression('focus');
-    if (cr.bot) { const B = BOT[this.ctx.skillName] || BOT.normal; cr.bot.go = 0.6 + this.r() * 0.5; cr.bot.started = false; cr.bot.jumpAt = PUSH - clamp(B.jump[0] + this.r.gauss() * B.jump[1], 0.5, 12); }
-    this.ctx.competitors.forEach((c, i) => this.ctx.hud.chip(i, this.crews[i].times.length ? fmtTime(this.crews[i].total) : '', i === cr.i ? 'active' : ''));
-    // Phone mode: both thumbs push the sled off (the faster the taps, the faster the start), the crew
-    // jumps in by itself, and then one thumb slides left and right to steer.
-    this.sl.ph = !!cr.c.phone && !this.sl.little;
-    if (this.sl.ph) fitMash(this.sl.rhythm, cr.c);
-    this.ctx.gest?.scheme(this.sl.ph ? 'halves' : 'tap');
-    if (cr.c.human && this.sl.ph) this.ctx.hud.message('Push!', 'small', '#fff');
-    else if (cr.c.human) this.ctx.hud.message(`${cr.c.short}: ${cr.c.type === 'touch' ? 'tap ◀ ▶' : 'tap left, right'} to push!`, 'small', '#fff');
-    else this.ctx.hud.message('');
-    this.updateCard();
-  }
 
-  // ---------------------------------------------------------------- per step
-  botUpdate(cr, now) {
-    const b = cr.bot, sl = this.sl, pad = cr.c.pad, B = BOT[this.ctx.skillName] || BOT.normal;
-    if (this.phase === 'ready' && !b.started && this.t > b.go) { b.started = true; b.tap.start(now); }
-    if (this.phase === 'push' || (this.phase === 'ready' && b.started)) {
-      b.tap.update(now, TARGET * B.cad, 0.07, 0.003);
-      if (sl.s >= b.jumpAt && !sl.inside) { b.tap.stop(); pad.push('action', true, now); pad.push('action', false, now + 0.04); }
-    }
-    if (this.phase === 'run') {
-      // steer by what it saw a moment ago
-      const past = sl.hist[Math.max(0, sl.hist.length - 1 - Math.round(B.delay * 120))] || sl;
-      const st = autoSteer(past, B.dead);
-      pad.push('left', st < 0, now); pad.push('right', st > 0, now);
-    }
-  }
 
-  update(dt) {
-    const ctx = this.ctx, now = ctx.time();
-    this.t += dt;
-    if (this.phase === 'pre') { for (const c of this.crews) ctx.presses(c.i); return; }
-    if (this.phase === 'intro') {
-      let skipIntro = false;
-      for (const c of this.crews) if (ctx.presses(c.i).some((e) => e.b === 'action' && e.down) && c.c.human) skipIntro = true;
-      if (skipIntro || this.t > INTRO_T) { this.ctx.hud.message(''); this.next(); }
-      return;
-    }
-    if (this.phase === 'done') {
-      for (const c of this.crews) ctx.presses(c.i);
-      if (this.t > 1.6 && this.results) { const r = this.results; this.results = null; ctx.finish(r); }
-      return;
-    }
-    const cr = this.cur, sl = this.sl;
-    if (cr.bot) this.botUpdate(cr, now);
-    let q = [], skip = false;
-    for (const x of this.crews) {
-      const e = ctx.presses(x.i);
-      if (x === cr) q = e;
-      if (x.c.human && e.some((y) => y.b === 'action' && y.down)) skip = true;
-    }
-    // watching a computer crew: action fast-forwards
-    this.skipper.update(!!cr.bot, skip);
-    if (sl.note) sl.note.t += dt;
-    if (this.phase === 'ready' || this.phase === 'push') {
-      for (const e of q) {
-        if (!e.down) continue;
-        if (e.b === 'action' && !sl.little) { if (sl.pushing) this.jumpIn(); continue; }
-        const res = sl.rhythm.press(e.b, e.t);
-        if (!sl.pushing) { sl.pushing = true; this.phase = 'push'; this.t = 0; ctx.hud.message(''); }
-        if (res === 'stumble') { sl.v *= 0.85; ctx.sound.stumble(); } else ctx.sound.step(cr.c.human ? 0.8 : 0.4);
-      }
-      if (this.phase === 'ready' && this.t > 10) { sl.pushing = true; this.phase = 'push'; }
-      if (sl.pushing) {
-        // a crew that doesn't push gets the sled rolling slowly anyway (nobody waits at the top for ever)
-        const eff = sl.inside ? 0 : Math.max(sl.rhythm.effort(now), cr.c.human && this.t > 5 ? Math.min(0.6, 0.3 + (this.t - 5) * 0.05) : 0);
-        if (!sl.inside) sl.v += (VPUSH * eff - sl.v) * (1 - Math.exp(-1.6 * dt));
-        sl.s += sl.v * dt;
-        // Little crews jump in by themselves on the green stripe
-        if ((sl.little || sl.ph) && !sl.inside && sl.s >= PUSH - JUMP_ZONE * 0.6) this.jumpIn();
-        if (sl.startT == null && sl.s >= BEAM) sl.startT = now - (sl.s - BEAM) / Math.max(1, sl.v);
-        if (sl.s >= PUSH) {
-          if (!sl.inside) { this.jumpIn(true); }
-          this.phase = 'run'; this.t = 0;
-          if (sl.ph) { ctx.gest.scheme('none', { steer: { axis: 'x', range: 56 } }); ctx.buzz('thump'); }
-          // the start time: from the clock beam to the end of the push, the best so far beside it
-          const st = sl.startT != null ? now - sl.startT : null;
-          if (st != null) {
-            const best = this.bestStart;
-            if (cr.c.human) this.ctx.hud.flash(`${cr.c.short}: start ${st.toFixed(2)} s${best != null ? (st <= best ? ' · best so far!' : ` · best ${best.toFixed(2)}`) : ''} · top push ${Math.round((sl.v / VPUSH) * 100)}%`, best == null || st <= best ? '#7be495' : '#ffc93c');
-            this.bestStart = best == null ? st : Math.min(best, st);
-            cr.starts = (cr.starts || []).concat(st);
-          }
-        }
-      }
-    } else if (this.phase === 'run') {
-      const held = ctx.held(cr.i);
-      let steer = sl.ph ? (cr.c.pad.ax ?? 0) : (held.right ? 1 : 0) - (held.left ? 1 : 0);
-      // Little crews: the sled mostly steers itself; Kids get a nudge back when they drift well off the line
-      if (sl.little) steer = clamp(steer * 0.5 + autoSteer(sl, 0.15), -1, 1);
-      else if (sl.kid && !steer) steer = autoSteer(sl, 0.3);
-      sl.wob = 0.06 * this.noise.noise(sl.s * 0.05, cr.i * 7);
-      stepSled(this.track, sl, dt, steer);
-      sl.hist.push({ s: sl.s, v: sl.v, phi: sl.phi, star: sl.star });
-      if (sl.hist.length > 120) sl.hist.shift();
-      if (sl.scrape && !sl.scraping) { ctx.sound.stumble(); sl.scraping = true; if (sl.ph) ctx.buzz('bad'); } else if (!sl.scrape) sl.scraping = false;
-      ctx.sound.setLoop('hiss', clamp(sl.v / 60, 0.1, 0.6), 1800 + sl.v * 40);
-      if (sl.split < this.splitS.length && sl.startT != null && sl.s >= this.splitS[sl.split]) this.passSplit(now - (sl.s - this.splitS[sl.split]) / Math.max(1, sl.v));
-      if (sl.s >= this.track.finishS) this.crossFinish(now - (sl.s - this.track.finishS) / Math.max(1, sl.v));
-    } else if (this.phase === 'finished') {
-      // the run-out: braking to a stop
-      sl.v = Math.max(0, sl.v - 40 * dt);
-      sl.s = Math.min(this.track.len - 6, sl.s + sl.v * dt);
-      sl.phi = damp(sl.phi, 0, 3, dt);
-      if (skip && this.t > 0.8) this.t = Math.max(this.t, 2.6);
-      if (this.t > 3.2) { this.ctx.sound.setLoop('hiss', 0); this.next(); }
-    }
-  }
 
-  jumpIn(late = false) {
-    const sl = this.sl, ctx = this.ctx, cr = this.cur;
-    if (sl.inside) return;
-    sl.inside = true; sl.jumpT = 0;
-    const left = PUSH - sl.s;
-    // jumping in too early loses the rest of the push; missing the end of the zone is a clumsy scramble
-    if (late) { sl.v *= 0.9; sl.note = { text: 'late jump: slow!', col: '#ff8a65', t: 0 }; } else if (left <= winFor(cr.c, JUMP_ZONE)) { sl.v *= 1.04; sl.note = { text: 'perfect jump-in!', col: '#7be495', t: 0 }; } else sl.note = { text: `early jump: ${Math.round(left - JUMP_ZONE)} cm of push lost`, col: '#ffc93c', t: 0 };
-    cr.bot?.tap.stop();
-    ctx.sound.thump(0.4);
-  }
 
-  crossFinish(t) {
-    const sl = this.sl, cr = this.cur, ctx = this.ctx;
-    if (sl.ph) { ctx.gest.scheme('tap'); ctx.buzz('good'); }
-    const time = Math.round((t - (sl.startT ?? t)) * 100) / 100;
-    sl.time = time;
-    cr.times.push(time); cr.total = Math.round(cr.times.reduce((a, b) => a + b, 0) * 100) / 100;
-    this.phase = 'finished'; this.t = 0;
-    for (const b of ['left', 'right']) cr.c.pad.push(b, false, t);
-    cr.splits[this.run - 1] = sl.splits.slice();
-    // against the leader: the run time in run 1, the two runs added up in run 2
-    const ref = this.splitRef(0), r = this.run - 1;
-    const total = this.sumTimes(cr, r + 1);
-    const first = !ref || ref.projected;   // first down this run: nobody to beat yet
-    const lead = first || total <= ref.final;
-    const place = 1 + this.crews.filter((x) => x !== cr && x.times.length > r && this.sumTimes(x, r + 1) < total).length;
-    ctx.hud.message(r ? `${fmtTime(time)} · total ${fmtTime(total)}` : fmtTime(time), '', lead ? '#ffc93c' : '#fff');
-    if (first) ctx.hud.flash(`${cr.c.short}: ${fmtTime(total)} is the time to beat`, '#ffc93c');
-    else {
-      const d = total - ref.final;
-      ctx.hud.flash(Math.abs(d) < 0.005 ? `level with ${ref.c.c.short}!` : lead ? `${cr.c.short} take the lead! −${Math.abs(d).toFixed(2)}` : `+${d.toFixed(2)} behind ${ref.c.c.short} · ${ORD[place - 1]}`, lead ? '#7be495' : '#ff8a65');
-    }
-    ctx.sound.cheer(lead ? 1 : 0.5); ctx.sound.clap(6);
-    ctx.hud.chip(cr.i, fmtTime(cr.total), 'active');
-    cr.fig.setExpression(lead ? 'wow' : 'happy');
-    this.updateCard();
-  }
 
-  sumTimes(x, n) { return x.times.slice(0, n).reduce((a, b) => a + b, 0); }
 
-  // who to measure against at split k: the leader among the crews that have finished this run (the two
-  // runs added up in run 2); before anyone has, the leader after run 1, going by their run-1 splits.
-  // value: their time at split k; final: their time at the finish (both including earlier runs)
-  splitRef(k) {
-    const r = this.run - 1, cur = this.cur;
-    const done = this.crews.filter((x) => x !== cur && x.times.length > r && x.splits[r]);
-    if (done.length) {
-      const ld = done.reduce((a, b) => (this.sumTimes(a, r + 1) <= this.sumTimes(b, r + 1) ? a : b));
-      return { c: ld, value: this.sumTimes(ld, r) + ld.splits[r][k], final: this.sumTimes(ld, r + 1) };
-    }
-    if (r > 0) {
-      const prev = this.crews.filter((x) => x !== cur && x.times.length >= r && x.splits[r - 1]);
-      if (prev.length) {
-        const ld = prev.reduce((a, b) => (this.sumTimes(a, r) <= this.sumTimes(b, r) ? a : b));
-        return { c: ld, value: this.sumTimes(ld, r) + ld.splits[r - 1][k], final: this.sumTimes(ld, r) + ld.times[r - 1], projected: true };
-      }
-    }
-    return null;
-  }
 
-  // through a yellow timing line: the split time, and how it compares with the leader's
-  passSplit(t) {
-    const sl = this.sl, cr = this.cur, k = sl.split++;
-    const time = t - sl.startT;
-    sl.splits.push(time);
-    const mine = this.sumTimes(cr, this.run - 1) + time;
-    const ref = this.splitRef(k);
-    const d = ref ? mine - ref.value : null;
-    sl.splitNote = { k, d, mine, t: 0 };
-    if (d == null) this.ctx.hud.flash(`Split ${k + 1}: ${mine.toFixed(2)} s`, '#fff1d6');
-    else this.ctx.hud.flash(Math.abs(d) < 0.005 ? `Split ${k + 1}: level with ${ref.c.c.short}` : `Split ${k + 1}: ${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)} ${d <= 0 ? 'ahead of' : 'behind'} ${ref.c.c.short}`, d <= 0 ? '#7be495' : '#ff8a65');
-    this.ctx.sound.thump(0.15);
-  }
 
-  finishAll() {
-    this.phase = 'done'; this.t = 0;
-    this.cur = null;
-    this.ctx.sound.setLoop('hiss', 0);
-    this.placeWaiting();
-    const ranked = [...this.crews].sort((a, b) => a.total - b.total);
-    this.winner = ranked[0];
-    this.ctx.hud.message(`${ranked[0].c.short} wins!`, 'small', '#ffc93c');
-    this.guide.show(false);
-    this.results = this.crews.map((c) => ({ value: c.total, text: fmtTime(c.total), short: fmtTime(c.total), sub: c.times.map((x) => x.toFixed(2)).join(' + ') }));
-    this.updateCard();
-  }
 
-  placeWaiting() {
-    this.crews.forEach((c, k) => {
-      if (this.cur === c) return;
-      c.fig.root.position.set(c.home.x, 0, c.home.z);
-      c.fig.root.rotation.set(0, -0.6, 0);
-      if (c.fig.root.parent !== this.ctx.kit.group) this.ctx.kit.group.add(c.fig.root);
-      c.fig.ground = true;
-      // the sled parked in front of its crew, all in a neat row pointing down the run-out
-      const d = this.parkDir, m = this.tmp.m.makeRotationY(Math.atan2(-d.z, d.x));
-      m.setPosition(c.home.x + d.x * 7, 0, c.home.z + d.z * 7);
-      c.sled.matrix.copy(m);
-      c.sled.matrixWorldNeedsUpdate = true;
-    });
-  }
 
-  updateCard() {
-    const cr = this.cur;
-    const live = cr && this.sl && this.sl.startT != null && this.phase !== 'finished' ? ` · ${(this.ctx.time() - this.sl.startT).toFixed(1)} s` : '';
-    const sn = this.sl && this.sl.splitNote && this.phase === 'run' ? this.sl.splitNote : null;
-    const split = sn ? ` · split ${sn.k + 1} ${sn.d == null ? sn.mine.toFixed(2) : `${sn.d <= 0 ? '−' : '+'}${Math.abs(sn.d).toFixed(2)}`}` : '';
-    const line = cr ? `Run ${this.run} of ${this.runs}${cr.times.length ? ` · ${cr.times.map((x) => x.toFixed(2)).join(' + ')}` : ''}${live}${split}${cr.bot && this.crews.some((x) => x.c.human) ? ' · action: fast-forward' : ''}` : 'Final times';
-    const ranked = [...this.crews].filter((x) => x.times.length).sort((a, b) => (b.times.length - a.times.length) || (a.total - b.total));
-    this.card.set(cr ? cr.c : null, line, ranked.map((x) => ({ c: x.c, text: fmtTime(x.total), me: x === cr })));
-  }
 
   // ---------------------------------------------------------------- per frame
   frame(dt, paused) {
@@ -659,97 +421,7 @@ class Bobsled {
     }
   }
 
-  updateHud() {
-    const cr = this.cur, sl = this.sl, ph = this.phase;
-    // the map: the camera's place on the intro flight, then the sled
-    if (!this.mapT || this.ctx.time() - this.mapT > 0.03) {
-      this.mapT = this.ctx.time();
-      if (ph === 'intro') this.drawMap(this.introS ?? 0, '#ffffff');
-      else if (cr && sl) this.drawMap(sl.s, cr.c.paint.shirt);
-    }
-    const show = cr && cr.c.human && (ph === 'ready' || ph === 'push' || ph === 'run');
-    this.guide.show(!!show);
-    const hint = this.tags.kit?.hint;
-    if (hint) {
-      if (!show || !sl.ph) hint.set('');
-      else if (ph === 'run') hint.set('slide', 'Slide to steer: stay on red');
-      else hint.set('tap2', sl.inside ? '' : 'Both thumbs: push!', 'go');
-    }
-    if (!show) { this.tags.hide('bs'); return; }
-    const touch = cr.c.type === 'touch';
-    const act = touch ? '●' : 'action', lr = touch ? '◀ ▶' : 'left, right';
-    this.guide.tip(sl.little ? (ph === 'run' ? 'the sled steers itself: lean on left or right if you like' : 'tap any button on a steady beat to push: you jump in by yourself')
-      : ph === 'run' ? `hold ${lr} to keep the sled on the red line (the dot in the green)` : `tap ${lr} in turn to push · tap ${act} on the green stripe to jump in`);
-    const e = clamp(sl.v / 45, 0, 1);
-    this.guide.bar('sp', e, { go: e > 0.75 });
-    const map = (a) => clamp(0.5 + a / 2.8, 0, 1);
-    const star = sl.star ?? 0;
-    this.guide.bar('ln', 0, { mark: map(sl.phi), zone: [map(star - 0.12), map(star + 0.12)], hide: ph !== 'run' });
-    // over the sled: the push beat, then when to jump in, then how it went
-    const note = sl.note && sl.note.t < 1.4 ? `<span class="pill" style="--tc:${sl.note.col}">${sl.note.text}</span><br>` : '';
-    let html = note;
-    // in the run: which way to steer when the sled is off the red line
-    if (ph === 'run' && sl.star != null && !sl.little) {
-      const err = sl.star - sl.phi;
-      if (Math.abs(err) > 0.16) html += `<span class="pill big" style="--tc:${Math.abs(err) > 0.35 ? '#ff8a65' : '#ffc93c'}">${err < 0 ? '◀ steer left' : 'steer right ▶'}</span>`;
-    }
-    if (!sl.inside && ph !== 'run') {
-      const zw = winFor(cr.c, JUMP_ZONE), inZone = sl.s >= PUSH - zw;
-      const toGo = Math.max(0, PUSH - zw - sl.s);
-      html += sl.ph ? '<span class="pill big" style="--tc:#7be495">push!</span>'
-        : inZone && !sl.little ? `<span class="pill big" style="--tc:#7be495">jump in now! (${act})</span>`
-        : `<span class="pill" style="--tc:#fff1d6">push! green stripe in ${Math.ceil(toGo)} cm</span><br>${beatGauge(sl.rhythm.ratio(this.ctx.time()))}`;
-    }
-    if (html) {
-      this.tags.set('bs', html);
-      const m = this.sledPlace(sl, this.ff || (this.ff = {}));
-      const p = this.tmp.b.setFromMatrixPosition(m);
-      this.tags.place('bs', p.x, p.y + 9, p.z);
-    } else this.tags.hide('bs');
-  }
 
-  applyCamera(dt) {
-    const R = this.ctx.R, ph = this.phase, sl = this.sl, f = this.cf || (this.cf = {});
-    let pos, tgt;
-    const T = new THREE.Vector3(), P = new THREE.Vector3();
-    if (ph === 'intro') {
-      // fly down the whole course, high above it
-      const u = clamp(this.t / INTRO_T, 0, 1), s = (u * u * (3 - 2 * u)) * (this.track.len - 20);
-      this.introS = s;
-      this.frameAt(s, f);
-      P.copy(f.c).addScaledVector(UP, 46).addScaledVector(f.t, -40).addScaledVector(f.r, 18);
-      this.frameAt(s + 45, f);
-      T.copy(f.c);
-      pos = P; tgt = T;
-    } else if ((ph === 'ready' || ph === 'push' || ph === 'run') && sl) {
-      // a chase camera behind and above the sled
-      const back = ph === 'run' ? 32 + clamp(sl.v / 4, 0, 8) : 30;
-      this.frameAt(Math.max(-14, sl.s - back), f);
-      P.copy(f.c).addScaledVector(UP, ph === 'run' ? 17 : 18);
-      this.frameAt(sl.s + 16, f);
-      // look between the sled and the track ahead, so the sled stays in view through tight bends
-      const sp = this.sledPlace(sl, this.ff || (this.ff = {}));
-      T.copy(f.c).addScaledVector(UP, -1).lerp(this.tmp.b.setFromMatrixPosition(sp), 0.45);
-      pos = P; tgt = T;
-    } else if (ph === 'finished' && sl) {
-      this.frameAt(this.track.finishS + 26, f);
-      P.copy(f.c).addScaledVector(f.r, 30).addScaledVector(UP, 22);
-      this.frameAt(Math.min(sl.s, this.track.len - 8), f);
-      T.copy(f.c);
-      pos = P; tgt = T;
-    } else {
-      const c0 = this.crews[0];
-      this.frameAt(this.track.finishS + 30, f);
-      P.copy(f.c).addScaledVector(f.r, -40).addScaledVector(UP, 22);
-      T.set(c0.home.x + 8, 4, c0.home.z);
-      pos = P; tgt = T;
-    }
-    const k = dt >= 1 ? 1 : 1 - Math.exp(-(ph === 'run' || ph === 'intro' ? 10 : 3) * Math.min(dt, 0.1));
-    if (this.camInit !== true || dt >= 1) { this.camPos.copy(pos); this.camTgt.copy(tgt); this.camInit = true; }
-    this.camPos.lerp(pos, k); this.camTgt.lerp(tgt, k);
-    R.look(this.camPos.x, this.camPos.y, this.camPos.z, this.camTgt.x, this.camTgt.y, this.camTgt.z, 200);
-    R.setFocus(0.45, 0.4, 0.6);
-  }
 
   // ---------------------------------------------------------------- cinematics (the course flight is the fly-in)
   // past the row where the crews park, the sleds lined up nose-first in front of the podium
@@ -768,32 +440,5 @@ class Bobsled {
     return { x, y: 0, z, ry, style: 'boxes', gear: 'helmet', yaw: 0.3, pitch: 0.3, width: 56 };
   }
 
-  dispose() {
-    for (const c of this.crews) c.fig.dispose();
-    this.ctx.sound.setLoop('hiss', 0);
-  }
 }
-
-export default {
-  id: 'bobsled', name: 'Bobsled', season: 'Winter',
-  blurb: 'Down a run of poster tubes from the top of the toy chest: push off, jump in, hold the line.',
-  venue: 'The attic on a snowy day: poster tubes cut in half and frosted with icing sugar, on stacks of books from the toy chest to the floor.',
-  loading: 'Taping the tubes together…',
-  how: [
-    { verb: 'Rhythm', text: 'Tap <b>left</b> and <b>right</b> in turn to push the sled off: a quick, steady beat keeps the needle in the green, and a faster push is a faster start.' },
-    { verb: 'Timing', text: 'Tap <b>action</b> to jump in, as late as you dare before the push zone ends.' },
-    { verb: 'Steer', text: 'Hold <b>left</b> or <b>right</b> to keep the sled on the <b>red line</b>: left alone it swings up too high in the bends. Two runs, the times add up; the second goes in reverse order, the leader last. At the <b>yellow lines</b> you see your split time against the leader.' },
-  ],
-  // phone mode (one touch player, gestures): the whole how-to
-  phoneHow: [
-    { g: 'tap2', text: '<b>Both thumbs</b>, fast, to push off: the crew jumps in by itself.' },
-    { g: 'slide', text: 'Then <b>slide a thumb</b> left and right to keep the sled on the red line.' },
-  ],
-  helpers: {
-    little: 'Tap <b>any button</b> on a steady beat to push. You <b>jump in by yourself</b>, and the sled <b>steers itself</b>.',
-    kid: 'A slower push beat, more time to jump in, and the sled steers back if it drifts far off the red line.',
-  },
-  better: 'lower',
-  resultsDelay: 0.6,
-  create: (ctx) => new Bobsled(ctx),
-};
+

@@ -165,16 +165,55 @@ function bibTexture(number, border) {
 const BONES = ['hips', 'spine', 'head', 'skull', 'shL', 'elL', 'shR', 'elR', 'hipL', 'kneeL', 'ankL', 'hipR', 'kneeR', 'ankR'];
 const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 
+// ---------- hats ----------
+// [geometry, colour, position on the head, rotation, scale]; the head is a ball of radius 1.25
+let H = null;
+function hatParts(kind, P) {
+  if (!kind || kind === 'none') return [];
+  if (!H) {
+    const cyl = (a, b, h, n = 28) => new THREE.CylinderGeometry(a, b, h, n), ball = (r) => new THREE.SphereGeometry(r, 18, 12);
+    H = {
+      cone: new THREE.ConeGeometry(0.85, 1.9, 24), pom: ball(0.32), ring: new THREE.TorusGeometry(0.84, 0.11, 8, 28).rotateX(Math.PI / 2),
+      knit: new THREE.SphereGeometry(HEAD_R * 1.12, 28, 14, 0, TAU, 0, 1.25), cuff: new THREE.TorusGeometry(HEAD_R * 1.05, 0.26, 10, 32).rotateX(Math.PI / 2), bobble: ball(0.52),
+      band: cyl(0.95, 0.92, 0.9), puff: ball(0.62), brim: cyl(2.15, 2.15, 0.13, 36), crownC: cyl(0.88, 1.05, 1.1), pinch: ball(0.9),
+      ear: new THREE.CapsuleGeometry(0.3, 1.7, 6, 12), inner: new THREE.CapsuleGeometry(0.17, 1.4, 4, 10),
+      tube: cyl(1.02, 0.92, 1.75), topBrim: cyl(1.6, 1.6, 0.12, 36), sash: cyl(0.96, 0.95, 0.32),
+      cap: new THREE.SphereGeometry(HEAD_R * 1.1, 28, 14, 0, TAU, 0, 1.3), visor: new THREE.CylinderGeometry(1.05, 1.05, 0.12, 24, 1, false, -0.95, 1.9), stick: cyl(0.07, 0.07, 0.6, 8), blade: new RoundedBoxGeometry(2.1, 0.07, 0.42, 1, 0.03),
+      dome: new THREE.SphereGeometry(HEAD_R * 1.13, 28, 14, 0, TAU, 0, 1.45), rim: new THREE.TorusGeometry(HEAD_R * 1.1, 0.14, 8, 32).rotateX(Math.PI / 2), horn: new THREE.ConeGeometry(0.33, 1.3, 14),
+      spike: new THREE.ConeGeometry(0.3, 2.0, 10), twist: new THREE.TorusGeometry(0.24, 0.06, 6, 16).rotateX(Math.PI / 2),
+      duckB: new THREE.SphereGeometry(0.78, 20, 14).scale(1, 0.75, 1.25), duckH: ball(0.5), beak: new THREE.ConeGeometry(0.2, 0.42, 10).rotateX(Math.PI / 2), eye: ball(0.08), tail: new THREE.ConeGeometry(0.26, 0.5, 10).rotateX(-2.2),
+      crown: cyl(1.12, 1.0, 0.75, 32), point: new THREE.ConeGeometry(0.3, 0.75, 4), gem: ball(0.14),
+    };
+  }
+  const h = H, T = -0.12;   // most hats sit a little back on the head
+  const around = (n, r, y, fn) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU; return fn(Math.sin(a) * r, y, Math.cos(a) * r, a, i); });
+  switch (kind) {
+    case 'party': return [[h.cone, '#e36aa0', [0, 2.0, -0.1], [T, 0, 0]], [h.ring, '#ffffff', [0, 1.12, 0], [T, 0, 0]], [h.pom, '#ffd34d', [0, 2.95, -0.2]], ...around(5, 0.62, 1.65, (x, y, z, a, i) => [h.gem, ['#ffd34d', '#7be495', '#8cc8ff'][i % 3], [x, y, z - 0.08], null, 1.2])];
+    case 'bobble': return [[h.knit, P.shirt, [0, 0.12, -0.04], [-0.25, 0, 0]], [h.cuff, '#ffffff', [0, 0.52, -0.12], [-0.22, 0, 0]], [h.bobble, '#ffffff', [0, 1.75, -0.4]]];
+    case 'chef': return [[h.band, '#ffffff', [0, 1.45, -0.12], [T, 0, 0]], [h.puff, '#ffffff', [0, 2.35, -0.22], null, 1.35], ...around(6, 0.72, 2.15, (x, y, z) => [h.puff, '#fbfaf5', [x, y, z - 0.2]])];
+    case 'cowboy': return [[h.brim, '#a5683a', [0, 0.95, -0.05], [T, 0, 0], [1, 1, 0.92]], [h.crownC, '#a5683a', [0, 1.45, -0.1], [T, 0, 0]], [h.pinch, '#95592f', [0, 1.95, -0.15], null, [0.95, 0.35, 0.95]], [h.sash, '#e23b2e', [0, 1.12, -0.08], [T, 0, 0], [1.12, 0.7, 1.12]]];
+    case 'bunny': return [-1, 1].flatMap((s) => [[h.ear, '#f7f2ea', [s * 0.55, 2.2, -0.15], [-0.12, 0, -s * 0.18]], [h.inner, '#f4a9c0', [s * 0.57, 2.2, 0.05], [-0.12, 0, -s * 0.18]]]);
+    case 'top': return [[h.topBrim, '#1d1b20', [0, 1.02, -0.06], [T, 0, 0]], [h.tube, '#1d1b20', [0, 1.9, -0.16], [T, 0, 0]], [h.sash, '#c9252c', [0, 1.24, -0.08], [T, 0, 0], [1.0, 1, 1.0]]];
+    case 'propeller': return [[h.cap, '#2f6fe0', [0, 0.1, -0.04], [-0.25, 0, 0]], [h.visor, '#e23b2e', [0, 0.72, 0.75], [0.1, 0, 0]], [h.stick, '#ffd34d', [0, 1.7, -0.32]], [h.blade, '#ffd34d', [0, 2.0, -0.32], [0, 0.5, 0.06]], [h.pom, '#e23b2e', [0, 2.02, -0.32], null, 0.55]];
+    case 'viking': return [[h.dome, '#b9bec6', [0, 0.05, -0.04], [-0.2, 0, 0]], [h.rim, '#d8b25e', [0, 0.36, -0.06], [-0.12, 0, 0]], ...[-1, 1].flatMap((s) => [[h.horn, '#f4ead2', [s * 1.55, 1.25, -0.1], [0, 0, -s * 0.75]], [h.horn, '#f4ead2', [s * 1.95, 1.95, -0.1], [0, 0, -s * 0.12], 0.72]])];
+    case 'unicorn': return [[h.spike, '#ffe08a', [0, 2.0, 0.55], [0.35, 0, 0]], ...[0, 1, 2].map((i) => [h.twist, '#e36aa0', [0, 1.35 + i * 0.42, 0.33 + i * 0.15], [0.35, 0, 0], 1 - i * 0.24]), ...[0, 1, 2, 3].map((i) => [h.puff, ['#8cc8ff', '#e36aa0', '#c9a6f5', '#8cc8ff'][i], [0, 1.25 - i * 0.55, -0.55 - i * 0.28], null, 0.8])];
+    case 'duck': return [[h.duckB, '#ffd034', [0, 1.75, -0.15]], [h.duckH, '#ffd034', [0, 2.45, 0.45]], [h.beak, '#ef7d2c', [0, 2.4, 1.02]], [h.tail, '#ffd034', [0, 1.95, -1.1]], ...[-1, 1].map((s) => [h.eye, '#1b1411', [s * 0.24, 2.6, 0.86]])];
+    case 'crown': return [[h.crown, '#ffc93c', [0, 1.3, -0.1], [T, 0, 0]], ...around(8, 1.0, 1.85, (x, y, z, a) => [h.point, '#ffc93c', [x, y - z * T * 0.9, z - 0.16], [0, a, 0]]), ...around(8, 1.08, 1.3, (x, y, z, a, i) => [h.gem, ['#e23b2e', '#2f6fe0', '#2fae5a', '#d84f9a'][i % 4], [x, y - z * T, z - 0.1], null, 1.15])];
+    default: return [];
+  }
+}
+
 // ---------- the figurine ----------
 export class Figurine {
   // paint: {shirt, shorts, trim} colours; seed picks skin tone, hair and style (or pass skin/hair/style)
-  constructor({ paint = { shirt: '#e23b2e', shorts: '#1f1a17', trim: '#ffffff' }, seed = 1, number = null, skin, hair, style } = {}) {
+  constructor({ paint = { shirt: '#e23b2e', shorts: '#1f1a17', trim: '#ffffff' }, seed = 1, number = null, skin, hair, style, hat = 'none' } = {}) {
     const S = sharedMats();
     const r = rng(seed * 7919 + 13);
     this.skinColor = skin || r.pick(SKIN_TONES);
     this.hairColor = hair || r.pick(HAIR_COLORS);
     this.style = style || r.pick(HAIR_STYLES);
     this.paint = paint;
+    this.hat = hat || 'none';
     this.curlR = Array.from({ length: 9 }, () => r());
 
     this.root = new THREE.Group();   // placed by the event (feet reference, facing)
@@ -261,8 +300,12 @@ export class Figurine {
       list.push([g.lens, LENS, 'skull', [0, 0.42, HEAD_R * 1.02], [-0.12, 0, 0]]);
       if (this.gear === 'skate') list.push([g.blade, 0xd8dade, 'ankL'], [g.blade, 0xd8dade, 'ankR']);
     }
+    // a hat goes on over everything, helmets too
+    const lift = ['ski', 'swim', 'helmet', 'skate'].includes(this.gear) ? 0.12 : 0;
+    for (const [geo, col, p, rot, sc] of hatParts(this.hat, P)) list.push([geo, col, 'skull', [p[0], p[1] + lift, p[2]], rot, sc]);
     return list;
   }
+  setHat(kind) { if (kind !== this.hat) { this.hat = kind; this.buildMesh(); } }
 
   // (re)build the skinned body for the current gear
   buildMesh() {

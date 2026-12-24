@@ -88,7 +88,7 @@ class SpeedSkating {
     const n = competitors.length;
     const lanes = n >= 4 ? [0, 1, 2, 3] : n === 3 ? [0, 1, 2] : n === 2 ? [1, 2] : [1];
     competitors.forEach((c, i) => {
-      const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number });
+      const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number, hat: c.hat });
       fig.setGear('skate');
       K.group.add(fig.root);
       const lane = lanes[i], r = R0 + LANE * (lane + 0.5);
@@ -127,11 +127,11 @@ class SpeedSkating {
     t2.globalAlpha = 1;
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(520, 200), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(tc, { repeat: [26, 5] }), roughness: 0.18 }));
     wall.position.set(0, 100, ZW); wall.receiveShadow = true; g.add(wall);
-    this.win = paneWindow(g, { x: 0, y: 82, z: ZW + 0.2, w: 124, h: 76, sky: nightSky(9), frame: 0xf2efe8, snow: K.quality.grass > 0.5 ? 70 : 0, depth: 3.4 });
+    this.pane = paneWindow(g, { x: 0, y: 82, z: ZW + 0.2, w: 124, h: 76, sky: nightSky(9), frame: 0xf2efe8, snow: K.quality.grass > 0.5 ? 70 : 0, depth: 3.4 });
     // fairy lights along the top of the window
     this.windowLights = new FairyLights(g, [[-70, 124, ZW + 4], [-24, 126, ZW + 4], [24, 126, ZW + 4], [70, 124, ZW + 4]], { sag: 5, per: 6, halo: 6, seed: 12 });
     // a candle in a jar on the sill, flickering
-    const sill = this.win.sillY;
+    const sill = this.pane.sillY;
     const jar = new THREE.Mesh(K.lathe([[0.01, 0], [3.4, 0], [3.6, 7], [3.2, 8], [0.01, 8]], 20), K.glass(0xfff0d0, 0.3));
     jar.position.set(-44, sill, ZW + 4); g.add(jar);
     const wax = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 3.2, 16), K.std({ color: 0xf6ead2, roughness: 0.7 }));
@@ -255,123 +255,14 @@ class SpeedSkating {
     });
   }
 
-  attract() {}
 
-  start() {
-    this.ctx.sound.setLoop('crowd', 0.25);
-    this.startCtl = new RaceStart(this.ctx, this.skaters);
-    this.phase = 'marks'; this.t = 0;
-    this.ctx.hud.message(this.startCtl.marksText(), 'small', '#fff');
-    this.ctx.gest?.scheme('stroke', { hold: true });
-  }
 
-  // where along the lane a skater is, and whether it's a bend there
-  at(s) { return ovalAt(s.r + s.wide * 3, (START_P + s.p) / LAP); }
-  bendAhead(s, dp) { return ovalAt(s.r, (START_P + s.p + dp) / LAP).bend; }
 
-  botUpdate(s, now) {
-    const B = BOT[this.ctx.skillName] || BOT.normal, b = s.bot, pad = s.c.pad;
-    if (!s.started || s.finished) return;
-    if (!b.on) { b.on = true; b.tap.start(now); b.wantAt = null; }
-    b.tap.update(now, TARGET * B.cad, 0.07, 0.003);
-    const inBend = this.at(s).bend > 0;
-    const want = inBend;
-    if (want !== s.lean) {
-      if (b.wantAt == null) b.wantAt = now + Math.max(0.02, B.late[0] + this.r.gauss() * B.late[1]);
-      if (now >= b.wantAt) { pad.push('action', true, now); pad.push('action', false, now + 0.04); b.wantAt = null; }
-    } else b.wantAt = null;
-  }
 
-  update(dt) {
-    const ctx = this.ctx, now = ctx.time();
-    this.t += dt;
-    const q = this.skaters.map((s) => ctx.presses(s.i));
-    if (this.phase === 'pre') return;
-    if (this.phase === 'done') { if (this.t > 1.2 && this.results) { const r = this.results; this.results = null; ctx.finish(r); } return; }
-    for (const s of this.skaters) if (s.bot) this.botUpdate(s, now);
-    const left = this.startCtl.update(dt, now, q);
-    if (this.phase === 'marks' && this.startCtl.phase === 'go') { this.phase = 'race'; this.t = 0; }
-    for (const s of this.skaters) this.step(s, left[s.i] || [], dt, now);
-    if (this.phase === 'race' && (this.skaters.every((s) => s.finished) || now - this.startCtl.whistleAt > 90)) this.finishAll();
-  }
 
-  step(s, evs, dt, now) {
-    const ctx = this.ctx;
-    if (s.finished) { s.v *= Math.exp(-1.2 * dt); s.p += s.v * dt; s.lean = false; s.wide = damp(s.wide, 0, 2, dt); return; }
-    if (!s.started) return;
-    if (!s.go) { s.go = true; s.v = VMAX * 0.25 * this.startCtl.boost(s); }
-    for (const e of evs) {
-      if (!e.down) continue;
-      if (e.b === 'action' && !s.little) { s.lean = !s.lean; if (s.c.human) ctx.sound.pop(); continue; }
-      const res = s.rhythm.press(e.b, e.t, e.p ?? 1);
-      if (res === 'stumble') { s.v *= 0.88; ctx.sound.stumble(); } else if (s.c.human) ctx.sound.step(0.3);
-      s.push = 0.2; s.pushSide = e.b;
-    }
-    const pt = this.at(s), bend = pt.bend > 0;
-    if (s.ph && !s.little) {
-      // a thumb resting on the glass leans in; lifting it stands up again, ready for the next stroke
-      const g = ctx.gest;
-      s.holdT = g.down && g.travel < 16 ? s.holdT + dt : 0;
-      const lean = s.holdT > 0.12;
-      if (lean !== s.lean) {
-        s.lean = lean; ctx.sound.pop(); ctx.buzz('tap');
-        if (lean) s.carry = Math.max(0.62, s.effort); else s.rhythm.lastT = now;
-      }
-    }
-    // Little skaters lean into the bends by themselves
-    if (s.little && s.lean !== bend) { s.lean = bend; ctx.sound.pop(); }
-    // a steady, long stroke is fastest; thrashing just spins the blades
-    const x = s.rhythm.ratio(now), th = 1 + winFor(s.c, 0.25);
-    let eff = s.rhythm.effort(now) * (x > th ? Math.max(0.85, 1 - (x - th) * 0.35) : 1);
-    // still out there a while after the winner: glide home
-    const first = this.skaters.find((o) => o.finished && o.place === 0);
-    const late = s.c.human ? (first ? now - this.startCtl.whistleAt - first.time - 6 : now - this.startCtl.whistleAt - 45) : 0;
-    if (late > 0) { eff = Math.max(eff, Math.min(0.8, 0.4 + late * 0.06)); s.glided = true; if (s.lean !== bend) s.lean = bend; }
-    // (phone) leaning carries the speed through the bend; on a straight it fades
-    if (s.ph && s.lean) { if (!bend) s.carry = Math.max(0.4, s.carry - 0.3 * dt); eff = Math.max(late > 0 ? eff : 0, s.carry); }
-    s.effort = eff;
-    if (bend && !s.lean) { s.wide = Math.min(1, s.wide + dt * 1.6 / winFor(s.c, 1)); s.notes.wide += dt; } else s.wide = Math.max(0, s.wide - dt * 1.2);
-    if (!bend && s.lean) s.notes.straight += dt;
-    let target = VMAX * Math.min(1.04, eff) * (1 - 0.32 * s.wide) * (!bend && s.lean ? 0.88 : 1);
-    s.v += (target - s.v) * (1 - Math.exp(-(target > s.v ? ACCEL : 0.9) * dt));
-    s.p += s.v * dt;
-    if (s.push > 0) s.push -= dt;
-    const lap = Math.floor(s.p / LAP);
-    if (lap > s.laps) { s.laps = lap; if (lap < LAPS && s.c.human) ctx.hud.flash(`${s.c.short}: last lap!`, '#ffc93c'); }
-    if (s.p >= LAP * LAPS) this.cross(s, now - (s.p - LAP * LAPS) / Math.max(1, s.v));
-  }
 
-  cross(s, t) {
-    s.finished = true;
-    s.time = t - this.startCtl.whistleAt;
-    s.place = this.finishOrder++;
-    const ctx = this.ctx;
-    ctx.sound.clap(4);
-    if (s.place === 0) { ctx.hud.message(`${s.c.short} ${fmtTime(s.time)}`, 'small', '#ffc93c', 2); ctx.sound.cheer(1); }
-    ctx.hud.chip(s.i, fmtTime(s.time), s.place === 0 ? 'active' : '');
-    s.fig.setExpression(s.place === 0 ? 'wow' : 'happy');
-  }
 
-  finishAll() {
-    this.phase = 'done'; this.t = 0;
-    for (const s of this.skaters) s.bot?.tap.stop();
-    this.guide.show(false);
-    this.tags.clear();
-    this.results = this.skaters.map((s) => {
-      const notes = [];
-      if (s.early) notes.push('too early off the line');
-      if (s.notes.wide > 0.6) notes.push('went wide on the bends');
-      if (s.notes.straight > 1) notes.push('leaned on the straights');
-      if (s.glided) notes.push('glided home');
-      return s.finished ? { value: s.time, text: fmtTime(s.time), short: fmtTime(s.time), sub: notes.join(' · ') } : { value: null, dnf: true, text: 'Did not finish', short: 'DNF', sub: '' };
-    });
-  }
 
-  place(s) {
-    const pt = this.at(s);
-    s.fig.root.position.set(pt.x, Y, pt.z);
-    s.fig.root.rotation.set(0, Math.PI / 2 + pt.dir, 0);
-  }
 
   // ---------------------------------------------------------------- per frame
   frame(dt, paused) {
@@ -389,7 +280,7 @@ class SpeedSkating {
     if (!paused) {
       ctx.sound.setLoop('crowd', 0.2 + exc * 0.4);
       this.rinkLights.update(tt); this.windowLights.update(tt);
-      this.win.update(dt, tt);
+      this.pane.update(dt, tt);
       const fl = 0.8 + 0.12 * Math.sin(tt * 17) + 0.08 * Math.sin(tt * 31 + 1);
       this.candle.intensity = 900 * fl; this.flame.scale.set(1, fl, 1);
       this.cat.update(tt, dt, lead ? this.at(lead) : null, exc);
@@ -440,116 +331,13 @@ class SpeedSkating {
     }
   }
 
-  updateHud(tt) {
-    const humans = this.skaters.filter((s) => s.c.human);
-    const ph = this.phase;
-    const live = humans.find((s) => !s.finished);
-    const show = humans.length > 0 && (ph === 'marks' || (ph === 'race' && live));
-    this.guide.show(show);
-    if (show) {
-      const touch = humans.every((s) => s.c.type === 'touch');
-      const act = touch ? '●' : 'action', lr = touch ? '◀ ▶' : 'left, right';
-      const h = live || humans[0];
-      this.guide.tip(h.little ? (ph === 'marks' ? 'you push off by yourself on the whistle' : 'tap any button on a slow, steady beat: you lean into the bends by yourself') : ph === 'marks' ? `hold ${act}, let go on the whistle` : `${lr}: keep the beat needle in the green · ${act} at the sweets to lean in, again after the bend`);
-      const e = clamp(h.v / VMAX, 0, 1);
-      this.guide.bar('sp', e, { go: e > 0.9, hide: ph === 'marks' });
-    }
-    const hp = this.guide.phone && humans[0], hint = this.tags.kit?.hint;
-    if (hint) {
-      const go = this.startCtl?.phase === 'go';
-      if (!hp || ph === 'done' || ph === 'pre' || hp.finished) hint.set('');
-      else if (!hp.started) hint.set(go ? 'swipe2' : 'wait', go ? 'Swipe to go!' : 'Wait for the whistle', go ? 'go' : '');
-      else {
-        const bendNow = this.at(hp).bend > 0, soon = this.bendAhead(hp, 12) > 0;
-        if (bendNow || soon) hint.set('hold', hp.lean ? 'Hold through the bend' : 'Hold: lean in!', hp.lean ? '' : 'warn');
-        else if (hp.lean) hint.set('release', 'Let go!', 'warn');
-        else hint.set('swipe2', 'Long swipes, one by one');
-      }
-    }
-    for (const s of this.skaters) {
-      const key = 'k' + s.i;
-      if (!s.c.human || ph === 'done' || ph === 'pre' || !s.started) { this.tags.hide(key); continue; }
-      if (s.finished) { this.tags.set(key, `<span class="pill big" style="--tc:${s.place === 0 ? '#ffc93c' : '#fff1d6'}">${ORD[s.place]} · ${fmtTime(s.time)}</span>`); } else {
-        const bendNow = this.at(s).bend > 0, soon = this.bendAhead(s, 16) > 0;
-        const blink = Math.sin(tt * 12) > 0;
-        const pill = s.ph ? (bendNow && !s.lean ? `<span class="pill big" style="--tc:${blink ? '#ff8a65' : '#ffc93c'}">hold!</span><br>` : !bendNow && s.lean && !soon ? `<span class="pill big" style="--tc:${blink ? '#ff8a65' : '#ffc93c'}">let go!</span><br>` : s.lean ? '<span class="pill" style="--tc:#7be495">leaning in</span><br>' : '')
-          : s.little ? (s.lean ? '<span class="pill" style="--tc:#7be495">leaning in</span><br>' : '') : bendNow && !s.lean ? `<span class="pill big" style="--tc:${blink ? '#ff8a65' : '#ffc93c'}">lean in! (${this.ctx.competitors[s.i].type === 'touch' ? '●' : 'action'})</span><br>`
-          : !bendNow && s.lean && !soon ? `<span class="pill big" style="--tc:${blink ? '#ff8a65' : '#ffc93c'}">stand up! (${this.ctx.competitors[s.i].type === 'touch' ? '●' : 'action'})</span><br>`
-            : soon && !s.lean ? '<span class="pill" style="--tc:#fff1d6">bend ahead</span><br>'
-              : s.lean ? '<span class="pill" style="--tc:#7be495">leaning in</span><br>' : '';
-        const lap = s.p >= LAP ? 'last lap' : 'lap 1';
-        this.tags.set(key, `${pill}${s.c.short} <span style="font-size:.7em">${lap}</span><br>${beatGauge(s.rhythm.ratio(this.ctx.time()), { lo: 0.9, hi: 1.2 })}`);
-      }
-      const pt = this.at(s);
-      this.tags.place(key, pt.x, Y + 11, pt.z);
-    }
-  }
 
-  applyCamera(dt) {
-    const R = this.ctx.R, c = this.cam, ph = this.phase;
-    let want;
-    const humans = this.skaters.filter((s) => s.c.human && !s.finished && s.started);
-    if (ph === 'race' && humans.length) {
-      // from just outside the track, beside the human skaters, turning with them round the bends
-      let x = 0, z = 0, lo = Infinity, hi = -Infinity;
-      for (const s of humans) { const p = this.at(s); x += p.x; z += p.z; lo = Math.min(lo, s.p); hi = Math.max(hi, s.p); }
-      x /= humans.length; z /= humans.length;
-      if (hi - lo > 90) want = { x: 0, y: Y, z: 8, yaw: 0, pitch: 0.82, width: 170 };
-      else {
-        const cx = clamp(x, -SX, SX);
-        let yaw = Math.atan2(x - cx, z);
-        while (yaw - c.yaw > Math.PI) yaw -= 2 * Math.PI;
-        while (yaw - c.yaw < -Math.PI) yaw += 2 * Math.PI;
-        want = { x, y: Y + 2, z, yaw, pitch: 0.62, width: 82 + (hi - lo) * 0.8 };
-      }
-    } else if (ph === 'pre' || ph === 'marks') want = { x: -SX + 6, y: Y + 2, z: R0 + 8, yaw: -0.25, pitch: 0.4, width: 80 };
-    else want = { x: 0, y: Y, z: 8, yaw: 0, pitch: 0.82, width: 170 };
-    for (const k of Object.keys(want)) c[k] = dt >= 1 ? want[k] : damp(c[k], want[k], 2.2, Math.min(dt, 0.1));
-    R.orbit(c.x, c.y, c.z, { yaw: c.yaw, pitch: c.pitch, width: c.width, shadowSpan: Math.max(200, c.width * 1.5) });
-    R.setFocus(0.5, 0.36, 0.7);
-  }
 
-  // ---------------------------------------------------------------- cinematics
-  get room() { return 'The kitchen, on a winter night'; }
-  flyIn() {
-    return [
-      { x: -30, y: 84, z: -70, yaw: 0.05, pitch: 0.04, width: 150 },
-      { x: 120, y: 30, z: -70, yaw: -0.6, pitch: 0.1, width: 100 },
-      { x: 0, y: 5, z: 0, yaw: 0, pitch: 0.62, width: 240 },
-    ];
-  }
   // on the icing-sugar island in the middle of the rink (in place of the lap board), the gingerbread crowd behind
   ceremonySpot() {
     this.board.visible = false;
     return { x: 0, y: Y + 1, z: 0, style: 'biscuits', gear: 'skate', yaw: 0.25, pitch: 0.16, width: 46 };
   }
 
-  dispose() {
-    for (const s of this.skaters) s.fig.dispose();
-    this.tags?.clear();
-  }
 }
-
-export default {
-  id: 'speedskating', name: 'Speed skating', season: 'Winter',
-  blurb: 'Two laps of an ice oval frozen in a baking tray: long strokes, and lean into the bends.',
-  venue: 'A baking tray of ice on the kitchen counter, lanes piped in icing and sweets round the bends.',
-  loading: 'Freezing the baking tray…',
-  how: [
-    { verb: 'Timing', text: 'On the line, <b>hold action</b> and let go on the whistle.' },
-    { verb: 'Rhythm', text: 'Tap <b>left</b> and <b>right</b> in turn: long, steady strokes beat fast ones.' },
-    { verb: 'Timing', text: 'Tap <b>action</b> at the sweets to lean into a bend, and <b>action</b> again after it to stand up. Not leaning sends you wide and slow.' },
-  ],
-  // phone mode (one touch player, gestures): the whole how-to
-  phoneHow: [
-    { g: 'swipe2', text: 'Down the straights: long <b>swipes</b>, one after the other.' },
-    { g: 'hold', text: 'In the bends: <b>rest a thumb</b> on the glass to lean in, and lift it at the exit.' },
-  ],
-  helpers: {
-    little: 'You push off and <b>lean into the bends by yourself</b>. Just tap <b>any button</b> on a slow, steady beat.',
-    kid: 'A slower beat, and a late lean doesn\'t send you as wide.',
-  },
-  better: 'lower',
-  resultsDelay: 1.6,
-  create: (ctx) => new SpeedSkating(ctx),
-};
+

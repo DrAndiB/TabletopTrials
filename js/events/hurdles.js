@@ -1,287 +1,237 @@
-// Hurdles: the sprint's chalk track with ten hurdles per lane, each a pencil balanced on two dominoes.
-// Two buttons: tap LEFT or RIGHT on a steady beat to run, ACTION to jump. At the right beat there are
-// four strides between hurdles, so a steady runner goes tap, tap, tap, tap, JUMP right at the chalk mark.
-// A clipped pencil costs speed; running into a hurdle tips you over.
+// Hurdles. The runner runs by itself; all you do is jump. A tap clears a pencil on two dominoes, holding on
+// carries you over the high red ones and over two in a row. Anybody can jump early. Jumping at the last
+// moment is what makes you fast.
 import * as THREE from '../../vendor/three.bundle.js';
-import { Sprint } from './sprint.js';
+import { Runner } from './sprint.js';
 import { REST, blendPose, POSES } from '../figurine.js';
-import { clamp } from '../util.js';
-import { Rhythm } from '../verbs.js';
-import { winFor, helped } from '../sizes.js';
+import { FINISH, LANE } from '../stages/sprint.js';
+import { clamp, damp } from '../play.js';
 
-const LANE_W = 11;
-const HURDLES = Array.from({ length: 10 }, (_, k) => 39 + k * 25.5);
-const DOM_H = 4.8;            // a domino standing on end
-const PENCIL_R = 0.38;
-const JUMP_T = 0.44;          // seconds in the air
-const LIFT = 3.3;             // how high the hips rise at the top of the jump
-const CLEAN = [0.24, 0.76], CLIP = [0.1, 0.9];   // where in the jump the hurdle may be crossed
-const VMAX_H = 23.5, TARGET_H = 4.6;   // a steady 4.6 beats a second: four strides and a jump per hurdle
-const MARK = (VMAX_H * JUMP_T) / 2;     // chalk take-off mark, this far before each hurdle
-// computer hurdlers: timing spread of the take-off (s) and the odd forgotten hurdle
-const BOT_JUMP = { easy: { err: 0.085, miss: 0.035 }, normal: { err: 0.055, miss: 0.012 }, hard: { err: 0.035, miss: 0.004 } };
-// over the hurdle: lead leg straight out, trail leg tucked to the side, opposite arm forward
-const HURDLE_POSE = { ...REST, lean: 0.6, head: 0.15, hipL: 1.5, kneeL: 0.12, ankL: 0.25, hipR: -0.3, kneeR: 1.7, spR: 0.6, ankR: 0.4, shR: 1.35, elR: 0.35, abR: 0.15, shL: -0.7, elL: 1.0, abL: 0.3 };
+const DOM_H = 4.8, PENCIL_R = 0.38, BASE = 2;     // a domino on end; the red block under a high one
+const MAX = 14;                                     // hurdles in a lane, at most
+const V0 = 22, VMAX = 34;
+const PAR = [12.2, 11.0, 10.2, 9.75, 9.55];
+// the jump: up at JV, light while the finger stays down (at most HOLD seconds), then heavy
+const JV = 27, G_HOLD = 60, G_FALL = 130, HOLD = 0.25;
+const NEED = { low: [1.7, 0.8], high: [3.4, 2.4] }; // how high the runner must be: clean, or just a clip
+const LAST = 0.11;                                  // the last moments (in seconds) that still work are perfect
+const LEAP = { ...REST, lean: 0.6, head: 0.15, hipL: 1.5, kneeL: 0.12, ankL: 0.25, hipR: -0.3, kneeR: 1.7, spR: 0.6, ankR: 0.4, shR: 1.35, elR: 0.35, abR: 0.15, shL: -0.7, elL: 1.0, abL: 0.3 };
 
-class Hurdles extends Sprint {
-  constructor(ctx) { super(ctx, { vmax: VMAX_H, target: TARGET_H, zones: false }); }
-
-  // any stride key counts (no need to alternate); the jump counts as a beat too
-  makeRhythm() {
-    const r = new Rhythm({ target: this.target });
-    const press = r.press.bind(r);
-    r.press = (side, t) => press(r.last === 'left' ? 'right' : 'left', t);
-    return r;
-  }
+class Hurdles extends Runner {
+  par0() { return this.at(PAR); }
+  gap0() { return 0.42; }
 
   async build() {
     await super.build();
-    for (const ru of this.runners) Object.assign(ru, { y: 0, jumpU: 0, air: false, jumpT0: 0, next: 0, clips: 0, falls: 0, downT: 0, crossed: false });
-    this.buildHurdles(this.ctx.kit);
-    const cad = { easy: 0.86, normal: 0.95, hard: 1.0 }[this.ctx.skillName] ?? 0.95;
-    for (const ru of this.runners) ru.botCad = this.target * cad * (0.98 + this.r() * 0.04);
-    // in the players' boxes: the beat to the next hurdle, four strides and a jump, instead of the race-phase dots
-    const st = document.createElement('style');
-    st.textContent = '.rm .beat{display:flex;gap:4px;margin-top:4px;align-items:center}.rm .beat span{width:9px;height:9px;border-radius:50%;background:#e6dccb}.rm .beat span.on{background:#1f1a17}.rm .beat span.j{width:16px;height:16px;background:#f6d9b8}.rm .beat span.j.on{background:#ef7d2c}';
-    this.ctx.hud.el.appendChild(st);
-    for (const m of this.meters) {
-      m.d.querySelector('.z').style.display = 'none';
-      const b = document.createElement('div');
-      b.className = 'beat';
-      b.innerHTML = '<span></span><span></span><span></span><span></span><span class="j"></span>';
-      m.d.querySelector('.b').after(b);
-      m.beat = b.querySelectorAll('span');
-    }
-  }
-
-  buildHurdles(K) {
-    const g = K.group;
-    // dominoes: black, glossy, white pips on both faces
+    const { kit: K } = this.ctx, n = MAX * 4;
+    this.row = []; this.pencils = [];
     const dc = K.TX.makeCanvas(64, 128), d = dc.getContext('2d');
     d.fillStyle = '#18181a'; d.fillRect(0, 0, 64, 128);
     d.fillStyle = '#f4f1ea'; d.fillRect(8, 62, 48, 4);
     const pip = (x, y) => { d.beginPath(); d.arc(x, y, 6, 0, Math.PI * 2); d.fill(); };
-    pip(32, 32); pip(18, 18); pip(46, 46);                                   // three
-    pip(18, 82); pip(46, 82); pip(18, 110); pip(46, 110); pip(32, 96);       // five
-    const faceM = new THREE.MeshPhysicalMaterial({ map: K.TX.toTexture(dc, { wrap: false }), roughness: 0.25, clearcoat: 0.7 });
-    const domGeo = new K.RoundedBoxGeometry(0.9, DOM_H, 2.4, 2, 0.2);
-    const dominoes = [], marks = [];
-    this.pencils = [];
-    for (const ru of this.runners) {
-      for (const hx of HURDLES) {
-        for (const s of [-1, 1]) dominoes.push({ x: hx, y: DOM_H / 2, z: ru.z + s * 3.9, ry: (this.r() - 0.5) * 0.12 });
-        this.pencils.push({ x: hx, z: ru.z, ru, hx, t: -1, spin: 0, dx: 0 });
-        marks.push({ x: hx - MARK, y: 0.05, z: ru.z });
-      }
-    }
-    K.instances(domGeo, faceM, dominoes);
-    // the pencils: yellow body, metal ferrule, pink eraser, sharpened tip
-    const L = 7.2;
-    const cyl = (len, r, seg = 6) => new THREE.CylinderGeometry(r, r, len, seg).rotateX(Math.PI / 2);
-    const pg = K.merge([
+    pip(32, 32); pip(18, 18); pip(46, 46);
+    pip(18, 82); pip(46, 82); pip(18, 110); pip(46, 110); pip(32, 96);
+    const many = (geo, mat, count, shadow = true) => {
+      const m = new THREE.InstancedMesh(geo, mat, count);
+      m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
+      K.group.add(m); return m;
+    };
+    this.dominoes = many(new K.RoundedBoxGeometry(0.9, DOM_H, 2.4, 2, 0.2), new THREE.MeshPhysicalMaterial({ map: K.TX.toTexture(dc, { wrap: false }), roughness: 0.25, clearcoat: 0.7 }), n * 2);
+    this.blocks = many(new K.RoundedBoxGeometry(2.4, BASE, 2.8, 2, 0.25), K.paint(0xe0342b, { roughness: 0.4 }), n * 2);
+    // a pencil: yellow body, metal ferrule, pink eraser, sharpened tip
+    const L = 7.2, cyl = (len, r, seg = 6) => new THREE.CylinderGeometry(r, r, len, seg).rotateX(Math.PI / 2);
+    this.pencilMesh = many(K.merge([
       { geo: cyl(L, PENCIL_R), color: 0xf2c230 },
       { geo: cyl(0.5, PENCIL_R * 1.02, 10), color: 0xc8ccd2, pos: [0, 0, L / 2 + 0.25] },
       { geo: cyl(0.6, PENCIL_R * 0.98, 10), color: 0xf08aa3, pos: [0, 0, L / 2 + 0.8] },
       { geo: new THREE.ConeGeometry(PENCIL_R, 1.1, 6).rotateX(-Math.PI / 2), color: 0xe9c89a, pos: [0, 0, -L / 2 - 0.55] },
       { geo: new THREE.ConeGeometry(PENCIL_R * 0.36, 0.4, 6).rotateX(-Math.PI / 2), color: 0x3a3634, pos: [0, 0, -L / 2 - 0.92] },
-    ]);
-    this.pencilMesh = new THREE.InstancedMesh(pg, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.4 }), this.pencils.length);
-    this.pencilMesh.castShadow = true; this.pencilMesh.receiveShadow = true;
-    g.add(this.pencilMesh);
-    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.v3 = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1);
+    ]), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.4 }), n);
+    // the take-off strips in the player's lane: green where a jump works, gold at the last moment
+    const strip = (color, opacity) => many(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), MAX, false);
+    this.green = strip(0x4be07f, 0.5); this.gold = strip(0xffc21a, 0.9);
+    this.green.renderOrder = 2; this.gold.renderOrder = 3;
+    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.p3 = new THREE.Vector3(); this.s3 = new THREE.Vector3();
+  }
+
+  reset() {
+    super.reset();
+    // the row: easy ones first, then high ones and doubles mixed in, never the same twice
+    const lv = this.lv, r = this.r;
+    this.row = [];
+    for (let x = 44, k = 0; x < FINISH - 14 && this.row.length < MAX - 1; k++) {
+      const u = r(), odd = k < 2 ? 0 : 0.34 + 0.09 * lv;
+      const kind = u < odd * 0.55 ? 'high' : u < odd ? 'twin' : 'low';
+      this.row.push({ x, kind });
+      x += (kind === 'low' ? 26 : 31) + r() * (lv > 1.5 ? 12 : 8) - Math.min(3, lv);
+    }
+    this.pencils = [];
+    const dom = [], blk = [];
+    for (const ru of this.runners) {
+      this.row.forEach((h, k) => {
+        const y0 = h.kind === 'high' ? BASE : 0;
+        for (const dx of h.kind === 'twin' ? [0, 7.5] : [0]) {
+          for (const s of [-1, 1]) {
+            dom.push([h.x + dx, y0 + DOM_H / 2, ru.z + s * 3.9, (r() - 0.5) * 0.12]);
+            if (y0) blk.push([h.x, BASE / 2, ru.z + s * 3.9, (r() - 0.5) * 0.1]);
+          }
+          this.pencils.push({ x: h.x + dx, z: ru.z, y0: y0 + DOM_H + PENCIL_R, ru, k, t: -1, spin: 0, dx: 0 });
+        }
+      });
+      // one of the rivals is not that tidy
+      ru.clipsAt = ru.me ? -1 : r() < 0.6 ? 1 + Math.floor(r() * this.row.length) : -1;
+      Object.assign(ru, { next: 0, vy: 0, hold: 0, leapT: 0, q: 0 });
+    }
+    const put = (m, list) => { m.count = list.length; list.forEach(([x, y, z, ry], i) => { this.e.set(0, ry, 0); this.m4.compose(this.p3.set(x, y, z), this.q.setFromEuler(this.e), this.s3.set(1, 1, 1)); m.setMatrixAt(i, this.m4); }); m.instanceMatrix.needsUpdate = true; };
+    put(this.dominoes, dom); put(this.blocks, blk);
+    this.pencilMesh.count = this.pencils.length;
     this.pencils.forEach((p, i) => this.placePencil(p, i));
     this.pencilMesh.instanceMatrix.needsUpdate = true;
-    this.pencilMesh.computeBoundingSphere();
-    // chalk take-off marks
-    const mg = new THREE.PlaneGeometry(0.5, 6).rotateX(-Math.PI / 2);
-    K.instances(mg, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }), marks, { cast: false });
-    // phone: a green take-off strip in the player's lane, where a jump clears the pencil cleanly
-    const pr = this.runners.find((ru) => ru.ph);
-    if (pr) {
-      const v = VMAX_H * 0.96, a = v * JUMP_T * CLEAN[1], b = v * JUMP_T * CLEAN[0];
-      this.cueLen = a - b; this.cueOff = (a + b) / 2;
-      this.cue = new THREE.Mesh(new THREE.PlaneGeometry(a - b, LANE_W - 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4be07f, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
-      this.cue.position.set(HURDLES[0] - this.cueOff, 0.07, pr.z);
-      this.cue.renderOrder = 2;
-      g.add(this.cue);
-      this.cueFor = pr;
-    }
+    this.green.count = this.gold.count = this.row.length;
+    this.flow = 0; this.clean = 0; this.perfects = 0; this.falls = 0; this.strips();
   }
+  // the strips are as long as the jump at the speed the runner has now
+  strips() {
+    const v = Math.max(20, this.me.v), z = this.me.z;
+    this.row.forEach((h, i) => {
+      const [a, b] = this.zone(h, v), g = a + this.win(LAST), hide = i < this.me.next ? 0 : 1;
+      const set = (m, t0, t1) => { this.m4.makeScale((t1 - t0) * v, 1, (LANE - 1.6) * hide); this.m4.setPosition(h.x - ((t0 + t1) / 2) * v, 0.07, z); m.setMatrixAt(i, this.m4); };
+      set(this.green, g, b); set(this.gold, a, g);
+    });
+    this.green.instanceMatrix.needsUpdate = this.gold.instanceMatrix.needsUpdate = true;
+  }
+  // when to take off, in seconds before the pencil: [last moment, first moment], from the jump above
+  zone(h, v = Math.max(20, this.me.v)) { return h.kind === 'high' ? [0.155, 0.46] : h.kind === 'twin' ? [0.07, Math.max(0.24, 0.57 - 7.5 / v)] : [0.07, 0.37]; }
 
   placePencil(p, i) {
     const t = clamp(p.t, 0, 1);
-    // standing: across the two dominoes; knocked: tumbles forward onto the floor
-    const y = p.t < 0 ? DOM_H + PENCIL_R : (DOM_H + PENCIL_R) * (1 - t * t) + PENCIL_R * t * t;
     this.e.set(p.spin * t, p.dx * 0.25 * t, 0);
-    this.q.setFromEuler(this.e);
-    this.v3.set(p.x + p.dx * t, y, p.z);
-    this.m4.compose(this.v3, this.q, this.one);
+    const y = p.t < 0 ? p.y0 : p.y0 * (1 - t * t) + PENCIL_R * t * t;
+    this.m4.compose(this.p3.set(p.x + p.dx * t, y, p.z), this.q.setFromEuler(this.e), this.s3.set(1, 1, 1));
     this.pencilMesh.setMatrixAt(i, this.m4);
   }
-
-  // Phone mode: the legs run by themselves; the one trick is the jump, a tap as the feet cross the
-  // green strip in front of each hurdle.
-  // The better the jumps sit over the pencils, the better the stride between them (jq, 0..1).
-  fitPhone(ru) { ru.jq = 0.5; ru.autoEff = 0.89 + 0.08 * ru.jq; }
-  phoneScheme() { return 'tap'; }
-  phoneHint(ru) {
-    const P = this.phase;
-    if (P === 'walk' || P === 'marks' || P === 'set' || P === 'false') return ['wait', 'Wait for the whistle'];
-    if ((P === 'race' || P === 'finishing') && !ru.finished) return !ru.started ? ['tap', 'Tap to go!', 'go'] : ['tap', 'Tap on the green: jump'];
-    return [''];
+  knock(ru, k, hard) {
+    for (const p of this.pencils) if (p.ru === ru && p.k === k && p.t < 0) { p.t = 0; p.spin = (hard ? 4 : 2.5) * (Math.random() < 0.5 ? -1 : 1); p.dx = hard ? 5 : 3; }
+    if (Math.abs(ru.x - this.me.x) < 60) this.ctx.sound.clack();
   }
 
-  knock(ru, hx, hard) {
-    const k = this.pencils.findIndex((p) => p.ru === ru && p.hx === hx);
-    if (k < 0) return;
-    const p = this.pencils[k];
-    if (p.t >= 0) return;
-    p.t = 0; p.spin = (hard ? 4 : 2.5) * (this.r() < 0.5 ? -1 : 1); p.dx = hard ? 4 : 3;
-    this.ctx.sound.clack?.(this.pan(ru.x));
+  off({ q, tap }) {
+    this.me.v = 15 + q * 3; this.flow = 0.12 + q * 0.1;
+    void tap;
+    this.ctx.hud.hint('tap', 'Tap to jump, as late as you dare');
   }
 
-  // a steady beat is the fastest: chopping your steps faster than it trips you up
-  tuneEffort(ru, x, eff) { return x > 1.15 ? eff * Math.max(0.8, 1 - (x - 1.15) * 0.5) : eff; }
-
-  // ACTION during the race: jump
-  onAction(ru, t, auto = false) {
-    if (ru.air || ru.downT > 0) return;
-    ru.air = true; ru.jumpT0 = t; ru.crossed = false;
-    if (ru.ph) this.ctx.buzz('tap');
-    if (!auto) ru.rhythm.press('action', t);
-    if (ru.c.human) this.ctx.sound.whoosh(0.35);
-  }
-
-  afterMove(ru, x0, now, dt) {
+  race(dt, now, evs) {
+    const ru = this.me, { hud, sound, buzz, stick } = this.ctx;
+    for (const e of evs) {
+      if (e.k === 'down' && ru.downT <= 0) { if (ru.air) ru.want = now; else this.leap(ru, now); }
+      if (e.k === 'up' && !stick.down) ru.hold = 0;
+    }
     if (ru.air) {
-      const u = (now - ru.jumpT0) / JUMP_T;
-      if (u >= 1) {
-        ru.air = false; ru.jumpU = 0; ru.y = 0;
-        // every landing costs a little speed, and a jump over nothing breaks the stride
-        ru.v *= ru.crossed ? 0.985 : 0.93;
-      } else { ru.jumpU = Math.max(0.001, u); ru.y = 4 * LIFT * u * (1 - u) * 0.55; }
-    }
-    const hx = HURDLES[ru.next];
-    if (hx == null || !(x0 < hx && ru.x >= hx)) return;
-    ru.next++;
-    const tc = now - dt + ((hx - x0) / Math.max(1e-6, ru.x - x0)) * dt;
-    const u = ru.air ? (tc - ru.jumpT0) / JUMP_T : -1;
-    const ctx = this.ctx;
-    if (ru.air) ru.crossed = true;
-    // smaller players have a wider window over the pencil
-    const cw = Math.min(0.49, winFor(ru.c, (CLEAN[1] - CLEAN[0]) / 2)), kw = Math.max(cw, winFor(ru.c, (CLIP[1] - CLIP[0]) / 2));
-    if (u >= 0.5 - cw && u <= 0.5 + cw) {
-      if (ru.ph) { ru.jq += (clamp(1.25 - Math.abs(u - 0.5) / cw, 0, 1) - ru.jq) * 0.5; ru.autoEff = 0.89 + 0.08 * ru.jq; }
-      return;
-    }
-    if (ru.ph) { ru.jq *= 0.4; ru.autoEff = 0.89 + 0.08 * ru.jq; }
-    if (u >= 0.5 - kw && u <= 0.5 + kw) {
-      // clipped the pencil: it falls, you lose a little speed
-      ru.v *= 0.84; ru.stumbleT = 0.3; ru.clips++;
-      if (ru.ph) ctx.buzz('thump');
-      this.knock(ru, hx, false);
-      if (ru.c.human) ctx.hud.flash(`${ru.c.short}: clip!`, '#ffc93c');
-      return;
-    }
-    // straight into it: down you go
-    this.knock(ru, hx, true);
-    ru.falls++;
-    if (ru.ph) ctx.buzz('bad');
-    ru.v = 0; ru.downT = 1.0; ru.air = false; ru.y = 0; ru.jumpU = 0; ru.x = hx + 1;
-    ctx.sound.thump?.(0.7); ctx.sound.stumble(this.pan(ru.x));
-    if (ru.c.human) ctx.hud.flash(`${ru.c.short}: oops!`, '#ff8a65');
-  }
-
-  // Little players (and anyone jogging home) jump by themselves, right at the chalk mark
-  assist(ru, now) {
-    super.assist(ru, now);
-    if (!(helped(ru.c) || ru.walkHome) || !ru.started || ru.finished || ru.air || ru.downT > 0) return;
-    const hx = HURDLES[ru.next];
-    if (hx == null) return;
-    if ((hx - ru.x - ru.v * JUMP_T * 0.5) / Math.max(5, ru.v) <= 0) { this.onAction(ru, now, true); ru.autoJumps = (ru.autoJumps || 0) + 1; }
-  }
-
-  // computer hurdlers take off around the chalk mark, a little early or late
-  botExtra(ru, now) {
-    if (!ru.started || ru.finished || ru.air || ru.downT > 0) return;
-    const hx = HURDLES[ru.next];
-    if (hx == null) return;
-    if (ru.botFor !== ru.next) {
-      const B = BOT_JUMP[this.ctx.skillName] || BOT_JUMP.normal;
-      ru.botFor = ru.next;
-      ru.botMiss = this.r() < B.miss;
-      ru.botErr = (this.r() + this.r() + this.r() - 1.5) * 2 * B.err;
-    }
-    if (ru.botMiss) return;
-    const ideal = ru.v * JUMP_T * 0.5;
-    const tTo = (hx - ru.x - ideal) / Math.max(5, ru.v);
-    if (tTo <= ru.botErr) {
-      ru.c.pad.push('action', true, now); ru.c.pad.push('action', false, now + 0.05);
-      // the jump takes the place of a stride
-      if (ru.bot.next != null) ru.bot.next += 1 / Math.max(1, ru.botCad);
-    }
-  }
-
-  runnerPose(ru, pose, jumpU, down) {
-    if (down > 0) {
-      // on the floor, then back up
-      const up = clamp((0.35 - down) / 0.35, 0, 1);
-      return blendPose(POSES.heap(), POSES.crouch(1), up);
-    }
-    if (jumpU > 0) return blendPose(pose, HURDLE_POSE, clamp(Math.sin(Math.PI * jumpU) * 1.7, 0, 1));
-    return pose;
-  }
-
-  resultNote(ru) {
-    const n = ru.clips + ru.falls;
-    return n ? `${n} hurdle${n > 1 ? 's' : ''} knocked` : 'clean round';
-  }
-
-  frame(dt, paused) {
-    super.frame(dt, paused);
-    // the beat guide: which of the five beats before the next hurdle the runner is on
-    for (const m of this.meters) {
-      const ru = m.ru, hx = HURDLES[ru.next];
-      const prev = ru.next > 0 ? HURDLES[ru.next - 1] : hx - 25.5;
-      const k = hx == null || !ru.started ? -1 : Math.floor(clamp((ru.x - (prev - MARK) ) / ((hx - prev) / 5), 0, 4.999));
-      m.beat.forEach((d, i) => d.classList.toggle('on', i === k));
-    }
-    if (this.cue) {
-      const ru = this.cueFor, hx = HURDLES[ru.next];
-      this.cue.visible = hx != null && !ru.finished && (this.phase === 'race' || this.phase === 'finishing' || this.phase === 'set' || this.phase === 'marks');
-      if (hx != null) {
-        this.cue.position.x = hx - this.cueOff;
-        const inside = Math.abs(ru.x - this.cue.position.x) <= this.cueLen / 2;
-        this.cue.material.opacity = inside ? 0.95 : 0.45 + 0.15 * Math.sin(this.ctx.time() * 9);
+      ru.leapT += dt;
+      const light = ru.hold > 0 && stick.down;
+      ru.hold -= dt;
+      ru.vy -= (light ? G_HOLD : G_FALL) * dt; ru.y += ru.vy * dt;
+      if (ru.y <= 0) {
+        ru.y = 0; ru.vy = 0; ru.air = false; sound.step(1.4);
+        this.particles.emit(ru.x, 0.3, ru.z, { n: 6, spread: 5, up: 3, color: 0xffffff, size: 0.7, life: 0.35, grav: 9 });
+        // a press just before landing counts
+        if (ru.want && now - ru.want < 0.14 && stick.down) this.leap(ru, now);
+        ru.want = null;
       }
     }
-    if (!this.pencilMesh || paused) return;
-    let any = false;
-    this.pencils.forEach((p, i) => { if (p.t >= 0 && p.t < 1) { p.t = Math.min(1, p.t + dt / 0.38); this.placePencil(p, i); any = true; } });
-    if (any) this.pencilMesh.instanceMatrix.needsUpdate = true;
+    // over (or into) the next pencil
+    const h = this.row[ru.next];
+    if (h && !ru.crossed && ru.x >= h.x) this.cross(ru, h);
+    if (h && ru.crossed && ru.x >= h.x + (h.kind === 'twin' ? 7.5 : 0)) {
+      if (h.kind === 'twin' && ru.y < NEED.low[1] && ru.downT <= 0 && ru.crossed !== 'down') this.trip(ru, h, ru.y > 0.2);
+      else if (ru.crossed === 'clean') {
+        this.clean++;
+        if (ru.q === 2) { this.perfects++; this.flow += (1.04 - this.flow) * 0.36; this.hit(2, ['Perfect!', 'So late!', 'Wow!', 'Flying!'][this.clean % 4], { dur: 0.7, punch: 0.06 }); ru.v += 3; } else { this.flow += (0.55 - this.flow) * 0.3; this.hit(1); }
+        hud.combo(this.streak);
+      }
+      ru.next++; ru.crossed = false;
+      const nx = this.row[ru.next];
+      if (nx && nx.kind !== 'low') hud.hint('hold', nx.kind === 'high' ? 'High one: hold it' : 'Two in a row: hold it');
+      else hud.hint(ru.next < 3 ? 'tap' : '', 'Tap to jump, as late as you dare');
+    }
+    if (ru.downT > 0) { ru.downT -= dt; ru.v = damp(ru.v, 0, 9, dt); if (ru.downT <= 0) { ru.v = 9; buzz('tick'); } } else {
+      const want = V0 + (VMAX - V0) * clamp(this.flow, 0, 1.05);
+      ru.v = damp(ru.v, want, ru.v > want ? 0.9 : 2.4, dt);
+    }
+    // the feet between the jumps
+    const st = Math.floor((ru.x + 1) / 5.7);
+    if (!ru.air && ru.downT <= 0 && st !== this.lastStep) { this.lastStep = st; sound.step(0.7); }
+    ru.x += ru.v * dt;
+  }
+  leap(ru, now) {
+    ru.air = true; ru.vy = JV; ru.y = 0.01; ru.hold = HOLD; ru.leapT = 0; ru.want = null; ru.t0 = now;
+    const h = this.row[ru.next], eta = h ? (h.x - ru.x) / Math.max(10, ru.v) : 9;
+    ru.q = h && eta > 0 && eta < this.zone(h)[0] + this.win(LAST) ? 2 : 1;
+    this.ctx.sound.blipAt(520, 0.05);
+    this.particles.emit(ru.x, 0.3, ru.z, { n: 5, spread: 5, up: 4, color: 0xffffff, size: 0.7, life: 0.35, grav: 9 });
+  }
+  cross(ru, h) {
+    const [clean, clip] = NEED[h.kind === 'high' ? 'high' : 'low'], k = this.ctx.easy ? 0.75 : 1;
+    if (ru.y >= clean * k) ru.crossed = 'clean';
+    else this.trip(ru, h, ru.y >= clip * k);
+  }
+  trip(ru, h, clip) {
+    this.knock(ru, ru.next, !clip);
+    ru.crossed = 'down';
+    if (clip) { this.flow *= 0.6; ru.v *= 0.72; ru.stumbleT = 0.4; this.miss('Clipped it', { dur: 0.7 }); } else {
+      this.flow = 0.05; ru.downT = 0.75; ru.v *= 0.5; ru.y = 0; ru.vy = 0; ru.air = false; this.falls++;
+      this.miss('Crash!', { big: true, dur: 0.8, shake: 1 }); this.ctx.sound.thump(0.8);
+    }
+  }
+  note() {
+    const n = this.row.length;
+    return this.clean === n ? `All ${n} clean, ${this.perfects} perfect` : `${this.clean} of ${n} clean, ${this.perfects} perfect`;
+  }
+
+  // the rivals: over every pencil on the way, with the odd clip
+  moveRivals(t, dt) {
+    super.moveRivals(t, dt);
+    for (const ru of this.runners) {
+      if (ru.me) continue;
+      const h = this.row[ru.next];
+      ru.y = 0; ru.air = false;
+      if (!h) continue;
+      const end = h.x + (h.kind === 'twin' ? 7.5 : 0), a = h.x - 5.5, b = end + 5.5;
+      if (ru.x > a) { const u = (ru.x - a) / (b - a); ru.air = u < 1; ru.leapT = u * 0.4; ru.y = Math.max(0, 4 * u * (1 - u)) * (h.kind === 'high' ? 5 : 2.7); }
+      if (ru.x > h.x && ru.next === ru.clipsAt) { this.knock(ru, ru.next, false); ru.clipsAt = -1; ru.stumbleT = 0.3; }
+      if (ru.x > b) ru.next++;
+    }
+  }
+
+  runnerPose(ru, pose) {
+    ru.fig.ground = !ru.air && ru.downT <= 0;
+    if (ru.downT > 0) { ru.fig.setExpression('sad'); return blendPose(POSES.heap(), pose, clamp(1 - ru.downT / 0.25, 0, 1)); }
+    return ru.air ? blendPose(pose, LEAP, clamp(ru.leapT / 0.09, 0, 1) * clamp(ru.y / 1.2, 0.2, 1)) : pose;
+  }
+
+  frame(dt, real) {
+    for (const ru of this.runners) if (ru.finished || this.phase === 'attract') { ru.y = 0; ru.fig.ground = true; }
+    super.frame(dt, real);
+    let moved = false;
+    this.pencils.forEach((p, i) => { if (p.t >= 0 && p.t < 1) { p.t += dt / 0.45; this.placePencil(p, i); moved = true; } });
+    if (moved) this.pencilMesh.instanceMatrix.needsUpdate = true;
+    this.strips();
+    this.green.visible = this.gold.visible = this.phase !== 'over' && this.phase !== 'done';
+  }
+  camera(dt, tt) {
+    if (this.phase !== 'race' && this.phase !== 'count') { super.camera(dt, tt); return; }
+    // a little from the side, so the gap to the next pencil can be judged
+    const ru = this.me, k = clamp(ru.v / VMAX, 0, 1);
+    this.view({ x: ru.x + 14 + k * 5, y: 4 + ru.y * 0.15, z: ru.z - 4, yaw: -Math.PI / 2 + 0.42, pitch: 0.34, d: 50, fov: 44 + k * 10 }, { all: 3, x: 14, y: 6 }, dt);
+    this.ctx.R.setFocus(0.42, 0.42, 0.7);
   }
 }
 
 export default {
-  id: 'hurdles', name: 'Hurdles', season: 'Summer',
-  blurb: 'The chalk track with ten pencil-and-domino hurdles per lane: tap, tap, tap, tap, jump!',
-  venue: 'The front hall: in every lane, ten pencils balanced on dominoes, with a chalk mark to jump from.',
+  id: 'hurdles', name: 'Hurdles', season: 'Summer', better: 'lower',
+  how: [{ g: 'tap', text: '<b>Tap</b> to jump. The later you jump, the faster you get.' }, { g: 'hold', text: '<b>Hold</b> for the high red ones and for two in a row.' }],
+  goal: 'Over the pencils, first to the tape',
   loading: 'Balancing pencils on dominoes…',
-  how: [
-    { verb: 'Timing', text: 'In the blocks, hold <b>action</b> and let go on the <b>whistle</b>.' },
-    { verb: 'Rhythm', text: 'Tap <b>left</b> or <b>right</b> on a steady beat to run: no need to swap, no need to rush.' },
-    { verb: 'Timing', text: 'Tap <b>action</b> to jump at the <b>chalk mark</b>. Keep the beat and it goes tap, tap, tap, tap, <b>jump</b> for every hurdle. Clip a pencil and you slow down; run into one and down you go.' },
-  ],
-  // phone mode (one touch player, gestures): the whole how-to
-  phoneHow: [
-    { g: 'tap', text: 'Tap at the whistle to go: the legs run by themselves.' },
-    { g: 'tap', text: 'Tap as your feet cross the <b>green strip</b> to jump each hurdle.' },
-  ],
-  helpers: {
-    little: 'You start and <b>jump by yourself</b>. Just tap <b>any button</b> on a slow, steady beat.',
-    kid: 'A slower beat, and more room to get over each pencil.',
-  },
-  better: 'lower',
-  resultsDelay: 0.9,
   create: (ctx) => new Hurdles(ctx),
 };

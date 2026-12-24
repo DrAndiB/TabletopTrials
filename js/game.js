@@ -1,217 +1,164 @@
-// Runs one event at a time: builds its venue, feeds it each competitor's presses on a fixed 120 Hz
-// step, and hands the results back to main.js. See _dev/EVENT_GUIDE.md for the event contract.
+// Runs one event at a time: builds its room, feeds it the player's touches on a fixed 120 Hz step, and hands
+// the results back to main.js. One player is up at a time; everyone else is a rival with a time or a mark.
+// See _dev/EVENT_GUIDE.md for the event contract.
 import * as THREE from '../vendor/three.bundle.js';
 import { makeKit } from './kit.js';
-import { Pad } from './input.js';
-import { CPU_SKILL } from './verbs.js';
-import { rng } from './util.js';
+import { clamp, rng } from './util.js';
 import { flagURL } from './flags.js';
-import { FlyIn, Ceremony } from './director.js';
+import { Ceremony } from './director.js';
 import { buzz } from './haptics.js';
 
 const STEP = 1 / 120;
 const EVENT_MUSIC = 0.45;   // the music during an event, relative to the menus: in the background
 
 export class Game {
-  constructor(R, input, sound, hud, gestures = null) {
-    this.R = R; this.input = input; this.sound = sound; this.hud = hud;
-    this.gestures = gestures;   // phone controls (js/gestures.js), attached to the one phone player
-    this.skipCpu = false;       // solo play: computer players' turns run fast-forward by themselves
+  constructor(R, stick, sound, hud) {
+    this.R = R; this.stick = stick; this.sound = sound; this.hud = hud;
     this.ev = null; this.def = null; this.kit = null;
-    this.state = 'idle';     // idle | ready | running | done | attract
-    this.time = 0;
-    this.acc = 0;
-    this.paused = false;
-    this.clockOffset = 0;    // real seconds minus game seconds, for human press timestamps
-    this.onEventEnd = null;  // fn({def, results, competitors})
-    this.cinematics = true;  // fly-ins and medal ceremonies (tests turn them off)
+    this.state = 'idle';     // idle | attract | ready | running | done
+    this.time = 0; this.acc = 0; this.paused = false;
+    this.speed = 1; this.slowT = 0;
+    this.clockOffset = 0;    // real seconds minus game seconds, for the timestamps of presses
+    this.onEventEnd = null;  // fn({ def, results, me, rivals })
   }
 
-  // competitors: [{ slot, type: 'keys'|'touch'|'cpu', code, name, paint, seed, number }]
-  async load(def, competitors, { skill = 'normal', round = 1, seed = 1, attract = false } = {}) {
+  // me: the player's competitor; rivals: three more, each with `skill` (-1..1) and perhaps `mark` (a result to
+  // match, when someone else in the family has already had a go). lv: how hard it is, 0 (bronze) and up.
+  async load(def, me, rivals, { lv = 0, seed = 1, attract = false, easy = false } = {}) {
     this.unload();
     this.def = def;
-    this.time = 0; this.acc = 0; this.paused = false; this.speed = 1;
-    this.competitors = competitors.map((c, i) => ({
-      ...c, index: i,
-      human: c.type !== 'cpu',
-      pad: c.type === 'cpu' ? new Pad() : this.input.pads[c.slot],
-      flag: flagURL(c.code, 72),
-    }));
-    const ph = attract ? null : this.competitors.find((c) => c.human && c.phone);
-    this.phonePad = ph ? ph.pad : null;
-    this.gestures?.attach(this.phonePad);
+    this.time = 0; this.acc = 0; this.paused = false; this.speed = 1; this.slowT = 0;
+    // the player gets the second lane, where the camera sees best
+    const list = [rivals[0], me, ...rivals.slice(1)].filter(Boolean);
+    this.competitors = list.map((c, i) => ({ ...c, index: i, human: c === me, flag: flagURL(c.code, 72) }));
     this.kit = makeKit({ scene: this.R.scene, quality: this.R.quality, seed });
     this.sound.setScene?.(def.id);
-    const ctx = this.makeContext({ skill, round, seed, attract });
-    this.ev = def.create(ctx);
+    this.ev = def.create(this.makeContext({ lv, seed, attract, easy }));
     await this.ev.build();
-    this.state = attract ? 'attract' : 'ready';
-    if (attract && this.ev.attract) this.ev.attract();
+    if (attract) { this.state = 'attract'; this.ev.phase = 'attract'; } else { this.state = 'ready'; this.ev.reset(); }
     this.frame(0);
   }
 
-  makeContext({ skill, round, seed, attract }) {
-    const game = this, R = this.R;
+  // another go in the same room, straight away
+  retry({ lv, seed }) {
+    const x = this.ev.ctx;
+    x.lv = lv; x.rand = rng(seed * 977 + 5); this.ev.r = x.rand;
+    this.time = 0; this.acc = 0; this.speed = 1; this.slowT = 0; this.R.shake = 0;
+    this.ev.to('ready');
+    this.ev.reset();
+    this.start();
+  }
+
+  makeContext({ lv, seed, attract, easy }) {
+    const game = this, R = this.R, me = this.competitors.find((c) => c.human) || this.competitors[0];
     return {
-      THREE, R, scene: R.scene, kit: this.kit, sound: this.sound,
-      competitors: this.competitors,
-      skill: CPU_SKILL[skill] || CPU_SKILL.normal, skillName: skill,
-      round, attract, rand: rng(seed * 977 + 5),
-      quality: R.quality,
-      // phone mode: the one touch player plays with gestures (null otherwise); see js/gestures.js
-      gest: this.phonePad ? this.gestures : null,
-      phone: !!this.phonePad,
-      solo: this.competitors.filter((c) => c.human).length === 1,
-      get autoSkip() { return game.skipCpu && game.competitors.filter((c) => c.human).length === 1; },
-      // a vibration for the phone player's big moments: 'tick' | 'tap' | 'good' | 'bad' | 'thump' | 'go'
-      buzz: (kind) => { if (game.phonePad && !game.paused) buzz(kind); },
+      THREE, R, scene: R.scene, kit: this.kit, sound: this.sound, hud: this.hud, stick: this.stick,
+      competitors: this.competitors, me, rivals: this.competitors.filter((c) => c !== me),
+      lv, easy, attract, rand: rng(seed * 977 + 5), quality: R.quality,
       time: () => game.time,
-      // queued presses of competitor i, oldest first, timed on the game clock: [{b, down, t}]
-      presses(i) {
-        const c = game.competitors[i];
-        const q = c.pad.drain();
-        if (c.human) for (const e of q) e.t -= game.clockOffset;
-        return q;
-      },
-      held(i) { return game.competitors[i].pad.held; },
-      // fast-forward (watching a computer player's turn): 1 = normal speed
-      setSpeed(k) { game.speed = Math.max(1, k); },
+      // the presses since the last call, oldest first, on the game's clock
+      presses() { const q = game.stick.drain(); for (const e of q) e.t = Math.min(game.time, e.t - game.clockOffset); return q; },
+      buzz: (kind) => { if (!game.paused && game.state === 'running') buzz(kind); },
+      // slow motion: k = 0.3 is a third of the speed, for `dur` real seconds
+      slow(k, dur) { game.speed = k; game.slowT = dur; },
       get speed() { return game.speed; },
-      hud: {
-        el: this.hud.eventEl,
-        message: (text, kind, color, dur) => this.hud.message(text, kind, color, dur),
-        flash: (text, color) => this.hud.flash(text, color),
-        chip: (i, info, cls) => this.hud.chip(i, info, cls),
-      },
-      // the event is over: results[i] = { value, text, sub?, dnf? } for competitor i
       finish(results) {
         if (game.state === 'done') return;
-        game.state = 'done';
-        game.speed = 1;
+        game.state = 'done'; game.speed = 1;
         game.onEventEnd?.({ def: game.def, results, competitors: game.competitors });
       },
     };
   }
 
-  // the fly-in through the room first (skippable), then the event itself
-  start({ flyIn = this.cinematics } = {}) {
-    // quiet music under the event: the summer march or the winter waltz
-    this.sound.playMusic?.(this.def.season === 'Winter' ? 'winter' : 'summer', EVENT_MUSIC);
-    const keys = flyIn && this.ev.flyIn ? this.ev.flyIn() : null;
-    if (keys && keys.length > 1) {
-      this.state = 'flyin';
-      this.director = new FlyIn(keys, { dur: this.ev.flyInTime ?? 6.5 });
-      this.hud.visible(false);
-      this.caption(this.def.name, this.ev.room || this.def.venue);
-      this.skipWatch();
-      return;
-    }
-    this.begin();
-  }
-
-  begin() {
-    this.director = null;
-    this.caption(null);
-    for (const c of this.competitors) c.pad.clear();
-    this.gestures?.scheme('tap');
-    this.hud.setup(this.competitors);
+  start() {
+    if (this.def.quiet) this.sound.stopMusic?.(0.3);      // the event makes its own music
+    else this.sound.playMusic?.(this.def.season === 'Winter' ? 'winter' : 'summer', EVENT_MUSIC);
+    this.stick.enable(true);
+    this.stick.range = 60;
+    this.hud.begin(this.competitors);
     this.state = 'running';
     this.ev.start();
   }
 
-  // a human tapping action skips the fly-in or the ceremony (read from the held state, so the event
-  // can keep draining presses as it likes)
-  skipWatch() { this.skipPrev = this.competitors.map((c) => !!c.pad.held.action); }
-  skipPressed() {
-    let hit = false;
-    this.competitors.forEach((c, i) => { const h = !!c.pad.held.action; if (c.human && h && !this.skipPrev[i]) hit = true; this.skipPrev[i] = h; });
-    return hit;
-  }
-
-  // the big title over the fly-in and the ceremony; null removes it
-  caption(title, sub = '', hint = true, small = false) {
+  caption(title, sub = '') {
     let el = document.getElementById('cine-cap');
     if (!title) { if (el) el.classList.remove('show'); return; }
     if (!el) { el = document.createElement('div'); el.id = 'cine-cap'; document.body.appendChild(el); }
-    const human = this.competitors.some((c) => c.human), touch = this.competitors.some((c) => c.type === 'touch');
-    el.innerHTML = `<b>${title}</b>${sub ? `<span>${sub}</span>` : ''}${hint && human ? `<i>${this.phonePad ? 'tap' : touch ? 'tap ●' : 'action'} to skip</i>` : ''}`;
-    el.classList.toggle('small', small);
+    el.innerHTML = `<b>${title}</b>${sub ? `<span>${sub}</span>` : ''}<i>tap to go on</i>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
 
-  // the medal ceremony at the event's best spot; resolves when it's over (or skipped)
-  ceremony(medallists) {
-    const spot = this.cinematics && this.ev && this.ev.ceremonySpot ? this.ev.ceremonySpot() : null;
+  // the closing ceremony, at the best spot in the room of the last event; resolves when tapped away
+  ceremony(medallists, title, sub) {
+    const spot = this.ev?.ceremonySpot?.();
     if (!spot || !medallists.length) return Promise.resolve();
     this.hud.visible(false);
-    this.gestures?.scheme('tap');
-    const cer = new Ceremony(this.kit, this.R, spot, medallists);
-    this.director = cer;
-    const names = medallists.slice().sort((a, b) => a.place - b.place).map((m) => `${['🥇', '🥈', '🥉'][m.place]} ${m.c.name}`).join('   ');
-    this.caption(`${this.def.name}: the medals`, names, true, true);
-    this.skipWatch();
+    this.director = new Ceremony(this.kit, this.R, spot, medallists);
+    this.caption(title, sub);
+    this.stick.enable(true);
     this.sound.stopMusic?.(0.4); this.sound.fanfare?.();
-    return new Promise((resolve) => { this.ceremonyEnd = () => { this.ceremonyEnd = null; this.caption(null); resolve(); }; this.ceremonyT = 0; });
+    this.ceremonyT = 0;
+    return new Promise((resolve) => { this.ceremonyEnd = () => { this.ceremonyEnd = null; this.stick.enable(false); this.caption(null); resolve(); }; });
   }
 
   pause(on) {
     if (this.state !== 'running') return false;
     this.paused = on;
-    if (!on) for (const c of this.competitors) if (c.human) c.pad.clear();
+    this.stick.enable(!on);
     return true;
   }
 
   // dt: real seconds since the last rendered frame
   update(dt) {
     if (!this.ev) return;
-    if (this.state === 'flyin') {
-      // the room animates (on its own clock), nothing is played yet
-      this.time += dt;
-      if (this.skipPressed() || this.director.done) this.begin();
-      this.frame(dt);
-      return;
-    }
     if (this.ceremonyEnd) {
       this.ceremonyT += dt;
-      if ((this.ceremonyT > 1 && this.skipPressed()) || this.ceremonyT > 7.5) this.ceremonyEnd();
+      const hit = this.stick.drain().some((e) => e.k === 'down');
+      if ((this.ceremonyT > 0.8 && hit) || this.ceremonyT > 12) this.ceremonyEnd();
     }
     if (!this.paused) {
-      this.acc += dt;
+      if (this.slowT > 0) { this.slowT -= dt; if (this.slowT <= 0) this.speed = 1; }
+      this.stick.tick(dt);
+      this.acc += dt * this.speed;
       let n = 0;
-      this.acc += dt * ((this.speed || 1) - 1);
-      const max = 24 * (this.speed || 1);
-      while (this.acc >= STEP && n < max) { this.time += STEP; this.ev.update(STEP); this.acc -= STEP; n++; }
-      if (n >= max) this.acc = 0;
+      while (this.acc >= STEP && n < 24) { this.time += STEP; this.ev.update(STEP); this.acc -= STEP; n++; }
+      if (n >= 24) this.acc = 0;
     }
-    this.frame(this.paused ? 0 : dt);
+    this.frame(this.paused ? 0 : dt * this.speed, this.paused ? 0 : dt);
   }
 
-  frame(dt) {
+  // dt: game seconds (slower in slow motion), real: real seconds
+  frame(dt, real = dt) {
     if (!this.ev) return;
-    this.ev.frame(dt, this.paused);
-    if (this.director) this.director.apply(this.R, this.paused ? 0 : dt);
+    this.ev.frame(dt, real);
+    this.R.shake = clamp((this.R.shake || 0) * Math.exp(-7 * real), 0, 6);
+    if (this.director) { this.R.shake = 0; this.R.camera.fov = 30; this.R.camera.updateProjectionMatrix(); this.director.apply(this.R, dt); }
     this.R.render();
   }
 
-  // tests: advance the simulation by `sec` seconds without rendering in between
-  simulate(sec) {
+  // tests: advance the simulation by `sec` seconds; `each(t)` runs before every step. With `frames` the picture
+  // side runs along at 60 a second (camera, poses), without it only the rules do.
+  simulate(sec, each = null, frames = true) {
     const n = Math.round(sec / STEP);
-    for (let i = 0; i < n; i++) { this.time += STEP; this.ev.update(STEP); }
-    // a long step lets cameras and animations settle as they would have during real frames
-    this.ev.frame(Math.max(sec, 1 / 60), false);
+    for (let i = 0; i < n; i++) {
+      this.time += STEP; this.stick.tick(STEP); each?.(this.time); this.ev.update(STEP);
+      if (this.slowT > 0) { this.slowT -= STEP / this.speed; if (this.slowT <= 0) this.speed = 1; }
+      if (frames && i % 2) this.ev.frame(STEP * 2, STEP * 2);
+    }
+    this.ev.frame(1 / 60, 1 / 60);
   }
 
   unload() {
-    this.speed = 1;
-    this.gestures?.attach(null); this.phonePad = null;
+    this.speed = 1; this.slowT = 0;
+    this.stick.enable(false);
     this.director = null;
     this.caption(null);
     if (this.ceremonyEnd) this.ceremonyEnd();
     if (this.ev) { this.ev.dispose?.(); this.ev = null; }
     if (this.kit) { this.kit.dispose(); this.kit = null; }
-    this.hud.eventEl.innerHTML = '';
+    this.hud.clear();
     this.sound.silenceLoops();
+    this.R.shake = 0;
     this.state = 'idle';
   }
 }

@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Tabletop Trials: Andreas Braun</title>
-<meta name="description" content="A playroom multi-sport games for the browser: painted wooden figurines sprint and hurdle across the floorboards, swim the bathtub, dive into the fishbowl, throw pencil javelins, vault on a straw, ski-jump off an ironing board, skate a baking tray, curl bottle caps, ride a poster-tube bobsled and a cardboard halfpipe and race a cotton-wool biathlon while stuffed animals cheer. Up to four players on one keyboard or touch screen, with computer kids to race against.">
+<meta name="description" content="Tiny wooden athletes, a whole house as their stadium: twelve quick events from a bathtub swim to a bobsled run down poster tubes. One thumb, half a minute each, chocolate-coin medals.">
 <meta property="og:title" content="Tabletop Trials">
-<meta property="og:description" content="Tiny athletes, big playroom: twelve events, chocolate-coin medals. Up to four players on one keyboard.">
+<meta property="og:description" content="Tiny athletes, big playroom: twelve quick events, one thumb, chocolate-coin medals.">
 <meta name="theme-color" content="#1f1a17">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffc93c'/%3E%3Ccircle cx='32' cy='19' r='9' fill='%23f4d4b6' stroke='%231f1a17' stroke-width='3'/%3E%3Cpath d='M20 54V36a12 12 0 0 1 24 0v18z' fill='%232f6fe0' stroke='%231f1a17' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/game.css">
@@ -14,183 +14,121 @@
 </head>
 <body data-screen="boot">
 <canvas id="game" aria-label="Game view"></canvas>
+<div id="stick"></div>
 
-<div id="boot"><div class="boot-fig"></div><p>Tidying the playroom…</p></div>
-<div id="loading"><div class="boot-fig"></div><p id="loading-text">Setting up…</p><p id="loading-quiz" class="quiz"></p></div>
-<div id="gpu-hint" role="status" hidden>
-  <p><b>Running on built-in graphics.</b> For smoother play on a laptop with a graphics card: Windows Settings → System → Display → Graphics, add your browser, choose <b>High performance</b>, then restart the browser.</p>
-  <button id="btn-gpu-hint" class="btn small-btn">Got it</button>
-</div>
-
-<div id="hud" class="hidden" aria-live="polite">
-  <div id="chips"></div>
+<div id="hud" class="hidden">
+  <div id="rush"></div>
+  <div id="tags"></div>
+  <div id="topmid"><div id="num"></div><div id="sub"></div><div id="tries"></div></div>
+  <div id="ladder"></div>
+  <div id="say" aria-live="polite"></div>
+  <div id="combo"></div>
   <div id="event-hud"></div>
-  <div id="msg" class="msg"></div>
-  <div id="flash"></div>
+  <div id="bottom"><div id="hint"></div><div id="gauge"></div></div>
+  <button id="btn-pause" class="icon-btn" aria-label="Pause"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor"/></svg></button>
 </div>
 
-<div id="corner">
-  <button id="btn-pause" class="icon-btn" aria-label="Pause" title="Pause (Esc or P)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor"/></svg></button>
-  <button id="btn-sound" class="icon-btn" aria-label="Sound on">🔊</button>
-  <button id="btn-fs" class="icon-btn" aria-label="Fullscreen">⛶</button>
-</div>
-
-<!-- Title -->
-<section id="screen-title" class="screen">
-  <div class="title-wrap">
-    <h1 class="logo"><span class="l1">Tabletop</span><span class="l2">Trials</span></h1>
-    <p class="tagline">Tiny athletes, big playroom. Twelve events from the bathtub to the toy chest, chocolate-coin medals, up to four players on one keyboard.</p>
-    <div class="title-buttons">
-      <button id="btn-play" class="btn big yellow">Play <kbd>Enter</kbd></button>
-      <button id="btn-controls" class="btn">Keys</button>
+<!-- Home -->
+<section id="screen-home" class="screen">
+  <h1 class="logo"><span class="l1">Tabletop</span><span class="l2">Trials</span></h1>
+  <div class="hatbar">
+    <button id="hat-prev" class="round" aria-label="Hat before">‹</button>
+    <div id="hat-name"></div>
+    <button id="hat-next" class="round" aria-label="Next hat">›</button>
+  </div>
+  <div class="home-buttons">
+    <button id="btn-games" class="btn big yellow"><b id="games-name"></b><small>5 events, about 3 minutes</small></button>
+    <div class="two">
+      <button id="btn-events" class="btn"><b>Events</b><small id="coin-count"></small></button>
+      <button id="btn-party" class="btn"><b>Together</b><small>pass it round</small></button>
     </div>
-    <p class="small back"><a href="https://andreasbraun.lu/demos/">← Back to the demos on andreasbraun.lu</a></p>
+    <div class="icons">
+      <button id="btn-flag" class="flag-btn" aria-label="Change country"></button>
+      <button id="btn-options" class="icon-btn light" aria-label="Options"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+      <button id="btn-sound" class="icon-btn light" aria-label="Sound"></button>
+      <button id="btn-fs" class="icon-btn light" aria-label="Fullscreen">⛶</button>
+    </div>
+  </div>
+  <a class="site-link" href="https://andreasbraun.lu/demos/">andreasbraun.lu</a>
+</section>
+
+<!-- Events -->
+<section id="screen-events" class="screen">
+  <div class="panel tall">
+    <header><button class="round back" data-back aria-label="Back">‹</button><h2>Events</h2><span id="ev-total" class="pill"></span></header>
+    <p class="lead">Win the bronze round to open the silver one, then gold.</p>
+    <div id="event-grid" class="event-grid"></div>
   </div>
 </section>
 
-<!-- Setup -->
-<section id="screen-setup" class="screen">
-  <div class="panel setup">
-    <header class="panel-head">
-      <button id="btn-setup-back" class="btn ghost small-btn">← Back</button>
-      <h2>Get ready</h2>
-      <button id="btn-setup-keys" class="btn ghost small-btn">Keys…</button>
-    </header>
-    <div class="setup-grid">
-      <div class="col">
-        <h3>1 · Teams <span class="sub">tap a flag to pick a country</span></h3>
-        <div id="team-list" class="team-list"></div>
-        <p id="kbd-warn" class="warn" hidden>Three or four players on one keyboard: some keyboards can't register that many keys at once. If someone's taps stop counting, try a different key group in Keys….</p>
-      </div>
-      <div class="col">
-        <h3>2 · Events</h3>
-        <div class="seg modes"><button data-opt="mode" data-val="trials">The Trials</button><button data-opt="mode" data-val="single">One event</button></div>
-        <div id="trials-pick" class="seg picks" hidden><button data-pick="all">All 12</button><button data-pick="summer">Summer</button><button data-pick="winter">Winter</button><button data-pick="quick">Quick 4</button></div>
-        <p class="opt-help" id="mode-help"></p>
-        <div id="event-list" class="event-list"></div>
-        <h3>3 · Options</h3>
-        <div class="opts">
-          <div class="opt-row"><span>Computer kids</span>
-            <div class="seg"><button data-opt="skill" data-val="easy">Easy</button><button data-opt="skill" data-val="normal">Normal</button><button data-opt="skill" data-val="hard">Hard</button></div>
-          </div>
-          <div class="opt-row touch-only"><span>One touch player</span>
-            <div class="seg"><button data-opt="controls" data-val="gestures">Gestures</button><button data-opt="controls" data-val="pads">Buttons</button></div>
-          </div>
-          <div class="opt-row"><span>Computer turns</span>
-            <div class="seg"><button data-opt="skipcpu" data-val="off">Watch</button><button data-opt="skipcpu" data-val="on">Fast-forward</button></div>
-          </div>
-          <div class="opt-row touch-only"><span>Vibration</span>
-            <div class="seg"><button data-opt="haptics" data-val="on">On</button><button data-opt="haptics" data-val="off">Off</button></div>
-          </div>
-          <div class="opt-row app-only"><span>Screen</span>
-            <div class="seg"><button data-opt="orient" data-val="auto">Auto</button><button data-opt="orient" data-val="portrait">Portrait</button><button data-opt="orient" data-val="landscape">Landscape</button></div>
-          </div>
-          <div class="opt-row"><span>Graphics</span>
-            <div class="seg"><button data-opt="quality" data-val="auto">Auto</button><button data-opt="quality" data-val="low">Low</button><button data-opt="quality" data-val="medium">Medium</button><button data-opt="quality" data-val="high">High</button></div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <footer class="panel-foot">
-      <span class="small">Esc or P pauses · F for fullscreen</span>
-      <button id="btn-start" class="btn big yellow">Let's go! <kbd>Enter</kbd></button>
-    </footer>
+<!-- Together -->
+<section id="screen-party" class="screen">
+  <div class="panel tall">
+    <header><button class="round back" data-back aria-label="Back">‹</button><h2>Together</h2><span></span></header>
+    <p class="lead">One phone, taking turns. Everybody plays each event, and the points add up.</p>
+    <div id="party-list"></div>
+    <button id="party-add" class="btn dashed">+ Add a player</button>
+    <div class="opt"><span>Events</span><div class="seg" id="party-n"><button data-n="3">3</button><button data-n="5">5</button><button data-n="12">All 12</button></div></div>
+    <button id="btn-party-go" class="btn big yellow">Start</button>
   </div>
 </section>
 
-<!-- Country picker -->
+<!-- Country -->
 <section id="screen-country" class="screen">
-  <div class="panel country-panel">
-    <header class="panel-head">
-      <button id="btn-country-back" class="btn ghost small-btn">← Back</button>
-      <h2 id="country-title">Pick a country</h2>
-      <span></span>
-    </header>
-    <div class="country-body">
-      <div id="country-grid" class="country-grid" role="listbox" aria-label="Countries"></div>
-      <aside id="flag-card" class="flag-card" aria-live="polite"></aside>
-    </div>
-    <footer class="panel-foot">
-      <span class="small">Arrow keys move · Enter picks</span>
-      <button id="btn-country-ok" class="btn big yellow">That's us! <kbd>Enter</kbd></button>
-    </footer>
+  <div class="panel tall">
+    <header><button class="round back" data-back aria-label="Back">‹</button><h2>Pick a country</h2><span></span></header>
+    <div id="country-grid" class="country-grid"></div>
   </div>
 </section>
 
-<!-- Keys -->
-<section id="screen-keys" class="screen">
-  <div class="panel keys-panel">
-    <header class="panel-head">
-      <button id="btn-keys-back" class="btn ghost small-btn">← Back</button>
-      <h2>Keys</h2>
-      <button id="btn-keys-reset" class="btn ghost small-btn">Reset</button>
-    </header>
-    <p class="small center">Every player has three keys: <b>left</b>, <b>right</b> and <b>action</b>. Click a key to change it, then press the new key.</p>
-    <div id="keys-grid" class="keys-grid"></div>
+<!-- Options -->
+<section id="screen-options" class="screen">
+  <div class="panel">
+    <header><button class="round back" data-back aria-label="Back">‹</button><h2>Options</h2><span></span></header>
+    <div class="opt"><span>Easy helper<small>more time for every tap, for small hands</small></span><div class="seg" data-opt="easy"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
+    <div class="opt"><span>Music</span><div class="seg" data-opt="music"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+    <div class="opt touch-only"><span>Vibration</span><div class="seg" data-opt="haptics"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+    <div class="opt app-only"><span>Screen</span><div class="seg" data-opt="orient"><button data-v="auto">Auto</button><button data-v="portrait">Portrait</button><button data-v="landscape">Landscape</button></div></div>
+    <div class="opt"><span>Graphics</span><div class="seg" data-opt="quality"><button data-v="auto">Auto</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div></div>
   </div>
 </section>
 
-<!-- Event intro -->
-<section id="screen-intro" class="screen">
-  <div class="panel intro-panel">
-    <p class="kicker" id="intro-kicker">Event 1 of 2</p>
-    <h2 id="intro-title">Sprint</h2>
-    <p class="intro-venue" id="intro-venue"></p>
-    <div id="intro-how" class="intro-how"></div>
-    <div id="intro-players" class="intro-players"></div>
-    <div class="stack row">
-      <button id="btn-intro-go" class="btn big yellow">Ready! <kbd>Enter</kbd></button>
-      <button id="btn-intro-quit" class="btn">Menu</button>
-    </div>
+<!-- Before an event -->
+<section id="screen-card" class="screen">
+  <div class="card">
+    <p id="card-kicker" class="kicker"></p>
+    <div id="card-icon"></div>
+    <h2 id="card-title"></h2>
+    <p id="card-goal" class="goal"></p>
+    <div id="card-how"></div>
+    <div id="card-foot"></div>
   </div>
 </section>
 
 <!-- Pause -->
 <section id="screen-pause" class="screen">
-  <div class="panel small-panel">
+  <div class="panel small">
     <h2>Paused</h2>
-    <div class="stack">
-      <button id="btn-resume" class="btn big yellow">Resume</button>
-      <button id="btn-restart" class="btn">Restart event</button>
-      <button id="btn-quit" class="btn">Quit to menu</button>
-    </div>
+    <button id="btn-resume" class="btn big yellow">Carry on</button>
+    <button id="btn-restart" class="btn">Start again</button>
+    <button id="btn-quit" class="btn">Leave</button>
   </div>
 </section>
 
-<!-- Event results -->
-<section id="screen-results" class="screen">
-  <div class="panel results-panel">
-    <p class="kicker" id="results-kicker">Sprint · results</p>
-    <h2 id="results-title">Luxembourg wins!</h2>
-    <div class="podium" id="podium"></div>
-    <ol id="results-list" class="results-list"></ol>
-    <p id="results-record" class="results-record"></p>
-    <div id="medal-table" class="medal-table" hidden></div>
-    <div class="stack row">
-      <button id="btn-next" class="btn big yellow">Next event <kbd>Enter</kbd></button>
-      <button id="btn-results-menu" class="btn">Menu</button>
-    </div>
+<!-- After an event -->
+<section id="screen-result" class="screen">
+  <div class="card result">
+    <p id="res-kicker" class="kicker"></p>
+    <div id="res-coin"></div>
+    <h2 id="res-title"></h2>
+    <p id="res-line" class="goal"></p>
+    <div id="res-list"></div>
+    <div id="res-buttons" class="res-buttons"></div>
   </div>
 </section>
 
-<!-- Closing ceremony -->
-<section id="screen-closing" class="screen">
-  <div class="panel closing-panel">
-    <p class="kicker">The Trials · final medal table</p>
-    <div class="cup" id="closing-cup" aria-hidden="true"></div>
-    <h2 id="closing-title">Champions!</h2>
-    <div id="closing-table" class="medal-table"></div>
-    <div class="stack row">
-      <button id="btn-closing-again" class="btn big yellow">Play again <kbd>Enter</kbd></button>
-      <button id="btn-closing-menu" class="btn">Menu</button>
-    </div>
-  </div>
-  <div id="confetti" aria-hidden="true"></div>
-</section>
-
-<div id="gest"></div>
-<div id="touch"></div>
-
+<div id="confetti" aria-hidden="true"></div>
+<div id="boot"><div class="boot-fig"></div><p>Tidying the playroom…</p></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
