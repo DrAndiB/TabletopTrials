@@ -1,10 +1,11 @@
 # Builds the Android app (app/) on GitHub's servers and publishes the APK as the "android-preview"
-# pre-release, so it can be downloaded straight onto a phone. Runs when the game or the app changes.
+# pre-release ("android-rework" for the rework branch), so it can be downloaded straight onto a phone.
+# Runs when the game or the app changes.
 name: Android app
 
 on:
   push:
-    branches: [main, phone-mode]
+    branches: [main, phone-mode, rework]
     paths: ['app/**', 'js/**', 'css/**', 'index.html', 'fonts/**', 'vendor/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
@@ -12,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: android-app
+  group: android-app-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -63,9 +64,10 @@ jobs:
       - name: Publish the preview download
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name == 'rework' && 'android-rework' || 'android-preview' }}
         run: |
-          gh release delete android-preview --cleanup-tag --yes || true
-          gh release create android-preview "${{ steps.apk.outputs.name }}" \
+          gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release create "$TAG" "${{ steps.apk.outputs.name }}" \
             --prerelease --target "$GITHUB_SHA" \
-            --title "Android preview ${{ steps.apk.outputs.version }} (build ${GITHUB_RUN_NUMBER})" \
+            --title "Android ${TAG#android-} ${{ steps.apk.outputs.version }} (build ${GITHUB_RUN_NUMBER})" \
             --notes "Preview build of the Tabletop Trials Android app from \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA::7}. Open this page on the phone, tap the .apk file and allow the install. Not the Google Play version."

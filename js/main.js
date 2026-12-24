@@ -114,7 +114,8 @@ function startGames() {
     let pool = EVENTS.filter((e) => fits(e) && !S.bag.includes(e.id));
     if (!pool.length) { S.bag = S.bag.filter((id) => eventById(id).season !== season); pool = EVENTS.filter(fits); }
     if (!pool.length) pool = EVENTS;
-    const e = pool[Math.floor(Math.random() * pool.length)];
+    // the very first event is the one that explains itself
+    const e = !k && !Object.keys(S.best).length ? EVENTS[0] : pool[Math.floor(Math.random() * pool.length)];
     order.push(e.id); S.bag.push(e.id);
   }
   store();

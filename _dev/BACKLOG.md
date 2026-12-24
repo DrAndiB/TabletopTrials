@@ -1,12 +1,17 @@
-# Backlog: playtest notes collected for the next fix round
+# Backlog
 
 ## Open
-- Phone mode was tuned against scripted gestures, not thumbs: after a playtest on a real phone, look at the
-  sprint's tapping speed for full effort (`MASH.ref` in `js/sizes.js`, 9.5 taps a second now), the swipe beat
-  in swimming and speed skating (`TARGET_PH`), the javelin's degrees per unit pulled, the curling pull length
-  and the biathlon sight speed (`PH_SIGHT`).
-- In portrait the javelin, pole vault and halfpipe athletes are still on the small side; landscape frames them
-  better.
+- The whole rework (v28) was balanced with scripted players, not with people. After playing on a real phone, look at:
+  the marks per level (`PAR` at the top of every event), whether the bronze rounds are too easy or too hard, and
+  whether any event wants a different thumb movement.
+- Halfpipe: the jump from silver to gold is the steepest of all twelve.
+
+## Done (v28): the rework
+- New flow: the Games (five events, about three minutes), Events (bronze, silver, gold, champions' rounds) and Together
+  (one phone handed round). Set-up screens, fly-ins, key settings, split screens and computer turns are gone.
+- One thumb for everything, upright first. All twelve events have new rules; each takes 12 to 50 seconds.
+- Retry within a second, rivals that can be seen or have a mark to beat, coins, hats, records, second try.
+- Shading fixed (dark patches inside thin things, dark boxes round glows); memory no longer grows with every event.
 
 ## Done (v27)
 - Phone mode: one touch player plays with gestures on the whole screen instead of the three pads; every event

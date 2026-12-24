@@ -12,8 +12,7 @@ The Android app is the web game from the repository root, packed into a native a
 
 - Full screen: system bars hidden (a swipe from the edge shows them briefly), screen kept on, drawing extends into
   the camera cutout (`MainActivity.java`).
-- Phone mode by default: one touch player plays with gestures on the whole screen (`js/gestures.js`), with a
-  vibration for every stroke (the app holds the `VIBRATE` permission that `navigator.vibrate` needs in a WebView).
+- Vibration for hits and misses (the app holds the `VIBRATE` permission that `navigator.vibrate` needs in a WebView).
 - Screen orientation: the option "Screen: Auto / Portrait / Landscape" (shown only in the app). The game calls the
   app's own plugin (`OrientationPlugin.java`, through `Capacitor.nativePromise`), which saves the choice so the next
   start opens in it. Auto by default: the screen follows the phone and its rotation lock. On Android 16, tablets and
@@ -26,9 +25,10 @@ The Android app is the web game from the repository root, packed into a native a
 
 ## Getting the app onto a phone
 
-Every push to `main` or `phone-mode` that touches the game or `app/` builds the app on GitHub
-(`.github/workflows/android.yml`) and replaces the **android-preview** pre-release:
-https://github.com/DrAndiB/TabletopTrials/releases/tag/android-preview
+Every push to `main`, `phone-mode` or `rework` that touches the game or `app/` builds the app on GitHub
+(`.github/workflows/android.yml`) and replaces a pre-release: **android-rework** for the `rework` branch,
+**android-preview** for the others.
+https://github.com/DrAndiB/TabletopTrials/releases
 
 Open that page on the phone, tap the `.apk` file and allow the browser to install apps when Android asks.
 Preview builds are signed with a fixed preview key (`android/preview.keystore`, password in `android/app/build.gradle`),

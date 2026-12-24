@@ -215,6 +215,7 @@ html:not(.can-touch) .touch-only, html:not(.in-app) .app-only, .in-app #btn-fs {
 #boot.done { display: none; }
 .boot-fig { width: 46px; height: 66px; border-radius: 23px 23px 9px 9px; background: linear-gradient(#f4d4b6 0 44%, #2f6fe0 44% 100%); border: 4px solid var(--ink); animation: hop .5s infinite alternate ease-out; }
 @keyframes hop { to { transform: translateY(-16px); } }
+@media (max-width: 400px) { .row { gap: 6px; padding: 6px 8px; font-size: 14px; } .row img { width: 26px; height: 17px; } .row .pts { padding: 5px 6px; } #screen-result .card { padding-left: 13px; padding-right: 13px; } }
 @media (max-height: 520px) and (orientation: landscape) {
   #screen-home { padding-top: calc(10px + var(--st)); }
   .logo { font-size: 46px; } .logo span { display: inline-block; } .logo .l2 { margin-left: .2em; }

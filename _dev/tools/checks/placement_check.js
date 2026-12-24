@@ -1,13 +1,13 @@
 // Physical placement: are the figurines, the crowd and the banners standing on something, not floating or
 // sunk into it? For each event: just after the start, partway through and at the end, cast a ray down
 // from the lowest point of each and report gaps (+ floating, - sunk) bigger than the tolerance.
-// Expected reports: swimmers in the water (it does not count as a surface) and ACTIVE figures in the
+// Needs bots.js (the scripted players) loaded first. Expected reports: swimmers in the water (it does not count as a surface) and ACTIVE figures in the
 // air (diving, vaulting, jumping). Everything else is worth a look.
 (async () => {
   const T = await import('/vendor/three.bundle.js');
   const g = __tt.game, evs = (await import('/js/events/index.js')).EVENTS;
   const TOL = 0.8, out = [];
-  const comps = g.competitors.map((c) => ({ ...c, type: 'cpu', human: false }));
+  const { me, rivals } = __tt.run();
   const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), v = new T.Vector3(), box = new T.Box3();
   const isPart = (o, key) => { for (let p = o; p; p = p.parent) if (p.userData[key]) return true; return false; };
   const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
@@ -41,14 +41,16 @@
     return h ? y - h.point.y : null;
   };
   const check = (id, when) => {
+    g.kit.group.updateMatrixWorld(true);           // nothing is drawn in between, so positions are old otherwise
     const S = surfaces(), ev = g.ev, bad = [];
-    const active = new Set([ev.cur?.fig?.root, ev.cur?.fig, ev.cur?.rig].filter(Boolean));
+    const mine0 = ev.me || {}, active = new Set([mine0.fig?.root, mine0.rig, mine0.holder, ev.meFig?.root].filter(Boolean)), figs = [], plush = [];
     g.kit.group.traverse((o) => {
       if (!shown(o)) return;
       if (o.userData.fig) {
         o.updateMatrixWorld(true);
         box.setFromObject(o, true);
         const c = box.getCenter(new T.Vector3()), gap = gapAt(S, c.x, box.min.y, c.z);
+        figs.push({ x: c.x, y: box.min.y, z: c.z });
         let mine = false; for (let p = o; p; p = p.parent) if (active.has(p)) mine = true;
         if (gap == null || Math.abs(gap) > TOL) bad.push(`${mine ? 'ACTIVE ' : ''}figure at (${c.x.toFixed(0)}, ${box.min.y.toFixed(1)}, ${c.z.toFixed(0)}) gap ${gap == null ? 'nothing below' : gap.toFixed(1)}`);
         for (const [py, part] of [[box.min.y + 1, 'feet'], [c.y, 'body']]) { const w = inside(S, c.x, py, c.z); if (w) bad.push(`${mine ? 'ACTIVE ' : ''}figure's ${part} inside a ${w} at (${c.x.toFixed(0)}, ${py.toFixed(1)}, ${c.z.toFixed(0)})`); }
@@ -58,18 +60,28 @@
       } else if (o.userData.crowd && !o.userData.crowdChecked) {
         o.userData.crowdChecked = true;
         const cr = o.userData.crowd; if (cr.checked) return; cr.checked = true;
+        for (const sp of cr.spots) if (!sp.hidden) { v.set(sp.x, sp.y || 0, sp.z); o.parent.localToWorld(v); plush.push({ x: v.x, y: v.y, z: v.z, r: (sp.size || 10) * 0.3 }); }
+        cr.plush = plush.slice();
         for (const sp of cr.spots) { if (sp.float) continue; v.set(sp.x, sp.y || 0, sp.z); o.parent.localToWorld(v); const gap = gapAt(S, v.x, v.y, v.z); if (gap == null || Math.abs(gap) > TOL) bad.push(`crowd member at (${v.x.toFixed(0)}, ${v.y.toFixed(1)}, ${v.z.toFixed(0)}) gap ${gap == null ? 'nothing below' : gap.toFixed(1)}`); }
       }
     });
+    // standing inside each other?
+    for (let i = 0; i < figs.length; i++) for (let j = i + 1; j < figs.length; j++) { const a = figs[i], b = figs[j]; if (Math.hypot(a.x - b.x, a.z - b.z) < 2.6 && Math.abs(a.y - b.y) < 6) bad.push(`two figures in one place at (${a.x.toFixed(0)}, ${a.y.toFixed(1)}, ${a.z.toFixed(0)})`); }
+    crowdOf = plush.length ? plush.slice() : crowdOf;
+    for (const a of figs) for (const b of crowdOf) if (Math.hypot(a.x - b.x, a.z - b.z) < 1.6 + b.r && Math.abs(a.y - b.y) < 7) bad.push(`figure inside a crowd member at (${a.x.toFixed(0)}, ${a.y.toFixed(1)}, ${a.z.toFixed(0)})`);
+    for (let i = 0; i < plush.length; i++) for (let j = i + 1; j < plush.length; j++) { const a = plush[i], b = plush[j]; if (Math.hypot(a.x - b.x, a.z - b.z) < (a.r + b.r) * 0.75 && Math.abs(a.y - b.y) < 5) bad.push(`two crowd members in one place at (${a.x.toFixed(0)}, ${a.y.toFixed(1)}, ${a.z.toFixed(0)})`); }
     out.push(`${id} ${when}: ${bad.length ? bad.join(' | ') : 'ok'}`);
   };
+  let crowdOf = [];
   for (const def of evs) {
-    await g.load(def, comps, { skill: 'normal', seed: 3 });
+    crowdOf = [];
+    await g.load(def, me, rivals, { lv: 1, seed: 3 });
     g.start();
-    g.simulate(1.5); check(def.id, 'start');
-    g.simulate(12); check(def.id, 'mid');
-    let s = 0; while (g.state !== 'done' && s < 500) { g.simulate(1); s++; }
-    g.simulate(1); check(def.id, 'end');
+    const c = CTL(), st = {}, run = (sec) => g.simulate(sec, () => { c.tick(); if (g.state === 'running') BOT[def.id](g.ev, c, st, 0.05); });
+    run(0.6); check(def.id, 'start');
+    run(9); check(def.id, 'mid');
+    let s = 0; while (g.state !== 'done' && s < 90) { run(0.5); s += 0.5; }
+    run(1); check(def.id, 'end');
   }
   return out;
 })()

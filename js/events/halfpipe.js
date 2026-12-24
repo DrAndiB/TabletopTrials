@@ -10,7 +10,7 @@ import { ORD, clamp, damp, ease } from '../play.js';
 const TAU = Math.PI * 2;
 const G = 48, GA = 32, AIRS = 7, DRIFT = 8.6; // gravity in toy time, in the pipe and in the air; jumps in a run; how fast it goes down the pipe
 const TRICK = 0.42;                         // seconds for one trick
-const PAR = [75, 115, 165, 230, 290];
+const PAR = [60, 110, 160, 230, 290];
 const worth = (n) => 5 + 5 * n;              // the first trick in a jump 10, then 15, 20 …
 const GOLD = [6, 5, 4.2, 3.6];              // how wide the gold is
 const TRICKS = { left: { n: '360', a: 180 }, right: { n: '360', a: 0 }, up: { n: 'Backflip', a: 270 }, down: { n: 'Grab', a: 90 } };
