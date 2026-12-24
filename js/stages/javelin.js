@@ -7,6 +7,7 @@ import { banner, paintedFlagTexture } from '../props.js';
 import { Particles } from '../fx.js';
 import { paneWindow, daySky, sunbeams, sunPatch, Dog, bakeStatic } from '../venues.js';
 import { Play, closeRoom } from '../play.js';
+import { S } from '../dressing.js';
 import { makeNoise2D, TAU } from '../util.js';
 
 export const LINE_X = 0;       // the foul line
@@ -36,16 +37,12 @@ export class RugStage extends Play {
     this.particles = new Particles(K.group, 500);
     this.particles.setScale(R.renderer.domElement.height * 0.9);
     // the pencil javelin (one per thrower, so each colour shows on its marker)
-    const pg = this.pencilGeometry(K);
-    const penM = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.4 });
     competitors.forEach((c, i) => {
       const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number, hat: c.hat });
       fig.setGear('sprint');
       fig.root.rotation.y = Math.PI / 2;
       K.group.add(fig.root);
-      const pen = new THREE.Mesh(pg, penM);
-      pen.castShadow = true;
-      K.group.add(pen);
+      const pen = K.M.place('gear/javelin', 0, 0, 0, { color: 0x3d7bd9 });
       // a toothpick flag in the team's colours marks a throw to beat
       const flag = new THREE.Group();
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 7, 6), K.std({ color: 0xe9d3a8, roughness: 0.8 }));
@@ -59,103 +56,47 @@ export class RugStage extends Play {
     this.me = this.throwers.find((t) => t.me);
     // the others watch from beside the runway
     this.throwers.filter((t) => !t.me).forEach((t, k) => { t.fig.root.position.set(-30 - k * 11, RUG_Y, -17 - (k % 2) * 4); t.fig.root.rotation.y = 0.5; });
-    closeRoom(K, [{ x: 440, z: 40, ry: -Math.PI / 2, w: 400, window: [120, 90, 110] }, { x: -230, z: 40, ry: Math.PI / 2, w: 400 }], { h: 260, color: 0x4a8683 });
-  }
-
-  pencilGeometry(K) {
-    const L = PEN_L - 2.2;
-    const cyl = (len, r, seg = 6) => new THREE.CylinderGeometry(r, r, len, seg).rotateZ(Math.PI / 2);
-    // along +x: the sharpened tip points forward
-    return K.merge([
-      { geo: cyl(L, 0.32), color: 0x3d7bd9 },
-      { geo: cyl(0.45, 0.33, 10), color: 0xc8ccd2, pos: [-L / 2 - 0.22, 0, 0] },
-      { geo: cyl(0.55, 0.31, 10), color: 0xf08aa3, pos: [-L / 2 - 0.7, 0, 0] },
-      { geo: new THREE.ConeGeometry(0.32, 1.0, 6).rotateZ(-Math.PI / 2), color: 0xe9c89a, pos: [L / 2 + 0.5, 0, 0] },
-      { geo: new THREE.ConeGeometry(0.12, 0.35, 6).rotateZ(-Math.PI / 2), color: 0x3a3634, pos: [L / 2 + 0.92, 0, 0] },
-    ]);
+    closeRoom(K, [{ x: 440, z: 40, ry: -Math.PI / 2, w: 400, window: [120, 90, 110], view: daySky(8) }, { x: -230, z: 40, ry: Math.PI / 2, w: 400 }], { h: 260, paper: this.paper });
   }
 
   buildRoom(K) {
     const g = new THREE.Group();
     K.group.add(g);
-    const T = K.TX.woodTextures({ size: 1024, planks: 4, base: 0xa47b5a, dark: 0x664a35, light: 0xc9a27e, seed: 61, ringFreq: 12, roughBase: 0.55, lacquer: 0.35, grainContrast: 0.8 });
-    const geo = new THREE.PlaneGeometry(900, 420);
-    geo.rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position, uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getZ(i) / 58, pos.getX(i) / 150);
-    const floor = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ ...T, roughness: 0.66, envMapIntensity: 0.35 }));
-    floor.position.set(60, 0, -40);
-    floor.receiveShadow = true;
-    g.add(floor);
+    const M = K.M;
+    M.boards({ x0: -230, x1: 440, z0: -150, z1: 175, w: 11, len: 170, colors: [0x9a7050, 0x8d6444, 0xa87c5a, 0x825a3c, 0xa0764f], seed: 61 });
     // the wall behind, with a warm stripe wallpaper and a framed picture
-    const wc = K.TX.makeCanvas(256, 256), w = wc.getContext('2d');
-    w.fillStyle = '#2f6b6b'; w.fillRect(0, 0, 256, 256);
-    w.fillStyle = 'rgba(255,255,255,0.05)'; for (let x = 0; x < 256; x += 32) w.fillRect(x, 0, 3, 256);
-    w.fillStyle = 'rgba(0,0,0,0.06)'; for (let x = 16; x < 256; x += 32) w.fillRect(x, 0, 2, 256);
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(900, 260), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(wc, { repeat: [24, 7] }), roughness: 0.95 }));
+    this.paper = K.TX.toTexture(M.leafPaper({ bg: '#2f6b6b', ink: '#3b7b78', dot: '#c9a55e' }));
+    const wp = K.TX.toTexture(M.leafPaper({ bg: '#2f6b6b', ink: '#3b7b78', dot: '#c9a55e' }), { repeat: [900 / 62, 260 / 62] });
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(900, 260), new THREE.MeshStandardMaterial({ map: wp, roughness: 0.95 }));
     wall.position.set(60, 130, -150);
     wall.receiveShadow = true;
     g.add(wall);
-    const skirt = new THREE.Mesh(new THREE.BoxGeometry(900, 10, 2), K.paint(0xf7f4ee));
-    skirt.position.set(60, 5, -149); skirt.castShadow = true; g.add(skirt);
-    // the sofa along the back wall, with plush fans on it
-    const fab = (base, line) => {
-      const c = K.TX.makeCanvas(256), f = c.getContext('2d');
-      f.fillStyle = base; f.fillRect(0, 0, 256, 256);
-      f.fillStyle = line; for (let y = 0; y < 256; y += 16) f.fillRect(0, y, 256, 5);
-      const img = f.getImageData(0, 0, 256, 256), d = img.data;
-      for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const k = (y * 256 + x) * 4, v = 0.9 + 0.08 * ((x + y) % 2) + (this.noise.noise(x * 0.2, y * 0.2) - 0.5) * 0.1; d[k] *= v; d[k + 1] *= v; d[k + 2] *= v; }
-      f.putImageData(img, 0, 0);
-      return K.TX.toTexture(c, { repeat: [2, 2] });
-    };
-    const sofaM = new THREE.MeshPhysicalMaterial({ map: fab('#d9a73a', '#c8962e'), roughness: 0.85, sheen: 0.9, sheenRoughness: 0.45, sheenColor: 0xfff0c0 });
-    const rb = (w2, h, d, x, y, z, rad = 6) => { const m = new THREE.Mesh(new K.RoundedBoxGeometry(w2, h, d, 4, rad), sofaM); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); };
-    const SX = 110, SZ = -118;
-    rb(230, 26, 70, SX, 17, SZ); rb(105, 13, 54, SX - 56, 36, SZ + 6); rb(105, 13, 54, SX + 56, 36, SZ + 6);
-    rb(226, 50, 20, SX, 55, SZ - 26, 8); rb(22, 34, 70, SX - 120, 42, SZ); rb(22, 34, 70, SX + 120, 42, SZ);
+    M.skirting({ x0: -230, x1: 440, z: -150, h: 11 });
+    // the sofa along the back wall, with plush fans on it, cushions and a blanket
+    const SX = 110, SZ = -113;
+    M.place('living/sofa', SX, 0, SZ, { color: 0xd9a336 });
     K.contact(SX, SZ, 125, 40, 0.45);
-    this.sofaTop = { x: SX, y: 42.5, z: SZ + 8 };
-    // a floor lamp and a plant pot for the room
-    const lamp = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 120, 10), K.metal(0x3a3634, 0.35)); pole.position.y = 60; lamp.add(pole);
-    const shade = new THREE.Mesh(new THREE.CylinderGeometry(12, 17, 20, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xf4e3c2, roughness: 0.9, side: THREE.DoubleSide, emissive: 0x6b5330, emissiveIntensity: 0.25 }));
-    shade.position.y = 124; lamp.add(shade);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(9, 10, 2.5, 24), K.metal(0x3a3634, 0.35)); base.position.y = 1.25; lamp.add(base);
-    lamp.position.set(-40, 0, -130);
-    lamp.traverse((m) => { if (m.isMesh) m.castShadow = true; });
-    g.add(lamp);
+    M.many('living/cushion40', [{ x: SX - 92, y: 62, z: SZ - 13, rx: 1.2, ry: 0.25, rz: 0.12, s: 0.92, color: 0xb5473a }, { x: SX + 90, y: 62, z: SZ - 13, rx: 1.2, ry: -0.3, rz: -0.1, s: 0.92, color: 0x2f6f8f }]);
+    M.place('living/blanket', SX - 120, 59, SZ + 2, { scale: 0.92 });
+    this.sofaTop = { x: SX, y: 42.5, z: SZ + 6 };
+    M.place('living/floorlamp', -46, 0, -128); K.contact(-46, -128, 14, 14, 0.4);
+    // pictures over the sofa
+    const hills = (cols, sun) => (c, w2, h2) => { const s = c.createLinearGradient(0, 0, 0, h2); s.addColorStop(0, cols[0]); s.addColorStop(0.7, cols[1]); c.fillStyle = s; c.fillRect(0, 0, w2, h2); c.fillStyle = sun; c.beginPath(); c.arc(w2 * 0.68, h2 * 0.32, h2 * 0.11, 0, TAU); c.fill(); cols.slice(2).forEach((col, k) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, h2); for (let x = 0; x <= w2; x += 6) c.lineTo(x, h2 * (0.5 + k * 0.14) + Math.sin(x * 0.012 * (1 + k * 0.4) + k * 2.1) * h2 * 0.07); c.lineTo(w2, h2); c.fill(); }); };
+    M.picture({ x: 66, y: 128, z: -150, w: 62, h: 42, draw: hills(['#f6c78a', '#fbe7c0', '#c98a5a', '#9a5a48', '#5e3a44'], '#fff3d0') });
+    M.picture({ x: 146, y: 130, z: -150, w: 34, h: 46, color: 0x5a3a26, draw: hills(['#8fc3dc', '#e3f0ee', '#7fa98a', '#4f7f6a', '#2f5a52'], '#fffbe6') });
     // the big window on the right with cream curtains, the sun pouring in across the rug
     const ZW = -150;
     this.pane = paneWindow(g, { x: JWIN.x, y: JWIN.y, z: ZW + 0.2, w: JWIN.w, h: JWIN.h, sky: daySky(12), depth: 3.4 });
-    const cc = K.TX.makeCanvas(64, 256), c2 = cc.getContext('2d');
-    c2.fillStyle = '#f3e6cc'; c2.fillRect(0, 0, 64, 256); c2.fillStyle = 'rgba(180,140,90,0.25)'; for (let x = 4; x < 64; x += 16) c2.fillRect(x, 0, 5, 256);
-    const curtM = new THREE.MeshStandardMaterial({ map: K.TX.toTexture(cc, { repeat: [3, 1] }), roughness: 0.95, side: THREE.DoubleSide });
-    for (const sd of [-1, 1]) {
-      const geo = new THREE.PlaneGeometry(22, 150, 24, 1);
-      const pp = geo.attributes.position;
-      for (let i = 0; i < pp.count; i++) pp.setZ(i, Math.sin(pp.getX(i) * 0.75) * 1.6);
-      geo.computeVertexNormals();
-      const cu = new THREE.Mesh(geo, curtM); cu.position.set(JWIN.x + sd * (JWIN.w / 2 + 12), 112, ZW + 4); cu.castShadow = true; cu.receiveShadow = true; g.add(cu);
-    }
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, JWIN.w + 70, 10).rotateZ(Math.PI / 2), K.metal(0xd8b25e, 0.3)); rod.position.set(JWIN.x, 189, ZW + 4); g.add(rod);
+    M.curtains({ x: JWIN.x, z: ZW + 6, top: 192, bottom: 34, gap: JWIN.w / 2 + 13, color: 0xf0dfbe });
+    M.place('living/radiator', JWIN.x, 0, ZW + 6.4, { scale: 1.2 }); K.contact(JWIN.x, ZW + 8, 38, 7, 0.3);
     const corners = [[JWIN.x - JWIN.w / 2, JWIN.y - JWIN.h / 2, ZW], [JWIN.x + JWIN.w / 2, JWIN.y - JWIN.h / 2, ZW], [JWIN.x + JWIN.w / 2, JWIN.y + JWIN.h / 2, ZW], [JWIN.x - JWIN.w / 2, JWIN.y + JWIN.h / 2, ZW]];
     sunPatch(g, { corners, sun: JSUN, y: 1.25, opacity: 0.3 });
     this.beams = sunbeams(g, { from: [JWIN.x, JWIN.y, ZW + 3], dir: JSUN.map((v) => -v), length: 230, width: 26, n: 3, spread: 22, opacity: 0.08 });
     // a big cheese plant in the corner by the window
-    const pot = new THREE.Mesh(K.lathe([[0.01, 0], [9, 0], [11, 18], [12, 20], [0.01, 20]], 28), K.paint(0xf2efe8));
-    pot.position.set(372, 0, -128); pot.castShadow = true; g.add(pot);
-    const lc = K.TX.makeCanvas(128), l2 = lc.getContext('2d');
-    l2.fillStyle = '#3f8a4a'; l2.beginPath(); l2.ellipse(64, 64, 58, 60, 0, 0, TAU); l2.fill();
-    l2.globalCompositeOperation = 'destination-out';
-    for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * 0.42; l2.beginPath(); l2.ellipse(64 + Math.cos(a) * 40, 64 + Math.sin(a) * 40, 16, 4, a, 0, TAU); l2.fill(); }
-    l2.globalCompositeOperation = 'source-over'; l2.strokeStyle = '#2d6a38'; l2.lineWidth = 3; l2.beginPath(); l2.moveTo(64, 124); l2.lineTo(64, 8); l2.stroke();
-    const stemM = K.std({ color: 0x4f8a3a });
-    const leafM = new THREE.MeshStandardMaterial({ map: K.TX.toTexture(lc, { wrap: false }), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 });
-    for (let k = 0; k < 9; k++) {
-      const a = (k / 9) * TAU, h = 34 + (k % 3) * 14, lean = 0.5 + (k % 2) * 0.25;
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, h, 6), stemM); stem.position.set(372 + Math.cos(a) * h * 0.18, 18 + h / 2, -128 + Math.sin(a) * h * 0.18); stem.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); g.add(stem);
-      const leaf = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), leafM); leaf.position.set(372 + Math.cos(a) * h * 0.4, 18 + h, -128 + Math.sin(a) * h * 0.4); leaf.rotation.set(-Math.PI / 2 + lean, -a + Math.PI / 2, 0, 'YXZ'); leaf.castShadow = true; g.add(leaf);
-    }
+    M.place('living/monstera', 392, 0, -102, { ry: 0.6, scale: 1.05 }); K.contact(392, -102, 17, 17, 0.45);
+    // a low table with books at the far end of the sofa, the xylophone and the ball the children left behind
+    M.bookStack({ x: -126, z: -124, n: 5, w: 26, d: 19, seed: 3 }); K.contact(-126, -124, 16, 12, 0.4);
+    M.place('living/xylophone', 262, 0, -112, { ry: -0.3 }); M.place('living/stripeball', 330, 11.2, -108, { ry: 0.6 }); K.contact(330, -108, 9, 9, 0.45);
     // the dog, fast asleep on its bed by the lamp
     this.dog = new Dog(K.M, g, { x: -62, z: -86, ry: -0.5, size: 34 });
     bakeStatic(g);
@@ -179,6 +120,9 @@ export class RugStage extends Play {
     c.putImageData(img, 0, 0);
     const rh = K.TX.noiseField(256, { seed: 82, period: 48, oct: 2 });
     const rug = new THREE.Mesh(new K.RoundedBoxGeometry(440, 1.2, 170, 2, 0.5), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(cc, { wrap: false }), normalMap: K.TX.toTexture(K.TX.normalFromHeight(rh, 256, 256, 2), { srgb: false, repeat: [10, 4] }), roughness: 1 }));
+    // a fringe at both ends
+    const fringe = []; for (const s of [-1, 1]) for (let z = -94; z <= 74; z += 1.7) fringe.push({ x: 100 + s * (222.4 + this.r() * 0.6), z, y: 0.35, ry: (this.r() - 0.5) * 0.35, rz: s * -0.06 });
+    K.M.many(K.M.paint(K.M.box(5, 0.55, 0.9, 0.2), { rough: 1, code: 1 }), fringe.map((f) => ({ ...f, color: 0xefe2c6 })), { cast: false });
     rug.position.set(100, 0.6, -10);
     rug.receiveShadow = true;
     g.add(rug);
@@ -230,8 +174,7 @@ export class RugStage extends Play {
     }
     const tape = new THREE.Mesh(new THREE.PlaneGeometry(TL, 2.6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(tc, { wrap: false }), roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
     tape.position.set(LINE_X + TL / 2, Y + 0.02, 9); tape.receiveShadow = true; g.add(tape);
-    const caseM = new THREE.Mesh(new K.RoundedBoxGeometry(2.8, 2.8, 1.4, 3, 0.6), K.plastic(0xe23b2e, 0.3));
-    caseM.position.set(LINE_X - 1, Y + 1.4, 11); caseM.castShadow = true; g.add(caseM);
+    K.M.place('garage/tapecase', LINE_X - 2.6, Y - 0.05, 11.2, { scale: 0.62 });
   }
 
   buildCrowd(K, competitors) {

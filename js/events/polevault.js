@@ -225,6 +225,7 @@ export default {
   id: 'polevault', name: 'Pole vault', season: 'Summer', better: 'higher',
   how: [{ g: 'hold', text: '<b>Press and hold</b> on the gold tape to plant the straw.' }, { g: 'release', text: '<b>Let go</b> when it stands up straight.' }],
   goal: 'Three misses and you are out',
+  models: ['toys', 'home', 'living'],
   loading: 'Fluffing up the pillow…',
   create: (ctx) => new PoleVault(ctx),
 };

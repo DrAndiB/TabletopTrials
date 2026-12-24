@@ -3,7 +3,8 @@
 import * as THREE from '../../vendor/three.bundle.js';
 import { crowd } from '../crowds.js';
 import { Figurine, REST } from '../figurine.js';
-import { banner, floorMaterial } from '../props.js';
+import { banner } from '../props.js';
+import { S } from '../dressing.js';
 import { Particles } from '../fx.js';
 import { rng, makeNoise2D, TAU } from '../util.js';
 import { Play, closeRoom } from '../play.js';
@@ -48,8 +49,9 @@ export class BowlStage extends Play {
 
   buildRoom(K) {
     const g = K.group, ZW = -130;
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(700, 400).rotateX(-Math.PI / 2), floorMaterial({ seed: 9, repeat: 6 }));
-    floor.position.set(30, 0, -40); floor.receiveShadow = true; g.add(floor);
+    const M = K.M;
+    M.boards({ x0: -150, x1: 235, z0: ZW, z1: 165, w: 10, len: 150, colors: [0xc9a67e, 0xbf9a70, 0xd2b08a, 0xb89266], seed: 9 });
+    M.skirting({ x0: -150, x1: 235, z: ZW });
     // night-blue wallpaper with glow-in-the-dark stars and moons
     const wc = K.TX.makeCanvas(256), w = wc.getContext('2d'), ec = K.TX.makeCanvas(256), e = ec.getContext('2d');
     w.fillStyle = '#34477c'; w.fillRect(0, 0, 256, 256); e.fillStyle = '#000'; e.fillRect(0, 0, 256, 256);
@@ -79,8 +81,8 @@ export class BowlStage extends Play {
     p2.fillStyle = '#1f1a17'; p2.beginPath(); p2.arc(48, -6, 3, 0, TAU); p2.fill();
     p2.restore();
     p2.fillStyle = '#fff'; p2.font = '64px "Lilita One", Impact, sans-serif'; p2.textAlign = 'center'; p2.fillText('DIVE!', 128, 300);
-    const poster = new THREE.Mesh(new THREE.PlaneGeometry(36, 45), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(pc, { wrap: false }), roughness: 0.6 }));
-    poster.position.set(14, 96, ZW + 0.5); poster.rotation.z = 0.03; poster.receiveShadow = true; g.add(poster);
+    M.picture({ x: 14, y: 96, z: ZW, w: 34, h: 43, rz: 0.03, color: 0xf0e2c4, bar: 1.8, mount: null, draw: (c, w2, h2) => c.drawImage(pc, 0, 0, w2, h2) });
+    M.curtains({ x: -78, z: ZW + 6, top: 176, bottom: 78, gap: 44, color: 0x5a6fb8, width: 0.95 });
     // a planet mobile turning slowly over the bowl
     this.mobile = new THREE.Group(); this.mobile.position.set(BX - 8, 196, -46); g.add(this.mobile);
     const thread = new THREE.MeshBasicMaterial({ color: 0xe8e2d4 });
@@ -95,45 +97,43 @@ export class BowlStage extends Play {
       if (ring) { const rg = new THREE.Mesh(new THREE.TorusGeometry(r * 1.7, 0.5, 6, 32), K.paint(0xf7e3a8)); rg.rotation.x = 1.2; rg.position.copy(pl.position); this.mobile.add(rg); }
     });
     // the desk lamp on the bookcase, bent over towards the bowl
-    const lamp = new THREE.Group(); lamp.position.set(118, 30, -112); lamp.rotation.y = 2.5; g.add(lamp);
-    const red = K.paint(0xd9472b);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(5, 6, 1.6, 24), red); base.position.y = 0.8; base.castShadow = true; lamp.add(base);
-    const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 26, 8), K.metal(0xcfd3d8, 0.3)); arm1.position.set(0, 13, 4); arm1.rotation.x = 0.35; lamp.add(arm1);
-    const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 22, 8), K.metal(0xcfd3d8, 0.3)); arm2.position.set(0, 26, 14); arm2.rotation.x = 1.25; lamp.add(arm2);
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(6, 9, 24, 1, true), K.paint(0xd9472b, { side: THREE.DoubleSide })); shade.position.set(0, 27, 25); shade.rotation.x = -2.2; shade.castShadow = true; lamp.add(shade);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(2.6, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfff1c8 })); bulb.position.set(0, 25.2, 26.8); lamp.add(bulb);
-    this.lamp = new THREE.PointLight(0xffc27a, 3200, 0, 2); this.lamp.position.set(0, 22, 30); lamp.add(this.lamp);
+    const lamp = new THREE.Group(); lamp.position.set(120, 30.4, -114); lamp.rotation.y = -2.09; g.add(lamp);
+    M.place('home/desklamp', 0, 0, 0, { parent: lamp });
+    this.lamp = new THREE.PointLight(0xffc27a, 3000, 0, 2); this.lamp.position.set(25, 30, 0); lamp.add(this.lamp);
     // a low bookcase along the wall, full of books
-    const wood = K.std({ color: 0xe9dcc4, roughness: 0.6 });
-    const bc = new THREE.Mesh(new K.RoundedBoxGeometry(200, 30, 26, 2, 1), wood);
-    bc.position.set(40, 15, -116); bc.castShadow = true; bc.receiveShadow = true; g.add(bc);
-    const books = [], cols = [0xb5473a, 0x2f4f7a, 0x2fae5a, 0xf2c230, 0x8a55c9, 0xef7d2c, 0x3d7bd9, 0x6e4a2f];
-    for (const sy of [4]) for (let x = -56; x < 136; x += 3.4 + (books.length % 3) * 0.6) {
-      const h = 17 + ((books.length * 7) % 6);
-      books.push({ x, y: sy + h / 2 - 4, z: -97, sx: 3, sy: h, sz: 18, rz: (books.length % 11 === 0) ? 0.18 : 0, color: cols[(books.length * 5) % cols.length] });
-    }
-    K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.08), K.std({ roughness: 0.7 }), books, { colors: true });
+    const pale = { color: 0xeadfca, rough: 0.55 }, back = { color: 0xcfc2a8, rough: 0.8 }, X0 = -60, W = 200, parts = [];
+    parts.push({ geo: M.box(W + 4, 2.4, 28, 0.5), pos: [0, 29.2, 0], ...pale }, { geo: M.box(W, 2.4, 26, 0.4), pos: [0, 3.2, 0], ...pale }, { geo: M.box(W - 4, 2, 22, 0.3), pos: [0, 1, 0], ...back }, { geo: new THREE.BoxGeometry(W, 26, 0.8), pos: [0, 16, -12.4], ...back });
+    for (let k = 0; k <= 4; k++) parts.push({ geo: M.box(2.2, 26, 26, 0.4), pos: [-W / 2 + 1.1 + k * (W - 2.2) / 4, 16.5, 0], ...pale });
+    M.build(parts, { x: X0 + W / 2, z: -115.6 });
+    const rows = [];
+    for (let k = 0; k < 4; k++) { const a = X0 + 2.4 + k * (W - 2.2) / 4, b = a + (W - 2.2) / 4 - 2.4, end = k === 1 ? b - 15 : k === 3 ? b - 9 : b; rows.push(...M.bookRow({ x0: a + 0.3, x1: end, y: 4.4, z: -114, hmin: 15, hmax: 22.5, d: 16, seed: 31 + k, gaps: 0.05 })); }
+    M.many('gear/bookup', rows);
+    M.place('toys/spintop', X0 + 91, 4.4, -110, { scale: 0.95 });
+    // on top: a globe, a row of books held by a drum, a dinosaur on parade
+    const T = 30.4;
+    M.place('toys/globe', -48, T, -114, { ry: 0.5 });
+    M.many('gear/bookup', M.bookRow({ x0: -34, x1: -10, y: T, z: -115, hmin: 14, hmax: 20, d: 14, seed: 44, gaps: 0 }));
+    M.place('toys/drum', -1, T, -114, { ry: 0.3, scale: 0.9 });
+    M.place('toys/longneck', 32, T, -115, { ry: 0.12, scale: 0.95 });
+    // the dolls' house by the bookcase, the teddy and the marble run on the other side
+    M.place('toys/dollhouse', -100, 0, -106, { ry: 0.28 }); K.contact(-100, -106, 24, 21, 0.45);
+    M.place('toys/teddy', 172, 0.6, -108, { ry: -0.35 }); K.contact(172, -108, 15, 13, 0.4);
+    M.place('toys/marblerun', 204, 1, -104, { ry: -0.5 }); K.contact(204, -104, 15, 20, 0.4);
+    M.place('toys/jackbox', -122, 0, -72, { ry: 0.8 }); K.contact(-122, -72, 7, 7, 0.4);
     // a round rug under the bowl
-    const rc = K.TX.makeCanvas(256), r2 = rc.getContext('2d');
-    for (let k = 0; k < 8; k++) { r2.fillStyle = ['#f2c4cf', '#fff1d6', '#9fd1c4', '#fff1d6'][k % 4]; r2.beginPath(); r2.arc(128, 128, 126 - k * 15, 0, TAU); r2.fill(); }
-    const rug = new THREE.Mesh(new THREE.CircleGeometry(48, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(rc, { wrap: false }), roughness: 1 }));
-    rug.position.set(BX, 0.15, 0); rug.receiveShadow = true; g.add(rug);
+    M.roundRug({ x: BX, z: 0, rings: [[48, 0xe9a9b8], [42, 0xfff1d6], [35, 0x8cc7b8], [28, 0xfff1d6], [21, 0xe9a9b8], [14, 0xfff1d6]] });
   }
 
   buildTower(K) {
     const g = this.tower = new THREE.Group(); K.group.add(g);
     // hardcover books stacked into a tower, a little skew
-    const covers = [], pages = [], cols = [0xb5473a, 0x2f4f7a, 0x2fae5a, 0xf2c230, 0x8a55c9, 0xef7d2c, 0x3d7bd9, 0x9c6b3f, 0xe23b2e];
     // it goes on below the floor, so that it can grow between the dives
-    const n = 23, th = TOP / n;
+    const n = 23, th = TOP / n, books = [], cols = [0xb5473a, 0x2f4f7a, 0x2f8a56, 0xe0aa38, 0x7a4fa8, 0xd9742c, 0x3d7bd9, 0x9c6b3f, 0xc9546a, 0xe8dcc0, 0x4aa0a0];
     for (let k = -12; k < n; k++) {
-      const ry = (this.r() - 0.5) * 0.18, dx = (this.r() - 0.5) * 1.2, dz = (this.r() - 0.5) * 1.2;
-      const w = 23 + this.r() * 4, d = 16 + this.r() * 3;
-      covers.push({ x: -10 + dx, y: th * k + th / 2, z: dz, ry, sx: w, sy: th, sz: d, color: cols[((k + 12) * 4) % cols.length] });
-      pages.push({ x: -10 + dx + 0.4, y: th * k + th / 2, z: dz, ry, sx: w - 0.6, sy: th * 0.8, sz: d + 0.12, color: 0xf6efdc });
+      const w = 23 + this.r() * 3, d = 16 + this.r() * 3;
+      books.push({ x: -10 + (this.r() - 0.5) * 1.2, y: th * k, z: (this.r() - 0.5) * 1.2, ry: (this.r() - 0.5) * 0.2 + (this.r() < 0.3 ? Math.PI : 0), sx: w / 23.2, sy: th / 2.7, sz: d / 17, color: cols[((k + 12) * 4) % cols.length] });
     }
-    K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.06), K.std({ roughness: 0.6 }), covers, { colors: true });
-    K.instances(new THREE.BoxGeometry(1, 1, 1), K.std({ roughness: 0.9 }), pages, { colors: true });
+    K.M.many('gear/booklie', books, { parent: g });
     // the ruler springboard, held down by a heavy book
     const rc = K.TX.makeCanvas(1024, 64), c = rc.getContext('2d');
     c.fillStyle = '#e9d3a0'; c.fillRect(0, 0, 1024, 64);
@@ -144,8 +144,7 @@ export class BowlStage extends Play {
     ruler.position.x = (BOARD_LEN + 6) / 2 - 6; ruler.castShadow = true; ruler.receiveShadow = true;
     this.board.add(ruler);
     g.add(this.board);
-    const weight = new THREE.Mesh(new K.RoundedBoxGeometry(14, 4, 12, 2, 0.4), K.std({ color: 0x2f4f7a, roughness: 0.6 }));
-    weight.position.set(-11, TOP + 2.4, 0); weight.rotation.y = 0.12; weight.castShadow = true; g.add(weight);
+    K.M.many('gear/booklie', [{ x: -11.4, y: TOP + 0.5, z: 0, ry: 0.12, sx: 0.6, sy: 1.5, sz: 0.72, color: 0x2f4f7a }], { parent: g });
   }
 
   buildBowl(K) {
@@ -170,31 +169,26 @@ export class BowlStage extends Play {
     const peb = [], pc = [0xf2c4cf, 0x9fd1c4, 0xfff1a8, 0xc8d8f8, 0xffffff];
     for (let k = 0; k < 70; k++) { const a = this.r() * TAU, rr = Math.sqrt(this.r()) * 9; peb.push({ x: BX + Math.cos(a) * rr, y: 2.2 + this.r() * 0.8, z: Math.sin(a) * rr, s: 0.7 + this.r() * 0.5, color: pc[k % pc.length] }); }
     K.instances(new THREE.IcosahedronGeometry(1, 1), K.plastic(0xffffff, 0.4), peb, { colors: true, cast: false });
-    const castle = new THREE.Mesh(K.merge([
-      { geo: new THREE.CylinderGeometry(2.2, 2.4, 6, 12), color: 0xd9a066, pos: [0, 3, 0] },
-      { geo: new THREE.ConeGeometry(2.6, 3, 12), color: 0xe23b2e, pos: [0, 7.5, 0] },
-      { geo: new THREE.CylinderGeometry(1.3, 1.4, 4, 10), color: 0xd9a066, pos: [3, 2, 1] },
-      { geo: new THREE.ConeGeometry(1.6, 2, 10), color: 0xe23b2e, pos: [3, 5, 1] },
-    ]), K.std({ vertexColors: true, roughness: 0.7 }));
-    castle.position.set(BX + 4, 2.4, -4); g.add(castle);
-    this.fish = new THREE.Mesh(K.merge([
-      { geo: new THREE.SphereGeometry(1.4, 16, 12), color: 0xff8a2a, scale: [1.5, 1, 0.75] },
-      { geo: new THREE.ConeGeometry(1.1, 1.8, 4).rotateZ(Math.PI / 2), color: 0xffb35c, pos: [-2.6, 0, 0], scale: [1, 1, 0.3] },
-      { geo: new THREE.SphereGeometry(0.28, 8, 6), color: 0x1f1a17, pos: [1.5, 0.35, 0.62] },
-      { geo: new THREE.SphereGeometry(0.28, 8, 6), color: 0x1f1a17, pos: [1.5, 0.35, -0.62] },
-    ]), K.plastic(0xffffff, 0.3, { vertexColors: true }));
-    g.add(this.fish);
+    const wall = { color: 0xe0b278, rough: 0.9, code: S.sand }, roof = { color: 0xd9472b, rough: 0.5 }, tower = (x, z, r, h, cone) => [{ geo: new THREE.CylinderGeometry(r, r * 1.08, h, 14), pos: [x, h / 2, z], ...wall }, { geo: new THREE.CylinderGeometry(r * 1.2, r * 1.05, r * 0.45, 14), pos: [x, h, z], ...wall }, { geo: new THREE.ConeGeometry(r * 1.25, cone, 14), pos: [x, h + cone / 2 + r * 0.2, z], ...roof }];
+    K.M.build([...tower(0, 0, 2.2, 6.2, 3.4), ...tower(3.6, 1.2, 1.3, 4, 2.2), ...tower(-3, 1.6, 1.1, 3, 1.9), { geo: K.M.box(4.4, 2.6, 1, 0.2), pos: [1.6, 1.3, 1.6], ...wall }, { geo: new THREE.CylinderGeometry(0.75, 0.75, 0.3, 14).rotateX(Math.PI / 2), pos: [0, 1.4, 2.2], color: 0x4a3324 }], { x: BX + 4, y: 2.4, z: -4, cast: false });
+    const gold = { color: 0xff8420, rough: 0.35, coat: 0.7 }, fin = { color: 0xffb04a, rough: 0.4, coat: 0.5 };
+    this.fish = K.M.build([
+      { geo: new THREE.SphereGeometry(1.4, 22, 16), scale: [1.5, 1, 0.75], ...gold }, { geo: new THREE.SphereGeometry(0.9, 16, 10), scale: [1.6, 0.7, 0.72], pos: [0.7, -0.5, 0], color: 0xffe0b0, rough: 0.35, coat: 0.7 },
+      { geo: new THREE.ConeGeometry(1.15, 2, 12).rotateZ(-Math.PI / 2), pos: [-2.7, 0.5, 0], rot: [0, 0, 0.5], scale: [1, 1, 0.18], ...fin }, { geo: new THREE.ConeGeometry(1.15, 2, 12).rotateZ(-Math.PI / 2), pos: [-2.7, -0.5, 0], rot: [0, 0, -0.5], scale: [1, 1, 0.18], ...fin },
+      { geo: new THREE.SphereGeometry(0.9, 12, 8), pos: [-0.2, 1.25, 0], rot: [0, 0, 0.35], scale: [1.3, 0.75, 0.14], ...fin }, ...[-1, 1].map((s) => ({ geo: new THREE.SphereGeometry(0.6, 10, 8), pos: [0.2, -0.4, s * 1], rot: [s * 0.6, 0, -0.5], scale: [1.2, 0.5, 0.2], ...fin })),
+      ...[-1, 1].flatMap((s) => [{ geo: new THREE.SphereGeometry(0.42, 12, 10), color: 0xffffff, rough: 0.2, coat: 1, pos: [1.35, 0.35, s * 0.62] }, { geo: new THREE.SphereGeometry(0.24, 10, 8), color: 0x16120f, rough: 0.2, coat: 1, pos: [1.55, 0.38, s * 0.88] }]),
+    ], { cast: false });
     K.contact(BX, 0, BR * 0.8, BR * 0.8, 0.35);
   }
 
   buildJudges(K, competitors) {
     // five plush judges on a cushion on the toy chest, and the rest of the toys watching
     const g = K.group;
-    const chest = new THREE.Mesh(new K.RoundedBoxGeometry(54, 21, 18, 3, 1.2), K.std({ color: 0x9fd1c4, roughness: 0.6 }));
-    chest.position.set(BX, 10.5, -36); chest.castShadow = true; chest.receiveShadow = true; g.add(chest);
-    for (const [dx, col] of [[-16, 0xf2c230], [0, 0xe2653a], [16, 0x3d7bd9]]) { const d = new THREE.Mesh(new THREE.SphereGeometry(4, 20, 14).scale(1, 1, 0.16), K.paint(col)); d.position.set(BX + dx, 10.5, -26.9); g.add(d); }
-    const cush = new THREE.Mesh(new K.RoundedBoxGeometry(50, 4, 15, 3, 1.9), K.felt(0xc4655a));
-    cush.position.set(BX, 22.6, -36); cush.castShadow = true; cush.receiveShadow = true; g.add(cush);
+    const mint = { color: 0x8cc7b8, rough: 0.55 }, dark = { color: 0x6fae9e, rough: 0.6 };
+    K.M.build([{ geo: K.M.box(54, 18, 18, 0.8), pos: [0, 10, 0], ...mint }, { geo: K.M.box(56, 2.6, 20, 0.8), pos: [0, 20.1, 0], ...mint }, { geo: K.M.box(55, 1.8, 19, 0.4), pos: [0, 0.9, 0], ...dark },
+      ...[-1, 0, 1].flatMap((k) => [{ geo: K.M.box(15.6, 13, 0.6, 0.25), pos: [k * 17, 10, 9.1], ...dark }, { geo: new THREE.CylinderGeometry(4, 4, 0.8, 28).rotateX(Math.PI / 2), pos: [k * 17, 10, 9.6], color: [0xf2c230, 0xe2653a, 0x3d7bd9][k + 1], rough: 0.4, coat: 0.6 }])], { x: BX, z: -36 });
+    K.contact(BX, -36, 30, 12, 0.4);
+    K.M.many('living/cushion40', [{ x: BX, y: 22.9, z: -36, sx: 1.27, sy: 0.27, sz: 0.44, color: 0xc4655a }]);
     this.judgeSpots = [];
     const spots = [];
     for (let k = 0; k < 5; k++) {

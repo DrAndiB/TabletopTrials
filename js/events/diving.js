@@ -190,6 +190,7 @@ export default {
   id: 'diving', name: 'Diving', season: 'Summer', better: 'higher',
   how: [{ g: 'release', text: '<b>Hold</b> to bend the ruler, <b>let go</b> to jump.' }, { g: 'hold', text: '<b>Hold</b> to spin, <b>let go</b> to go in straight, head first.' }],
   goal: 'Three dives into the goldfish bowl',
+  models: ['living', 'toys', 'home'],
   loading: 'Stacking the books…',
   create: (ctx) => new Diving(ctx),
 };

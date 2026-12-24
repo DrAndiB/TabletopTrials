@@ -7,7 +7,8 @@ import { banner } from '../props.js';
 import { Particles } from '../fx.js';
 import { clamp, makeNoise2D, TAU } from '../util.js';
 import { Play, closeRoom } from '../play.js';
-import { bakeStatic } from '../venues.js';
+import { bakeStatic, daySky } from '../venues.js';
+import { S } from '../dressing.js';
 
 export const U = 4.75;                 // units per metre (a figurine is a 1.75 m vaulter)
 export const BOX_X = -2;               // where the straw plants
@@ -61,35 +62,21 @@ export class PlayroomStage extends Play {
     this.me = this.vaulters.find((v) => v.me);
     // the others watch from beside the runway, each with a straw
     this.vaulters.filter((v) => !v.me).forEach((v, k) => { v.home = [-34 - k * 11, -14 - (k % 2) * 4]; v.fig.root.position.set(v.home[0], 0, v.home[1]); v.fig.root.rotation.y = 0.6; });
-    closeRoom(K, [{ x: 330, z: 40, ry: -Math.PI / 2, w: 400, window: [110, 84, 110] }, { x: -260, z: 40, ry: Math.PI / 2, w: 400 }], { h: 260, color: 0xf3ead2 });
+    closeRoom(K, [{ x: 330, z: 40, ry: -Math.PI / 2, w: 400, window: [110, 84, 110], view: daySky(5) }, { x: -260, z: 40, ry: Math.PI / 2, w: 400 }], { h: 260, paper: this.paper });
   }
 
   buildRoom(K) {
     const g = new THREE.Group();
     K.group.add(g);
     // a floor of foam puzzle tiles, and a sunny wall with a painted rainbow and bunting
-    const fc = K.TX.makeCanvas(512), f = fc.getContext('2d');
-    const tiles = ['#f08a7e', '#7fb2ea', '#f5d26b', '#86d0a0'];
-    f.fillStyle = '#d9d2c4'; f.fillRect(0, 0, 512, 512);
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
-      f.fillStyle = tiles[(i + j * 2 + j) % 4]; f.fillRect(i * 256 + 2, j * 256 + 2, 252, 252);
-      // jigsaw nubs along the edges
-      for (let k = 0; k < 4; k++) {
-        f.fillStyle = tiles[(i + j * 2 + j + 1) % 4];
-        f.beginPath(); f.arc(i * 256 + 32 + k * 64, j * 256 + (k % 2 ? 2 : 254), 14, 0, TAU); f.fill();
-        f.fillStyle = tiles[(i + j * 2 + j + 2) % 4];
-        f.beginPath(); f.arc(i * 256 + (k % 2 ? 2 : 254), j * 256 + 32 + k * 64, 14, 0, TAU); f.fill();
-      }
-    }
-    const img = f.getImageData(0, 0, 512, 512), d = img.data;
-    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const k = (y * 512 + x) * 4, v = 0.95 + 0.05 * this.noise.noise(x * 0.3, y * 0.3); d[k] *= v; d[k + 1] *= v; d[k + 2] *= v; }
-    f.putImageData(img, 0, 0);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(800, 400).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(fc, { repeat: [10, 5] }), roughness: 0.92 }));
-    floor.position.set(-20, 0, -40); floor.receiveShadow = true; g.add(floor);
+    const M = K.M;
+    this.puzzleFloor(K, { x0: -262, x1: 332, z0: -110, z1: 170, a: 44 });
+    M.skirting({ x0: -260, x1: 330, z: -110 });
     const wc = K.TX.makeCanvas(256), w = wc.getContext('2d');
     w.fillStyle = '#fbf3df'; w.fillRect(0, 0, 256, 256);
     w.fillStyle = 'rgba(240,190,120,0.18)'; for (let y = 0; y < 256; y += 32) for (let x = (y / 32) % 2 ? 16 : 0; x < 256; x += 32) { w.beginPath(); w.arc(x, y, 4, 0, TAU); w.fill(); }
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(800, 260), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(wc, { repeat: [26, 7] }), roughness: 0.95 }));
+    this.paper = K.TX.toTexture(wc, { repeat: [2, 2] });
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(800, 260), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(wc, { repeat: [26, 8] }), roughness: 0.95 }));
     wall.position.set(-20, 130, -110); wall.receiveShadow = true; g.add(wall);
     const rc = K.TX.makeCanvas(512, 256), r2 = rc.getContext('2d');
     ['#e8695f', '#f2a64a', '#f5d26b', '#86d0a0', '#7fb2ea', '#a58ad8'].forEach((col, k) => { r2.strokeStyle = col; r2.lineWidth = 26; r2.beginPath(); r2.arc(256, 256, 230 - k * 26, Math.PI, 0); r2.stroke(); });
@@ -110,61 +97,63 @@ export class PlayroomStage extends Play {
     const zone = new THREE.Mesh(new THREE.PlaneGeometry(ZONE[2] - ZONE[0], 9).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(zc, { wrap: false }), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3 }));
     zone.position.set((ZONE[0] + ZONE[2]) / 2, Y + 0.01, 0); g.add(zone);
     // a cube shelf with fabric bins, a play tent, the toy box, a rocking horse, and a train going round
-    const shelfM = K.paint(0xf7f2e8, { roughness: 0.5 });
-    const shelf = new THREE.Group(); shelf.position.set(-150, 0, -96); g.add(shelf);
-    for (const [w2, h2, x, y] of [[64, 2.4, 0, 1.2], [64, 2.4, 0, 31.2], [64, 2.4, 0, 61.2], [2.4, 62.4, -31, 31.2], [2.4, 62.4, 31, 31.2], [2.4, 62.4, 0, 31.2]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, 26), shelfM); m.position.set(x, y, 0); m.castShadow = true; m.receiveShadow = true; shelf.add(m); }
-    [[0xe8695f, -15.5, 16], [0x7fb2ea, 15.5, 16], [0xf5d26b, -15.5, 46], [0x86d0a0, 15.5, 46]].forEach(([col, x, y]) => { const b = new THREE.Mesh(new K.RoundedBoxGeometry(26, 26, 22, 3, 2), K.felt(col)); b.position.set(x, y, 2); b.castShadow = true; shelf.add(b); });
-    const tc = K.TX.makeCanvas(256, 128), t2 = tc.getContext('2d');
-    for (let x = 0; x < 256; x += 32) { t2.fillStyle = (x / 32) % 2 ? '#f7f2e8' : '#e8695f'; t2.fillRect(x, 0, 32, 128); }
-    const stickM = K.std({ color: 0xc89a62 });
-    const tent = new THREE.Mesh(new THREE.ConeGeometry(30, 70, 6, 1, true), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(tc, { wrap: true }), side: THREE.DoubleSide, roughness: 0.95 }));
-    tent.position.set(160, 35, -78); tent.rotation.y = 0.3; tent.castShadow = true; tent.receiveShadow = true; g.add(tent);
-    for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + 0.4; const st = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 26, 6), stickM); st.position.set(160 + Math.cos(a) * 3, 76, -78 + Math.sin(a) * 3); st.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3); g.add(st); }
-    const flap = new THREE.Mesh(new THREE.PlaneGeometry(18, 34), new THREE.MeshStandardMaterial({ color: 0x3a2a24, roughness: 1 })); flap.position.set(160, 17, -51.5); flap.rotation.x = -0.4; g.add(flap);
-    const box = new THREE.Mesh(new K.RoundedBoxGeometry(44, 30, 26, 2, 1.5), K.paint(0x3d7bd9));
-    box.position.set(-80, 15, -86); box.castShadow = true; box.receiveShadow = true; g.add(box);
-    const lid = new THREE.Mesh(new K.RoundedBoxGeometry(46, 3, 28, 2, 1), K.paint(0xf2c230));
-    lid.position.set(-80, 31.5, -86); lid.castShadow = true; g.add(lid);
-    // the rocking horse
-    const horse = new THREE.Group(); horse.position.set(104, 0, -84); horse.rotation.y = -0.4; horse.userData.live = true; g.add(horse);
-    const hw = K.paint(0xf7f2e8), hr = K.paint(0xe8695f);
-    const rocker = new THREE.Mesh(new THREE.TorusGeometry(26, 1.4, 8, 32, 1.2), hr); rocker.rotation.z = -Math.PI / 2 - 0.6; rocker.position.y = 27; horse.add(rocker);
-    const rocker2 = rocker.clone(); rocker2.position.z = 8; horse.add(rocker2); rocker.position.z = -8;
-    const hb = new THREE.Mesh(new THREE.SphereGeometry(8, 18, 12).scale(1.7, 0.85, 0.8), hw); hb.position.y = 18; hb.castShadow = true; horse.add(hb);
-    const hn = new THREE.Mesh(new THREE.CylinderGeometry(3, 4, 14, 12), hw); hn.position.set(11, 26, 0); hn.rotation.z = -0.5; hn.castShadow = true; horse.add(hn);
-    const hh = new THREE.Mesh(new THREE.SphereGeometry(4.2, 14, 10).scale(1.5, 0.9, 0.85), hw); hh.position.set(17, 32, 0); hh.castShadow = true; horse.add(hh);
-    const mane = new THREE.Mesh(new THREE.BoxGeometry(12, 3, 1.6), hr); mane.position.set(9, 31, 0); mane.rotation.z = -0.55; horse.add(mane);
-    for (const [lx, lz] of [[8, 4], [8, -4], [-8, 4], [-8, -4]]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 12, 8), hw); leg.position.set(lx, 9, lz); horse.add(leg); }
+    const white = { color: 0xf7f2e8, rough: 0.5 }, X = -150, Z = -95;
+    M.build([...[1.2, 31.2, 61.2].map((y) => ({ geo: M.box(66, 2.4, 27, 0.5), pos: [0, y, 0], ...white })), ...[-31.8, 0, 31.8].map((x) => ({ geo: M.box(2.4, 60, 26, 0.4), pos: [x, 31.2, 0], ...white })), { geo: new THREE.BoxGeometry(64, 60, 0.8), pos: [0, 31, -12.8], color: 0xd9cfbd, rough: 0.8 }], { x: X, z: Z });
+    K.contact(X, Z, 34, 14, 0.4);
+    // fabric bins in two of the cubbies, treasures in the others and on top
+    const bin = (x, y, color) => [{ geo: M.box(27, 22, 23, 2.2), pos: [x, y + 11, 0.6], color, rough: 0.95, code: S.wool }, { geo: M.box(27.8, 3.4, 23.8, 1.4), pos: [x, y + 20.4, 0.6], color, rough: 0.95, code: S.wool }, { geo: M.box(9, 1.6, 1, 0.4), pos: [x, y + 15, 12.6], color: 0xb98a5c, rough: 0.7, code: S.leather }];
+    M.build([...bin(-15.9, 2.4, 0xe8695f), ...bin(15.9, 32.4, 0x6fa8dc)], { x: X, z: Z });
+    M.place('toys/jackbox', X + 10, 2.4, Z, { ry: 0.3 }); M.place('toys/spintop', X + 23, 2.4, Z + 3, { scale: 0.8 }); M.place('toys/drum', X - 16, 32.4, Z + 1, { ry: 0.5 });
+    M.place('toys/longneck', X - 8, 62.4, Z, { ry: 0.2 }); M.place('toys/globe', X + 23, 62.4, Z, { ry: -0.4, scale: 0.9 });
+    // a play tent, the toy chest, a rocking horse, a castle of blocks
+    M.place('home/tent', 164, 0, -73, { ry: 0.1 }); K.contact(164, -73, 36, 36, 0.35);
+    M.place('toys/chest', -82, 0, -92); K.contact(-82, -92, 34, 16, 0.45);
+    M.place('toys/teddy', 212, 0.6, -86, { ry: -0.4 }); K.contact(212, -86, 15, 13, 0.4);
+    M.place('living/stripeball', 118, 11.2, -52, { ry: 0.4, scale: 0.9 }); K.contact(118, -52, 9, 9, 0.45);
+    M.place('toys/dollhouse', 262, 0, -86, { ry: -0.3 }); K.contact(262, -86, 24, 21, 0.4);
+    const horse = new THREE.Group(); horse.position.set(82, 0, -84); horse.rotation.y = -0.4; horse.userData.live = true; g.add(horse);
+    M.place('toys/horse', 0, -1.4, 0, { parent: horse, scale: 1.45 }); K.contact(82, -84, 28, 11, 0.4);
     this.horse = horse;
-    // a wooden train on a circle of track by the toy box
-    const T0 = { x: -10, z: -82, r: 20 };
-    const track = new THREE.Mesh(new THREE.TorusGeometry(T0.r, 1.6, 4, 48).rotateX(Math.PI / 2).scale(1, 0.3, 1), K.std({ color: 0xd9b48a, roughness: 0.7 }));
-    track.position.set(T0.x, 0.5, T0.z); track.receiveShadow = true; g.add(track);
+    // a wooden train on a circle of track
+    const T0 = { x: -10, z: -82, r: 20 }, r = T0.r;
+    M.build([{ geo: K.lathe([[r - 2.9, 0], [r - 2.9, 0.8], [r - 2.7, 1], [r - 1.9, 1], [r - 1.9, 0.62], [r - 1.1, 0.62], [r - 1.1, 1], [r + 1.1, 1], [r + 1.1, 0.62], [r + 1.9, 0.62], [r + 1.9, 1], [r + 2.7, 1], [r + 2.9, 0.8], [r + 2.9, 0]], 72), color: 0xd9b07c, rough: 0.6, code: S.wood },
+      ...Array.from({ length: 8 }, (_, k) => ({ geo: M.box(0.16, 0.5, 5.9, 0.02), pos: [Math.cos((k * TAU) / 8) * r, 0.78, Math.sin((k * TAU) / 8) * r], rot: [0, -(k * TAU) / 8 + Math.PI / 2 + 0.0, 0], color: 0x7a5232, rough: 0.9 }))], { x: T0.x, z: T0.z, cast: false });
+    M.place('gear/fir', T0.x - 1, 0, T0.z - 2, { scale: 0.42 }); M.many('toys/tree1', [{ x: T0.x + 6, z: T0.z + 4 }, { x: T0.x - 7, z: T0.z + 5, s: 0.85 }]);
     this.train = { T0, cars: [] };
-    [[0xe8695f, true], [0x7fb2ea], [0xf5d26b], [0x86d0a0]].forEach(([col, loco]) => {
-      const car = K.merge([
-        { geo: new K.RoundedBoxGeometry(7, 4, 4.4, 2, 0.8), color: col, pos: [0, 3.2, 0] },
-        ...(loco ? [{ geo: new THREE.CylinderGeometry(1.1, 1.3, 3, 10), color: 0x2b2622, pos: [2, 6.5, 0] }, { geo: new K.RoundedBoxGeometry(3, 3, 4.4, 2, 0.6), color: 0x2b2622, pos: [-2, 6.6, 0] }] : []),
-        ...[-2.2, 2.2].flatMap((wx) => [-2.4, 2.4].map((wz) => ({ geo: new THREE.CylinderGeometry(1.1, 1.1, 0.8, 12).rotateX(Math.PI / 2), color: 0x2b2622, pos: [wx, 1.1, wz] }))),
-      ]);
-      const m = new THREE.Mesh(car, K.paint(0xffffff, { vertexColors: true })); m.castShadow = true; m.userData.live = true; g.add(m);
-      this.train.cars.push(m);
-    });
+    for (const path of ['toys/loco', 'toys/coach', 'toys/coach', 'toys/coach']) { const m = new THREE.Group(); m.userData.live = true; g.add(m); M.place(path, 0, 0, 0, { parent: m, scale: 0.92 }); this.train.cars.push(m); }
     bakeStatic(g);
+  }
+
+  // foam tiles that hook into each other like a jigsaw, in four colours
+  puzzleFloor(K, { x0, x1, z0, z1, a }) {
+    const nx = Math.ceil((x1 - x0) / a), nz = Math.ceil((z1 - z0) / a), s = new THREE.Shape(), q = a / 2 - 0.09, R0 = a * 0.062, N = 3;
+    // along each side three knobs, out on two sides and in on the other two, so that every tile fits the next
+    const side = (dx, dz, sign) => {
+      const px = -dz, pz = dx, sx = dx > 0 ? -q : dx < 0 ? q : dz > 0 ? q : -q, sz = dz > 0 ? -q : dz < 0 ? q : dx > 0 ? -q : q;
+      for (let k = 0; k < N; k++) {
+        const c = ((k + 1) * 2 * q) / (N + 1), up = -sign, R = sign > 0 ? R0 : R0 * 1.06;
+        for (let j = 0; j <= 10; j++) { const t = -0.6 + (j / 10) * (Math.PI + 1.2), along = c - Math.cos(t) * R, out = up * (Math.sin(t) * R + R * 0.62); s.lineTo(sx + dx * along + px * out, sz + dz * along + pz * out); }
+      }
+      s.lineTo(sx + dx * 2 * q, sz + dz * 2 * q);
+    };
+    s.moveTo(-q, -q); side(1, 0, 1); side(0, 1, 1); side(-1, 0, -1); side(0, -1, -1);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.16, bevelSize: 0.14, bevelOffset: -0.14, bevelSegments: 1, curveSegments: 1 }).rotateX(Math.PI / 2).translate(0, -0.16, 0);
+    const flat = geo.toNonIndexed(); for (const k of Object.keys(flat.attributes)) if (k !== 'position' && k !== 'normal') flat.deleteAttribute(k); flat.clearGroups();
+    const P = flat.attributes.position.array, I = flat.attributes.normal.array; for (let i = 0; i < P.length; i += 9) { let up = I[i + 1] + I[i + 4] + I[i + 7]; if (up < -2.5) { for (let k = 0; k < 9; k++) P[i + k] = 0; } }
+    const cols = [0xef8a7c, 0x7fb0e6, 0xf3cf68, 0x84cda0], list = [];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) list.push({ x: x0 + (i + 0.5) * a, z: z0 + (j + 0.5) * a, color: cols[(i + j * 2 + (j >> 1)) % 4] });
+    K.M.paint(flat, { rough: 0.95, code: 1 });
+    const im = K.M.many(flat, list, { cast: false });
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(nx * a, nz * a).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6a5c50, roughness: 1 })); under.position.set(x0 + (nx * a) / 2, -0.5, z0 + (nz * a) / 2); under.receiveShadow = true; K.group.add(under);
+    return im;
   }
 
   buildPit(K) {
     const g = K.group;
     // the planting box: a matchbox sunk into the floor
-    const mb = new THREE.Mesh(new K.RoundedBoxGeometry(4, 1.2, 3, 2, 0.3), K.std({ color: 0x3a6fb0, roughness: 0.7 }));
-    mb.position.set(BOX_X - 1, 0.6, 0); mb.castShadow = true; g.add(mb);
+    K.M.place('gear/matchbox', BOX_X - 1, 0, 0);
     // the landing pillow
-    const pc = K.TX.makeCanvas(256), p2 = pc.getContext('2d');
-    p2.fillStyle = '#f7f1e6'; p2.fillRect(0, 0, 256, 256);
-    p2.fillStyle = '#9fd1c4'; for (let y = 0; y < 256; y += 32) p2.fillRect(0, y, 256, 12);
-    const pillow = new THREE.Mesh(new K.RoundedBoxGeometry(36, 8, 32, 4, 3.5), new THREE.MeshPhysicalMaterial({ map: K.TX.toTexture(pc, { repeat: [1, 1] }), roughness: 0.9, sheen: 0.8, sheenColor: 0xffffff }));
-    pillow.position.set(BAR_X + 16, 4, 0); pillow.castShadow = true; pillow.receiveShadow = true; g.add(pillow);
-    this.pillow = pillow;
+    this.pillow = K.M.place('gear/pillow', BAR_X + 16, 0, 0);
     K.contact(BAR_X + 16, 0, 20, 22, 0.4);
     // two rulers stood up in lumps of modelling clay, clothes pegs holding the skewer bar
     const rc = K.TX.makeCanvas(64, 1024), r2 = rc.getContext('2d');
@@ -176,14 +165,8 @@ export class PlayroomStage extends Play {
     for (const z of [-12, 12]) {
       const ru = new THREE.Mesh(new K.RoundedBoxGeometry(3, 40, 0.5, 1, 0.12), rulerM);
       ru.position.set(BAR_X, 20, z); ru.castShadow = true; g.add(ru);
-      const clay = new THREE.Mesh(new THREE.SphereGeometry(3.4, 16, 10), K.std({ color: 0xe23b2e, roughness: 0.85 }));
-      clay.position.set(BAR_X, 1.2, z); clay.scale.set(1.2, 0.55, 1.2); clay.castShadow = true; g.add(clay);
-      const peg = new THREE.Mesh(K.merge([
-        { geo: new K.RoundedBoxGeometry(0.9, 6, 1.1, 1, 0.2), color: 0xd9b48a, pos: [-0.6, -1.5, 0] },
-        { geo: new K.RoundedBoxGeometry(0.9, 6, 1.1, 1, 0.2), color: 0xd9b48a, pos: [0.6, -1.5, 0] },
-        { geo: new THREE.TorusGeometry(0.6, 0.15, 6, 12), color: 0xc8ccd2, pos: [0, -2.5, 0] },
-      ]), K.std({ vertexColors: true, roughness: 0.6 }));
-      peg.castShadow = true; g.add(peg);
+      K.M.place('gear/claylump', BAR_X, 0, z, { color: 0xe23b2e, ry: z });
+      const peg = K.M.place('gear/peg', 0, 0, 0);
       this.pegs.push({ peg, z });
     }
     this.barMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 28, 8).rotateX(Math.PI / 2), K.std({ color: 0xe6c99a, roughness: 0.6 }));

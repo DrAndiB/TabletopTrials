@@ -105,6 +105,46 @@ export function dressing(K) {
       return m;
     },
     box: bevelBox,
+    paint: paintGeometry,      // code 1 (or 47 for wool): each instance in its own colour
+
+    // a pair of curtains on a rod: `gap` from the window's middle to each curtain's
+    curtains({ x, z, top, bottom, gap, color, width = 1, ry = 0, rod = 0xd8b25e, over = 18, parent = K.group }) {
+      const g = new THREE.Group(), sy = (top - bottom) / 153, L = gap * 2 + over * 2; g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g);
+      M.many('living/curtain', [-1, 1].map((k) => ({ x: k * gap, y: bottom + 75 * sy, z: 0, sx: width, sy, sz: 1, color })), { parent: g });
+      M.build([{ geo: new THREE.CylinderGeometry(1.1, 1.1, L, 12), color: rod, rough: 0.3, metal: 1, pos: [0, top - 1.2, 0], rot: [0, 0, Math.PI / 2] }, ...[-1, 1].map((k) => ({ geo: new THREE.SphereGeometry(2.3, 14, 10), color: rod, rough: 0.3, metal: 1, pos: [k * L / 2, top - 1.2, 0] }))], { parent: g });
+      return g;
+    },
+    // a skirting board along a wall that faces +z (or turned by ry), standing on the floor
+    skirting({ x0, x1, z, h = 9, color = 0xf7f4ee, y = 0 }) {
+      const L = x1 - x0;
+      return M.build([{ geo: bevelBox(L, h - 1.6, 2, 0.3), color, rough: 0.5, pos: [0, (h - 1.6) / 2, 1] }, { geo: bevelBox(L, 2.2, 1.3, 0.5), color, rough: 0.5, pos: [0, h - 1.2, 0.65] }], { x: (x0 + x1) / 2, y, z });
+    },
+    // a framed picture: draw(ctx, w, h) paints it
+    picture({ x, y, z, w, h, ry = 0, rz = 0, draw, color = 0xb98a4c, bar = 2.2, mount = 0xf6f1e6, parent = K.group }) {
+      const g = new THREE.Group(), cw = 384, ch = Math.round((384 * h) / w), c = K.TX.makeCanvas(cw, ch); g.position.set(x, y, z); g.rotation.set(0, ry, rz); parent.add(g);
+      draw(c.getContext('2d'), cw, ch);
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(c, { wrap: false }), roughness: 0.45 })); p.position.z = 0.7; p.receiveShadow = true; g.add(p);
+      const m = mount == null ? 0 : 2.4, W = w + m * 2, H = h + m * 2;
+      M.build([...(m ? [{ geo: new THREE.BoxGeometry(W, H, 0.5), color: mount, rough: 0.9, pos: [0, 0, 0.35] }] : []),
+        ...[-1, 1].flatMap((k) => [{ geo: bevelBox(W + bar * 2, bar, 2, 0.4), color, rough: 0.5, code: S.wood, pos: [0, k * (H / 2 + bar / 2), 1] }, { geo: bevelBox(bar, H, 2, 0.4), color, rough: 0.5, code: S.woodUp, pos: [k * (W / 2 + bar / 2), 0, 1] }])], { parent: g });
+      return g;
+    },
+    // a round rug of rings: [outer radius, colour], from the outside in, its top at y
+    roundRug({ x, z, y = 0.25, rings, parent = K.group }) {
+      return M.build(rings.flatMap(([r, color], k) => { const r1 = rings[k + 1]?.[0] ?? 0, one = { color, rough: 1, code: S.fur }; return [{ geo: new THREE.RingGeometry(r1, r, 72, 2).rotateX(-Math.PI / 2), pos: [0, y - 0.04, 0], ...one }, { geo: new THREE.TorusGeometry(r - 0.3, 0.34, 6, 72).rotateX(Math.PI / 2), pos: [0, y - 0.26, 0], ...one }]; }), { x, z, parent, cast: false });
+    },
+    // wallpaper: sprigs of leaves climbing in rows. For a wall `tile` wide per repeat
+    leafPaper({ bg = '#2f6b6b', ink = '#3f807c', dot = '#d9b46a' } = {}) {
+      const c = K.TX.makeCanvas(512), g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 512, 512);
+      const leaf = (x, y, a, l) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.45, -l * 0.34, l, 0); g.quadraticCurveTo(l * 0.45, l * 0.34, 0, 0); g.fill(); g.restore(); };
+      for (const [ox, oy] of [[0, 0], [256, 256]]) for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) {
+        const x = 128 + ox + dx, y = 512 + oy + dy;
+        g.strokeStyle = ink; g.lineWidth = 5; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 70, y - 150, x - 70, y - 330, x, y - 470); g.stroke();
+        g.fillStyle = ink; for (let k = 0; k < 9; k++) { const u = k / 9, px = x + Math.sin(u * 6.28) * 24, py = y - 20 - u * 430; for (const s of [-1, 1]) leaf(px, py, -Math.PI / 2 + s * (0.95 - u * 0.25), 74 - u * 26); }
+        g.fillStyle = dot; for (const [a, b] of [[34, -120], [-40, -250], [30, -380]]) { g.beginPath(); g.arc(x + a * 2.1, y + b, 7, 0, TAU); g.fill(); }
+      }
+      return c;
+    },
 
     // a row of standing books from x0 to x1 at depth z, spines to +z (turned by ry around the row's middle): instances for `many('gear/bookup', …)`
     bookRow({ x0, x1, y = 0, z = 0, ry = 0, hmin = 14, hmax = 22, tmin = 2, tmax = 4.6, d = 15, seed = 1, gaps = 0.06, colors = BOOKS }) {

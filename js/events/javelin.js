@@ -21,14 +21,10 @@ class Javelin extends RugStage {
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.62, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), DOTS);
     this.dots.frustumCulled = false; this.dots.visible = false; K.group.add(this.dots);
     // balloons: a drop shape with a knot, each on a thread
-    const body = K.merge([
-      { geo: new THREE.SphereGeometry(4.6, 24, 18).scale(1, 1.14, 1), color: 0xffffff },
-      { geo: new THREE.ConeGeometry(0.8, 1.2, 10), color: 0xffffff, pos: [0, -5.6, 0] },
-    ]);
     const thread = new THREE.MeshBasicMaterial({ color: 0xf7f2e8, transparent: true, opacity: 0.7 });
     this.balloons = [0xe8402f, 0xffc21a, 0x3d8be0].map((c) => {
       const g = new THREE.Group();
-      const b = new THREE.Mesh(body, K.phys({ color: c, roughness: 0.18, clearcoat: 0.8 })); b.castShadow = true; g.add(b);
+      K.M.place('gear/balloon', 0, 0, 0, { parent: g, color: c });
       const s = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1, 4).translate(0, -0.5, 0), thread); s.position.y = -6; g.add(s);
       K.group.add(g);
       return { g, s, x: 0, y: 0, up: true, col: c, ph: this.r() * 6 };
@@ -229,6 +225,7 @@ export default {
   id: 'javelin', name: 'Javelin', season: 'Summer', better: 'higher',
   how: [{ g: 'slidev', text: '<b>Hold</b> and slide to aim. Balloons give extra metres.' }, { g: 'release', text: '<b>Let go</b> just before the red line.' }],
   goal: 'Three throws, the longest counts',
+  models: ['living', 'garage'],
   loading: 'Sharpening the pencils…',
   create: (ctx) => new Javelin(ctx),
 };
