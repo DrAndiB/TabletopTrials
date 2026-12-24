@@ -202,7 +202,7 @@ export class AtticStage extends Play {
     const f = {};
     for (let s = PUSH + 14; s < tr.len - 4; s += 22) {
       this.frameAt(s, f);
-      const top = f.c.y - RT - 0.3, ry = Math.atan2(-f.t.z, f.t.x);
+      const top = f.c.y - RT - 1.9, ry = Math.atan2(-f.t.z, f.t.x);
       if (top < 1.5) continue;
       const n = Math.max(1, Math.round(top / 2.6)), th = top / n;
       for (let k = 0; k < n; k++) list.push({ x: f.c.x + (this.r() - 0.5) * 0.8, y: th * k + th / 2, z: f.c.z + (this.r() - 0.5) * 0.8, ry: ry + Math.PI / 2 + (this.r() - 0.5) * 0.2, sx: 15 + this.r() * 3, sy: th * 0.96, sz: 11 + this.r() * 2, color: cols[(list.length * 3) % cols.length] });
