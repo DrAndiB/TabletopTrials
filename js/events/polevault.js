@@ -5,7 +5,8 @@ import { POSES, REST, blendPose } from '../figurine.js';
 import { clamp, damp, lerp } from '../play.js';
 
 const OVER_T = 0.42, COM = 4.1, LIVES = 3;
-const START = [5, 5.6, 6, 6.2], PAR = [6, 6.8, 7.2, 7.6, 7.6], TOP = 8;
+const START = [4.6, 5.2, 5.6, 5.8], PAR = [5.8, 6.4, 6.8, 7.2, 7.6], TOP = 8;
+const SHARP = 0.008, WIDE = 0.13;                 // seconds off the upright: still perfect; good for nothing any more
 // the straw gets springier with every height: seconds for a swing
 const swing = (cleared, lv) => Math.max(0.52, 0.98 - 0.075 * cleared - 0.05 * lv);
 const fmt = (m) => `${m.toFixed(2)} m`;
@@ -45,13 +46,14 @@ class PoleVault extends PlayroomStage {
       if (e) {
         const x = a.x - a.v * (this.ctx.time() - e.t);
         if (x < ZONE[0] - 3) { hud.say('Not yet…', 'white', { dur: 0.5 }); return; }
-        // how good the plant is: 1 on the gold, less and less before it
-        a.plant = x > ZONE[1] - (this.ctx.easy ? 4 : 0) ? 1 : clamp(1 - (ZONE[1] - x) / 17, 0.15, 0.85);
+        // how good the plant is: on the gold the later the better, and less and less before it
+        const g = clamp((x + (this.ctx.easy ? 4 : 0) - ZONE[1]) / (ZONE[2] - 1 - ZONE[1]), 0, 1);
+        a.plant = g > 0 ? 0.7 + 0.3 * g : clamp(0.7 - (ZONE[1] - x) / 20, 0.1, 0.7);
         a.px = clamp(a.x, -24, -13); a.x0 = a.x; a.u = 0;
         this.to('swing'); sound.thump(0.6);
-        if (a.plant === 1) this.hit(2, 'Perfect plant!', { dur: 0.6 }); else this.hit(1, a.plant < 0.5 ? 'Early' : null, { dur: 0.5 });
+        if (a.plant > 0.9) this.hit(2, 'Perfect plant!', { dur: 0.6 }); else this.hit(1, a.plant < 0.5 ? 'Early' : null, { dur: 0.5 });
         if (this.goes < 4) hud.hint('release', 'Let go when the straw is upright');
-      } else if (a.x > ZONE[2] + 1.5) this.fail('Too late to plant!');
+      } else if (a.x > ZONE[2] + 1.5) { this.jot(`${this.height.toFixed(2)}: no plant`); this.fail('Too late to plant!'); }
     } else if (this.phase === 'swing') {
       a.u += dt / swing(this.cleared, Math.max(0, this.lv));
       if (!stick.down) this.letGo(a);
@@ -74,25 +76,27 @@ class PoleVault extends PlayroomStage {
 
   // the push-off: the height it is good for comes from the plant and from how upright the straw was
   letGo(a) {
-    const { hud, sound } = this.ctx, off = a.u - PUSH_U, w = this.ctx.easy ? 1.7 : 1;
+    const { hud, sound } = this.ctx, off = a.u - PUSH_U, late = off * swing(this.cleared, Math.max(0, this.lv));
     a.off = true; a.airT = 0; a.p0 = this.swingPitch(a.u);
     const hd = this.handsAt(a.u);
     a.cx = hd.x - 5.5 * Math.sin(a.p0); a.cy = hd.y - 5.5 * Math.cos(a.p0);
     hud.hint('');
     this.to('air');
+    a.late = late;
     if (off < -0.32) { a.reach = 0; a.vx = -9; a.vy = 6; sound.miss(); hud.say('Too early!', 'red', { dur: 0.8 }); return; }
-    const up = Math.pow(clamp(1 - Math.max(0, Math.abs(off) - 0.04 * w) / (0.19 * w), 0, 1), 1.1);
+    const up = Math.pow(clamp(1 - (Math.abs(late) - this.win(SHARP)) / this.win(WIDE), 0, 1), 1.5);
     a.push = up;
-    a.reach = 4.1 + 1.4 * a.plant + 2.4 * up;
+    a.reach = 3 + 0.9 * a.plant + 4.2 * up;
     // pass over the bar's place at just that height, OVER_T seconds from now
     a.vx = (BAR_X - 0.6 - a.cx) / OVER_T;
     a.vy = (a.reach * U + 1.6 - a.cy + (G * OVER_T * OVER_T) / 2) / OVER_T;
     a.tPeak = Math.max(0.15, a.vy / G);
     sound.boing(0.8);
-    if (up === 1) this.hit(2, 'Bolt upright!', { dur: 0.7 }); else if (up > 0.55) this.hit(1); else hud.say(off < 0 ? 'A bit early' : 'A bit late', 'white', { dur: 0.6 });
+    if (up > 0.86) this.hit(2, 'Bolt upright!', { dur: 0.7 }); else if (up > 0.55) this.hit(1); else hud.say(off < 0 ? 'A bit early' : 'A bit late', 'white', { dur: 0.6 });
     if (a.reach < this.height + 0.35) this.ctx.slow(0.4, 0.8);
   }
   atBar(a) {
+    this.jot(`${this.height.toFixed(2)}: plant ${Math.round(a.plant * 100)}%, let go ${a.late > 0 ? '+' : ''}${Math.round(a.late * 1000)} ms, good for ${a.reach.toFixed(2)}`);
     if (a.reach >= this.height - 1e-6) {
       a.ok = true;
       this.ctx.sound.whoosh(0.6);
@@ -111,7 +115,7 @@ class PoleVault extends PlayroomStage {
       if (place === was) sound.coin(this.cleared);
       hud.num(fmt(this.height), 'cleared'); hud.bump();
       // plenty of room? two or three steps at once
-      this.height = round2(this.height + (spare > 1.1 ? 0.6 : spare > 0.55 ? 0.4 : 0.2));
+      this.height = round2(this.height + (spare > 1.3 && this.height < 6 ? 0.6 : spare > 0.7 && this.height < 6.8 ? 0.4 : 0.2));
     } else this.fail(null);
   }
   fail(word) {
@@ -123,7 +127,7 @@ class PoleVault extends PlayroomStage {
   next() {
     if (this.lives <= 0 || this.height > TOP) {
       if (this.best == null) this.done(0, 'No height cleared', { dnf: true });
-      else this.done(this.best, this.height > TOP ? 'Higher than the rulers go!' : `${this.cleared} heights cleared`);
+      else this.done(this.best, this.height > TOP ? 'Higher than the rulers go!' : `${this.cleared} height${this.cleared === 1 ? '' : 's'} cleared`);
       return;
     }
     this.ready(); this.go(); this.cut();
@@ -142,7 +146,7 @@ class PoleVault extends PlayroomStage {
       this.setStraw(v, h.x, h.y - 6, Math.PI / 2, 0); v.straw.position.z = h.z;
     }
     this.poseMe(tt, dt);
-    if (P === 'swing') hud.gauge(clamp(this.va.u / (PUSH_U * 1.5), 0, 1), { zone: [0.62, 0.715], tone: Math.abs(this.va.u - PUSH_U) < 0.05 ? 'green' : 'gold' }); else hud.gauge(null);
+    if (P === 'swing') hud.gauge(clamp(this.va.u / (PUSH_U * 1.5), 0, 1), { zone: [-1, 1].map((s) => (PUSH_U + (s * this.win(0.026)) / swing(this.cleared, Math.max(0, this.lv))) / (PUSH_U * 1.5)), tone: Math.abs(this.va.u - PUSH_U) < 0.05 ? 'green' : 'gold' }); else hud.gauge(null);
     hud.rush(P === 'run' ? clamp((this.va.v - 24) / 30, 0, 0.35) : 0);
     this.camera(real, tt);
   }

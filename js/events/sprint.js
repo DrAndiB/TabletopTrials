@@ -164,7 +164,7 @@ class Sprint extends Runner {
       if (rest) continue;
       this.prints.push({ i, x, side: i % 2 ? 1 : -1, s: 0, pop: 0 });      // s: 0 waiting, 1 good, 2 perfect, -1 missed
     }
-    this.next = 0; this.flow = 0; this.hits = 0; this.perfects = 0; this.misses = 0; this.strayT = -9;
+    this.next = 0; this.flow = 0; this.hits = 0; this.perfects = 0; this.misses = 0; this.strayT = -9; this.strays = 0; this.errs = [];
     this.drawPrints(0);
   }
   stepPhase(ru) { return (((ru.x - FIRST) / STEP / 2 + 0.3) % 1 + 1) % 1; }
@@ -187,8 +187,9 @@ class Sprint extends Runner {
         if (Math.abs(d) < Math.abs(bd)) { bd = d; best = ps[k]; }
       }
       const good = Math.min(this.win(GOOD), (STEP * 0.62) / Math.max(8, ru.v));
+      if (best && Math.abs(bd) < 0.25) this.errs.push(-bd);       // how late (+) or early (-) the finger was
       if (best && Math.abs(bd) <= good) this.stamp(best, Math.abs(bd) <= Math.min(this.win(PERFECT), good * 0.55) ? 2 : 1);
-      else if (now - this.strayT > 0.12) { this.strayT = now; this.flow = Math.max(0, this.flow - 0.03); this.ctx.sound.blipAt(300, 0.05); }
+      else if (now - this.strayT > 0.12) { this.strayT = now; this.strays++; this.flow = Math.max(0, this.flow - 0.03); this.ctx.sound.blipAt(300, 0.05); }
     }
     // a print left behind is a missed step
     while (this.next < ps.length && (ps[this.next].s !== 0 || ru.x > ps[this.next].x + Math.min(this.win(GOOD) * ru.v, STEP * 0.62))) {
@@ -216,6 +217,8 @@ class Sprint extends Runner {
     this.particles.emit(p.x, 0.5, ru.z + p.side * 1.5, { n: q === 2 ? 7 : 3, spread: 7, up: 6, color: q === 2 ? 0xffd34d : 0xffffff, size: 0.8, life: 0.45, grav: 14 });
   }
   note() {
+    const E = this.errs, m = E.reduce((a, b) => a + b, 0) / Math.max(1, E.length), sd = Math.sqrt(E.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, E.length));
+    this.jot(`steps ${this.prints.length}: ${this.perfects} perfect, ${this.hits - this.perfects} good, ${this.misses} missed, ${this.strays} beside; timing ${m > 0 ? '+' : ''}${Math.round(m * 1000)} ms, spread ${Math.round(sd * 1000)} ms`);
     const pc = Math.round((this.hits / Math.max(1, this.prints.length)) * 100);
     return `${pc}% of the steps, longest run ${this.bestStreak}`;
   }

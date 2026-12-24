@@ -52,6 +52,9 @@ export default {
 - Camera: `view({ x, y, z, yaw, pitch, w | d, fov }, rate, dt)`, where `w` is how much of the room an upright phone
   shows across; `cut()` for a hard cut.
 - `beginCount()` and `countdown(presses)`: "Ready…" and GO at a moment nobody can guess.
+- The game log (`js/log.js`): `hit` and `miss` are noted by themselves, `jot('…')` adds a line with the numbers that
+  tell how a go went (how early, how far off, how long). Raise `RULES` there whenever scoring, timing or rivals change.
+- `reset()` runs again for "Again" and "Start again": set every counter there, not only in `build()`.
 - Do not name a field of a stage like a method of `Play` (`win`, `at`, `to`, `view`, `hit`, `place` …).
 
 HUD (`js/hud.js`): `num`, `say`, `sayAt`, `hint`, `gauge`, `tries`, `combo`, `tag`, `ladder`, `rush`, `bump`.
@@ -69,6 +72,7 @@ From `_dev/tools`, with `python serve.py 8171 ../..` running:
 ```
 python drive.py "test=1&event=<id>&quality=low" "jsf:checks/bots.js;;wait:300;;js:TABLE('<id>').join('\n')"
 python drive.py "test=1&event=<id>&quality=low" "jsf:checks/bots.js;;wait:300;;jsf:checks/placement_check.js"
+python drive.py "test=1&event=sprint&quality=low" "jsf:checks/bots.js;;wait:300;;jsf:checks/reset_check.js"
 python flow.py 412x892 out games
 ```
 Lint: `npx eslint -c _dev/tools/eslint.config.mjs js` (needs the `globals` package).

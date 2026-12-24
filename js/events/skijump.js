@@ -45,7 +45,7 @@ class SkiJump extends LivingRoomStage {
   }
   ground(x) { return x < OUTRUN_X ? P.hillY(x) : TRAY_Y - 0.5; }
   ready() {
-    this.run = { s: P.START_S, v: 0, tuck: 0 }; this.fl = null; this.land = null; this.inWind = 0; this.rode = 0; this.trim = 0; this.near = false;
+    this.run = { s: P.START_S, v: 0, tuck: 0 }; this.fl = null; this.land = null; this.inWind = 0; this.rode = 0; this.could = 0; this.popped = 'never let go'; this.trim = 0; this.near = false;
     this.judges.forEach((j) => { j.up = 0; });
     this.W = this.at(WIDTH) * (this.ctx.easy ? 1.5 : 1);
     this.stream = P.makeStream(this.r, this.at(SWING));
@@ -105,6 +105,7 @@ class SkiJump extends LivingRoomStage {
     hud.hint('slidev', 'Hold and slide: stay in the wind');
   }
   pop(q, at) {
+    this.popped = `let go ${at < 0 ? 'late' : `${at.toFixed(1)} before the edge`} (${Math.round(q * 100)}%)`;
     if (q >= 0.99) this.hit(2, 'Perfect jump!', { dur: 0.7, punch: 0.06 });
     else if (q > 0.5) this.hit(1, at > 0 ? 'A bit early' : 'A bit late', { dur: 0.6 });
     else this.ctx.hud.say(at > 0 ? 'Too early' : 'Late!', 'white', { dur: 0.7 });
@@ -146,6 +147,7 @@ class SkiJump extends LivingRoomStage {
     f.y = this.ground(f.x);
     this.land = { x: f.x, v: Math.max(18, f.vx * 0.95), q, m, spin: 0 };
     this.marks.push(total); this.last = total;
+    this.jot(`jump: ${this.popped}, in the wind ${Math.round((100 * this.rode) / Math.max(0.1, this.could))}%, legs ${l == null ? 'never' : `${l.toFixed(2)} s`} before landing (${['perfect', 'good', 'plain', 'fall'][q]}), ${m} m`);
     const better = this.best == null || total > this.best; if (better) this.best = total;
     this.to('landed'); sound.setLoop('wind', 0, 600); hud.hint('');
     this.particles.emit(f.x, f.y + 0.5, 0, { n: q === 3 ? 40 : 22, spread: q === 3 ? 16 : 10, up: 9, vx: 8, color: 0xffffff, size: 1.4, life: 0.8, alpha: 0.8, grav: 22 });

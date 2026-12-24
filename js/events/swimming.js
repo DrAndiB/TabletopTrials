@@ -57,7 +57,7 @@ class Swimming extends TubStage {
       }
     }
     this.rings.length = Math.min(this.rings.length, RINGS);
-    this.got = 0; this.clean = 0; this.next = 0; this.pressT = -9; this.enterT = -9; this.turned = false;
+    this.got = 0; this.clean = 0; this.splats = 0; this.offs = []; this.next = 0; this.pressT = -9; this.enterT = -9; this.turned = false;
     this.cut();
   }
   start() { this.beginCount(); }
@@ -74,6 +74,7 @@ class Swimming extends TubStage {
     if (this.phase === 'race') { this.moveRivals(now - this.startT); this.race(dt, now, evs); return; }
     if (this.phase === 'over' || this.phase === 'done') {
       this.moveRivals(now - this.startT);
+      if (this.phase === 'over' && this.t > 1.6) this.jot(`rings ${this.got} of ${this.rings.length}, off the middle by ${this.offs.join(' ')}; entries ${this.clean} clean, ${this.splats} flat; wall kick ${s.kicked ? 'yes' : 'no'}`);
       if (this.phase === 'over' && this.t > 1.6) this.done(s.time, `${this.got} of ${this.rings.length} rings, ${this.clean} clean ${this.clean === 1 ? 'entry' : 'entries'}`);
     }
   }
@@ -96,7 +97,7 @@ class Swimming extends TubStage {
       const dtp = now - this.pressT;
       if (hold && dtp < this.win(ENTRY)) this.entry(s, dtp);
     } else if (!wasUp && s.y > 0) { sound.splash(0.35); this.splash(toX(s.d), s.z, 9); s.judged = true; }
-    if (!s.judged && now - this.enterT > this.win(ENTRY)) { s.judged = true; if (!hold) { s.v *= 0.9; this.streak = 0; hud.combo(0); sound.thump(0.4); hud.say('Splash!', 'white', { dur: 0.6 }); } }
+    if (!s.judged && now - this.enterT > this.win(ENTRY)) { s.judged = true; if (!hold) { this.splats++; s.v *= 0.9; this.streak = 0; hud.combo(0); sound.thump(0.4); hud.say('Splash!', 'white', { dur: 0.6 }); } }
     // the water slows you down to a paddle; the air does not
     s.v = damp(s.v, CRUISE, s.y > 0 ? 0.08 : s.v > CRUISE ? 0.48 : 1.2, dt);
     const d0 = s.d;
@@ -104,7 +105,7 @@ class Swimming extends TubStage {
     // a ring?
     const ring = this.rings[this.next];
     if (ring && s.d >= ring.d) {
-      const off = Math.abs(s.y - ring.y);
+      const off = Math.abs(s.y - ring.y); this.offs.push((s.y - ring.y).toFixed(1));
       if (off < this.win(SLACK) && d0 < ring.d + 1) {
         ring.s = 1; ring.pop = 1; this.got++;
         s.v = Math.min(VMAX, s.v + (off < 1.7 ? 3.7 : 2.6));

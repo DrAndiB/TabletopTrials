@@ -11,6 +11,7 @@ import { COUNTRIES, countryByCode } from './data/countries.js';
 import { flagURL } from './flags.js';
 import { hapticsOn, setHaptics } from './haptics.js';
 import { save, store, coinCount, offerBest, gamesName, gamesLv, HATS } from './save.js';
+import { addGo, addError, logText, logCount, clearLog } from './log.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const params = new URLSearchParams(location.search);
@@ -170,7 +171,7 @@ async function loadEvent() {
   const mine = run, def = eventById(run.events[run.i]);
   if (run.mode === 'party') partyCast();
   if (run.mode === 'games') for (const c of run.rivals) c.skill = c.base + (c.likes === def.season ? 1.1 : 0);
-  cardReady = false;
+  cardReady = false; run.nth = 0;
   $('#confetti').innerHTML = '';
   hud.visible(false); sound.stopMusic(0.5);
   card(def, false);
@@ -214,8 +215,23 @@ game.onEventEnd = ({ def, results, competitors }) => {
   const rows = rank(def, results, competitors), mine = rows.find((r) => r.c.human);
   const record = !mine.dnf && run.mode !== 'party' && !S.easy && offerBest(def, mine.value, mine.text);
   const now = (run.last = { def, rows, mine, record });
+  logGo('done', { text: mine.text, place: mine.place, best: rows.filter((r) => !r.c.human).map((r) => r.text).join(' '), record });
   setTimeout(() => { if (run && run.last === now) showResult(); }, (def.resultsDelay ?? 0.35) * 1000);
 };
+
+// a line in the game log for the go that is over, or was given up
+function logGo(end, more = {}) {
+  const k = game.track;
+  if (!k || !run) return;
+  game.track = null;
+  run.nth = (run.nth || 0) + 1;
+  const words = [...k.words].map(([w, n]) => (n > 1 ? `${n}x ${w}` : w)).join(', ');
+  addGo({
+    id: game.def.id, mode: run.mode, lv: +game.ev.ctx.lv.toFixed(2), easy: !!game.ev.ctx.easy, nth: run.nth, end,
+    sec: Math.round(game.time), pauses: k.pauses, feel: k.feel, words, jots: k.jots,
+    fps: k.frames > 30 ? Math.round((k.frames * 1000) / k.ms) : 0, slow: k.slow, q: R.qualityName, ...more,
+  });
+}
 
 const row = (r, extra = '') => `<div class="row${r.c.human ? ' me' : ''}"><span class="p">${r.place + 1}</span><img src="${r.c.flag}" alt=""><span>${r.c.name}</span><span>${r.text}</span>${extra || '<span></span>'}</div>`;
 function buttons(list) {
@@ -390,7 +406,49 @@ function country(pick, now, from) {
 function renderOptions() {
   const now = { easy: S.easy, music: S.music, haptics: hapticsOn(), quality: S.quality, orient: S.orient };
   for (const seg of $$('[data-opt]')) for (const b of seg.children) b.classList.toggle('on', String(now[seg.dataset.opt]) === b.dataset.v);
+  renderLog();
 }
+
+// ---------- the game log ----------
+const logDevice = () => `${IN_APP ? 'app' : 'web'} ${innerWidth}x${innerHeight} at ${devicePixelRatio.toFixed(2)}, ${R.qualityName}${S.quality === 'auto' ? ' (auto)' : ''}`;
+const theLog = () => logText({ events: EVENTS, device: logDevice(), coins: `${coinCount()} of ${EVENTS.length * 3}`, level: S.level });
+const canSend = IN_APP || !!navigator.share;
+let sayT = 0, sure = false;
+function renderLog(said = '') {
+  const n = logCount();
+  clearTimeout(sayT); sure = false;
+  $('#log-n').textContent = said || (n ? `${n} ${n === 1 ? 'go' : 'goes'} so far. Kept on this device until you send it` : 'every go you play, kept on this device');
+  $('#log-clear').textContent = 'Clear';
+  $('#log-send').style.display = canSend ? '' : 'none';
+  for (const b of $$('#log-buttons button')) b.disabled = !n;
+  if (said) sayT = setTimeout(renderLog, 4000);
+}
+// the app's own plugin first (SharePlugin.java): Android's web view does not always allow the clipboard
+const native = (what, text) => window.Capacitor.nativePromise('TextShare', what, { text });
+async function copyLog() {
+  const text = theLog();
+  let ok = false;
+  if (IN_APP) try { await native('copy', text); ok = true; } catch (e) { /* the web way then */ }
+  if (!ok) try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* the old way then */ }
+  if (!ok) {
+    const a = document.createElement('textarea');
+    a.value = text; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select();
+    try { ok = document.execCommand('copy'); } catch (e) { /* no luck */ }
+    a.remove();
+  }
+  renderLog(ok ? 'Copied. Now paste it into a message' : 'This browser does not allow copying');
+}
+async function sendLog() {
+  const text = theLog();
+  try { if (IN_APP) await native('share', text); else await navigator.share({ title: 'Tabletop Trials log', text }); } catch (e) { if (e?.name !== 'AbortError') copyLog(); }
+}
+$('#log-copy').onclick = () => { sound.click(); copyLog(); };
+$('#log-send').onclick = () => { sound.click(); sendLog(); };
+$('#log-clear').onclick = (e) => {
+  sound.click();
+  if (sure) { clearLog(); renderLog(); return; }
+  renderLog('Tap again to delete the whole log'); sure = true; e.currentTarget.textContent = 'Sure?';
+};
 for (const seg of $$('[data-opt]')) {
   for (const b of seg.children) {
     b.onclick = () => {
@@ -446,10 +504,10 @@ for (const b of $$('[data-back]')) b.onclick = back;
 function togglePause() {
   if (screen === 'pause') { game.pause(false); show('none'); lastT = performance.now(); } else if (screen === 'none' && game.pause(true)) show('pause');
 }
-function quit() { game.paused = false; game.state = 'done'; if (run?.mode === 'event') events(); else home(); }
+function quit() { logGo(`left: ${game.ev?.phase}`); game.paused = false; game.state = 'done'; if (run?.mode === 'event') events(); else home(); }
 tap('#btn-pause', togglePause);
 tap('#btn-resume', togglePause);
-tap('#btn-restart', () => { game.paused = false; again(); });
+tap('#btn-restart', () => { logGo(`started again: ${game.ev?.phase}`); game.paused = false; again(); });
 tap('#btn-quit', quit);
 
 window.addEventListener('keydown', (e) => {
@@ -483,8 +541,12 @@ function frame(now) {
   // presses carry real timestamps: map them onto the game clock
   game.clockOffset = now / 1000 - game.time - dt;
   game.update(dt);
-  perf.frameDone(dtMs, screen === 'none' && game.state === 'running');
+  const live = screen === 'none' && game.state === 'running';
+  perf.frameDone(dtMs, live);
+  if (live && game.track && dtMs < 250) { const k = game.track; k.frames++; k.ms += dtMs; if (dtMs > 34) k.slow++; }
 }
+window.addEventListener('error', (e) => addError(`${e.message} ${String(e.filename || '').split('/').pop()}:${e.lineno}`));
+window.addEventListener('unhandledrejection', (e) => addError(e.reason?.message || e.reason));
 
 // ---------- boot ----------
 (async function boot() {

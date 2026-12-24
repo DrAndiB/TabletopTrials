@@ -90,7 +90,7 @@ class Bobsled extends AtticStage {
 
   reset() {
     this.setMarks(this.at(PAR), 0.55, (v) => `${v.toFixed(2)} s`, { better: 'lower' });
-    this.sl = this.fresh(); this.got = 0; this.hitN = 0; this.next = 0; this.splitN = 0; this.streak = 0; this.early = false; this.time = null; this.lastPlace = null;
+    this.sl = this.fresh(); this.got = 0; this.hitN = 0; this.scraped = 0; this.offs = []; this.next = 0; this.splitN = 0; this.streak = 0; this.early = false; this.time = null; this.lastPlace = null;
     this.lay();
     // the best rival comes along as a see-through sled
     this.ghost = this.crews.filter((c) => !c.me).sort((a, b) => a.c.value - b.c.value)[0];
@@ -121,7 +121,7 @@ class Bobsled extends AtticStage {
       stepSled(this.track, sl, dt, steer);
       sl.spin = damp(sl.spin, 0, 3.2, dt);
       while (this.next < this.items.length && this.items[this.next].s < sl.s + (this.items[this.next].strip ? 0 : 3)) this.meet(this.items[this.next++]);
-      if (sl.scrape) { this.scr = (this.scr || 0) - dt; if (this.scr <= 0) { this.scr = 0.18; sound.clack(Math.sign(sl.phi) * 0.5); buzz('tick'); this.shake(0.3); this.streak = 0; } }
+      if (sl.scrape) { this.scraped += dt; this.scr = (this.scr || 0) - dt; if (this.scr <= 0) { this.scr = 0.18; sound.clack(Math.sign(sl.phi) * 0.5); buzz('tick'); this.shake(0.3); this.streak = 0; } }
       const t = now - this.startT;
       if (this.splitN < this.splitS.length && sl.s >= this.splitS[this.splitN]) {
         const d = t - (sl.s - this.splitS[this.splitN]) / (sl.v + sl.boost) - this.rivalWhen(this.ghost.c.value, this.splitS[this.splitN]); this.splitN++;
@@ -137,12 +137,14 @@ class Bobsled extends AtticStage {
     } else if (this.phase === 'over' || this.phase === 'done') {
       sl.boost = damp(sl.boost, 0, 3, dt); sl.v = damp(sl.v, 0, 1.5, dt); sl.phi = damp(sl.phi, 0, 3, dt); sl.spin = damp(sl.spin, 0, 3, dt); sl.scrape = false;
       sl.s = Math.min(this.track.len - 8, sl.s + (sl.v + sl.boost) * dt);
+      if (this.phase === 'over' && this.t > 1.7) this.jot(`strips ${this.got} of ${this.nStrips}, off by ${this.offs.join(' ')}; toys hit ${this.hitN}; scraped ${this.scraped.toFixed(1)} s`);
       if (this.phase === 'over' && this.t > 1.7) this.done(this.time, `${this.got} of ${this.nStrips} gold strips${this.hitN ? `, ${this.hitN} toy${this.hitN > 1 ? 's' : ''} hit` : ''}`);
     }
   }
   meet(it) {
     const sl = this.sl, { hud, sound, buzz } = this.ctx, d = Math.abs(sl.phi - it.phi);
     if (it.strip) {
+      this.offs.push((sl.phi - it.phi).toFixed(2));
       if (d < this.win(1) * STRIP.w) {
         it.state = 1; this.got++; this.streak++;
         sl.boost = Math.min(RUN.max, sl.boost + RUN.boost * (0.8 + Math.min(4, this.streak) * 0.08));

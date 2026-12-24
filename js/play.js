@@ -53,6 +53,7 @@ export class Play {
   hit(q = 1, word = null, opt = {}) {
     const { hud, sound, buzz } = this.ctx;
     this.streak = q >= 2 || opt.keep !== false ? this.streak + 1 : 0;
+    this.ctx.feel?.(q >= 2 ? 'P' : 'g');
     this.bestStreak = Math.max(this.bestStreak, this.streak);
     sound.hit(q, this.streak);
     buzz(q >= 2 ? 'tap' : 'tick');
@@ -62,10 +63,14 @@ export class Play {
   miss(word = null, opt = {}) {
     const { hud, sound, buzz } = this.ctx;
     this.streak = 0;
+    this.ctx.feel?.('x', word);
     hud.combo(0);
     sound.miss(); buzz('bad'); this.shake(opt.shake ?? 0.35);
     if (word) hud.say(word, 'red', opt);
   }
+
+  // a line for the game log (js/log.js): short, with the numbers that tell how a go went
+  jot(text) { this.ctx.jot?.(text); }
 
   // ------------------------------------------------------------- 3 2 1
   // the start of a race: "Ready…", then GO at a moment nobody can guess. Pressing on GO gives a flying start:
@@ -76,11 +81,12 @@ export class Play {
     if (this.gone == null && this.t >= this.goAt) { this.gone = now; hud.say('GO!', 'green', { big: true, dur: 0.6 }); sound.whistle(0.35); buzz('go'); }
     const tap = evs.find((e) => e.k === 'down');
     if (this.gone == null) { if (tap) { this.early = true; hud.say('Too early!', 'red', { dur: 0.7 }); sound.miss(); } return null; }
-    if (this.early) { if (now - this.gone > 0.35) { this.early = false; return { q: 0, react: null }; } return null; }
+    if (this.early) { if (now - this.gone > 0.35) { this.early = false; this.jot('start: too early'); return { q: 0, react: null }; } return null; }
     if (tap || now - this.gone > 0.7) {
       const react = tap ? Math.max(0.05, tap.t - this.gone) : null;
       const q = react == null ? 0 : react < this.win(0.28) ? 2 : react < this.win(0.42) ? 1 : 0;
       if (q) this.hit(q, q === 2 ? 'Flying start!' : 'Good start', { dur: 0.8 });
+      this.jot(react == null ? 'start: no press' : `start ${react.toFixed(2)}`);
       return { q, react, tap };
     }
     return null;

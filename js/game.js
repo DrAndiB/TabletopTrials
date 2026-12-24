@@ -20,6 +20,7 @@ export class Game {
     this.speed = 1; this.slowT = 0; this.wake = 0;
     this.clockOffset = 0;    // real seconds minus game seconds, for the timestamps of presses
     this.onEventEnd = null;  // fn({ def, results, me, rivals })
+    this.track = null;       // what this go has put into the game log so far
   }
 
   // me: the player's competitor; rivals: three more, each with `skill` (-1..1) and perhaps `mark` (a result to
@@ -58,6 +59,9 @@ export class Game {
       time: () => game.time,
       // the presses since the last call, oldest first, on the game's clock
       presses() { const q = game.stick.drain(); for (const e of q) e.t = Math.min(game.time, e.t - game.clockOffset); return q; },
+      // for the game log: a letter for every hit or miss, and lines with numbers
+      feel(ch, word) { const k = game.track; if (!k || game.state !== 'running') return; k.feel += ch; if (word) k.words.set(word, (k.words.get(word) || 0) + 1); },
+      jot(text) { if (game.track && game.state === 'running') game.track.jots.push(text); },
       buzz: (kind) => { if (!game.paused && game.state === 'running') buzz(kind); },
       // slow motion: k = 0.3 is a third of the speed, for `dur` real seconds
       slow(k, dur) { game.speed = k; game.slowT = dur; },
@@ -76,6 +80,7 @@ export class Game {
     this.stick.enable(true);
     this.stick.range = 60;
     this.hud.begin(this.competitors);
+    this.track = { feel: '', words: new Map(), jots: [], pauses: 0, frames: 0, ms: 0, slow: 0 };
     this.state = 'running';
     this.ev.start();
   }
@@ -105,6 +110,7 @@ export class Game {
   pause(on) {
     if (this.state !== 'running') return false;
     this.paused = on;
+    if (on && this.track) this.track.pauses++;
     if (!on) this.wake = 1;                       // time picks up speed again after a pause, over a second
     this.stick.enable(!on);
     return true;

@@ -56,6 +56,7 @@ class Hurdles extends Runner {
 
   reset() {
     super.reset();
+    this.trail = [];
     // the row: easy ones first, then high ones and doubles mixed in, never the same twice
     const lv = this.lv, r = this.r;
     this.row = [];
@@ -146,7 +147,7 @@ class Hurdles extends Runner {
     if (h && ru.crossed && ru.x >= h.x + (h.kind === 'twin' ? 7.5 : 0)) {
       if (h.kind === 'twin' && ru.y < NEED.low[1] && ru.downT <= 0 && ru.crossed !== 'down') this.trip(ru, h, ru.y > 0.2);
       else if (ru.crossed === 'clean') {
-        this.clean++;
+        this.clean++; this.trail.push(`${h.kind} ${ru.eta?.toFixed(2)}${ru.q === 2 ? 'P' : 'g'}`);
         if (ru.q === 2) { this.perfects++; this.flow += (1.04 - this.flow) * 0.36; this.hit(2, ['Perfect!', 'So late!', 'Wow!', 'Flying!'][this.clean % 4], { dur: 0.7, punch: 0.06 }); ru.v += 3; } else { this.flow += (0.55 - this.flow) * 0.3; this.hit(1); }
         hud.combo(this.streak);
       }
@@ -168,6 +169,7 @@ class Hurdles extends Runner {
     ru.air = true; ru.vy = JV; ru.y = 0.01; ru.hold = HOLD; ru.leapT = 0; ru.want = null; ru.t0 = now;
     const h = this.row[ru.next], eta = h ? (h.x - ru.x) / Math.max(10, ru.v) : 9;
     ru.q = h && eta > 0 && eta < this.zone(h)[0] + this.win(LAST) ? 2 : 1;
+    ru.eta = eta;
     this.ctx.sound.blipAt(520, 0.05);
     this.particles.emit(ru.x, 0.3, ru.z, { n: 5, spread: 5, up: 4, color: 0xffffff, size: 0.7, life: 0.35, grav: 9 });
   }
@@ -177,7 +179,7 @@ class Hurdles extends Runner {
     else this.trip(ru, h, ru.y >= clip * k);
   }
   trip(ru, h, clip) {
-    this.knock(ru, ru.next, !clip);
+    this.knock(ru, ru.next, !clip); this.trail.push(`${h.kind} ${ru.air ? ru.eta?.toFixed(2) : 'no jump'} ${clip ? 'clip' : 'crash'}`);
     ru.crossed = 'down';
     if (clip) { this.flow *= 0.6; ru.v *= 0.72; ru.stumbleT = 0.4; this.miss('Clipped it', { dur: 0.7 }); } else {
       this.flow = 0.05; ru.downT = 0.75; ru.v *= 0.5; ru.y = 0; ru.vy = 0; ru.air = false; this.falls++;
@@ -186,6 +188,7 @@ class Hurdles extends Runner {
   }
   note() {
     const n = this.row.length;
+    this.jot(`jumped so many seconds before: ${this.trail.join(', ')}`);
     return this.clean === n ? `All ${n} clean, ${this.perfects} perfect` : `${this.clean} of ${n} clean, ${this.perfects} perfect`;
   }
 
