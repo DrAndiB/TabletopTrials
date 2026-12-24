@@ -84,7 +84,7 @@ class Curling extends TableStage {
 
   update(dt) {
     this.t += dt;
-    const { stick, hud, sound, buzz } = this.ctx, evs = this.ctx.presses(), s = this.cur;
+    const { stick, sound } = this.ctx, evs = this.ctx.presses(), s = this.cur;
     if (this.phase === 'aim') {
       for (const e of evs) if (e.k === 'down') { this.ready = true; this.kp = 0; }
       if (stick.down && this.ready) {

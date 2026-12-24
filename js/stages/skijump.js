@@ -103,7 +103,6 @@ export class LivingRoomStage extends Play {
   }
 
   buildSofa(K) {
-    const g = K.group;
     // a big velvet sofa: its arm, with a pile of cushions on it, holds up the top of the ironing board
     const M = K.M, AX = -102;                       // the arm next to the in-run
     M.many('living/sofa', [{ x: AX - 108, y: 0, z: 2, sx: 0.9, sy: 1.017, sz: 1.12, color: 0x3a8a83 }]);

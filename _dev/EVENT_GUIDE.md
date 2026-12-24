@@ -61,6 +61,27 @@ HUD (`js/hud.js`): `num`, `say`, `sayAt`, `hint`, `gauge`, `tries`, `combo`, `ta
 Props, crowds and banners are in `js/props.js`, windows, fairy lights, pets and other room furniture in
 `js/venues.js`, materials and geometry helpers in `js/kit.js`, particles in `js/fx.js`.
 
+## Models
+Name the model sets an event needs in its definition: `models: ['toys', 'living']`; they are loaded before `build()`.
+`js/dressing.js` places them (`S` lists what there is). A new or changed model is a function in `_dev/models/<set>.py`:
+
+```
+blender --background --factory-startup --python-exit-code 1 --python _dev/models/build.py -- <set> <work folder>
+python _dev/models/borrow.py <clone of the TabletopTurbo repo> [set ...]     (single models from Tabletop Turbo)
+```
+
+Furniture from a set casts its shadow through a simple stand-in shape. New shader code costs loading time on Windows:
+keep detail in the shared noise texture (`uNoise` in `js/models.js`) instead of adding noise functions.
+
+## Sound
+- `sound.play(name, { v, pan, rate, when })` for a recorded effect (names and levels: `LEVEL` in `js/samples.js`). It
+  returns false when the recording is missing: `sound.play('cork') || sound.pop()`.
+- Loops: `sound.setLoop('hiss' | 'wind' | 'fan' | 'brush' | 'water', level)` every frame, 0 for silence. Name the event's
+  recordings in `LOOPS` and, for `hiss`, in `SURFACE` in `js/audio.js`. Pausing silences them by itself.
+- `quiet: true` in the definition: no background music, because the event makes its own (the sprint).
+- The crowd stays silent. Recordings are CC0 only and listed in `audio/CREDITS.md`; music is our own.
+- How to make them, and how loud things should be: `_dev/sound/README.md`.
+
 ## Balance
 `_dev/tools/checks/bots.js` plays every event with a given error in its timing. Aim for: a casual player wins the
 bronze round about two times in three, a decent one silver about every other time, a good one gold about every other

@@ -138,7 +138,7 @@ export class PlayroomStage extends Play {
     };
     s.moveTo(-q, -q); side(1, 0, 1); side(0, 1, 1); side(-1, 0, -1); side(0, -1, -1);
     const geo = new THREE.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.16, bevelSize: 0.14, bevelOffset: -0.14, bevelSegments: 1, curveSegments: 1 }).rotateX(Math.PI / 2).translate(0, -0.16, 0);
-    const flat = geo.toNonIndexed(); for (const k of Object.keys(flat.attributes)) if (k !== 'position' && k !== 'normal') flat.deleteAttribute(k); flat.clearGroups();
+    const flat = geo.index ? geo.toNonIndexed() : geo; for (const k of Object.keys(flat.attributes)) if (k !== 'position' && k !== 'normal') flat.deleteAttribute(k); flat.clearGroups();
     const P = flat.attributes.position.array, I = flat.attributes.normal.array; for (let i = 0; i < P.length; i += 9) { let up = I[i + 1] + I[i + 4] + I[i + 7]; if (up < -2.5) { for (let k = 0; k < 9; k++) P[i + k] = 0; } }
     const cols = [0xef8a7c, 0x7fb0e6, 0xf3cf68, 0x84cda0], list = [];
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) list.push({ x: x0 + (i + 0.5) * a, z: z0 + (j + 0.5) * a, color: cols[(i + j * 2 + (j >> 1)) % 4] });

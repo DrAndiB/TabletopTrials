@@ -6,6 +6,13 @@
   whether any event wants a different thumb movement.
 - Halfpipe: the jump from silver to gold is the steepest of all twelve.
 
+## Done (v29): models and sound
+- Figurines, crowd, hats and gear remodelled in Blender; every room furnished with models (partly from Tabletop Turbo).
+- Recorded effects, loops for skates, skis, sled, board, brush and water, a background recording for every room, and the
+  three tunes played by a toy band, with jingles for win, place, lose, record and podium. The synthesiser stays as a
+  stand-in. Nothing sounds on when the game is paused or the app is in the background.
+- Game log in the options; biathlon no longer skips a shooting after "Start again"; the pole vault is much harder.
+
 ## Done (v28): the rework
 - New flow: the Games (five events, about three minutes), Events (bronze, silver, gold, champions' rounds) and Together
   (one phone handed round). Set-up screens, fly-ins, key settings, split screens and computer turns are gone.

@@ -6,7 +6,6 @@ import { rng, clamp, makeNoise2D } from './util.js';
 import { drawFlag } from './flags.js';
 import { countryByCode } from './data/countries.js';
 
-const TAU = Math.PI * 2;
 
 // ---------- floor ----------
 export function floorMaterial({ base = 0xb8865a, dark = 0x7d5434, light = 0xd9b183, planks = 5, seed = 3, repeat = 8 } = {}) {

@@ -122,7 +122,7 @@ class Halfpipe extends GarageStage {
     this.call(); this.flash = 1;
   }
   air(dt, evs) {
-    const a = this.a, s = this.s, { sound, hud, buzz } = this.ctx;
+    const a = this.a, s = this.s, { sound, buzz } = this.ctx;
     a.t += dt;
     // still holding as it left the edge: a moment's grace
     if (a.wait) {

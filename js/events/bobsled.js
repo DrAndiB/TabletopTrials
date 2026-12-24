@@ -110,7 +110,7 @@ class Bobsled extends AtticStage {
       if (sl.s > PUSH - 9 && !sl.inside) { sl.inside = true; sound.clack(0, 'tumble', 0.6); }
       if (sl.s >= PUSH) { this.to('run'); stick.anchor(); sound.whoosh(0.8); buzz('go'); }
     } else if (this.phase === 'run') {
-      const steer = stick.steer(), s0 = sl.s;
+      const steer = stick.steer();
       this.steerS = damp(this.steerS || 0, steer, 12, dt);
       stepSled(this.track, sl, dt, steer);
       sl.spin = damp(sl.spin, 0, 3.2, dt);

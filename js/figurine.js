@@ -14,7 +14,7 @@ const HIP_Y = 3.75;          // pelvis pivot above the soles when standing strai
 const HIP_X = 0.5, HIP_DROP = 0.35;
 const THIGH = 1.55, SHIN = 1.45, SOLE = 0.38;
 const SH_X = 1.03, SH_Y = 1.72; // shoulder joints, relative to the spine pivot
-const UPPER = 1.2, FORE = 1.08;
+const UPPER = 1.2;
 const HEAD_R = 1.25, NECK = 2.22;
 
 export const SKIN_TONES = ['#f4d4b6', '#e9bd96', '#d09a6c', '#a7714b', '#7a5236', '#5a3b27'];

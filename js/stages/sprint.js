@@ -2,7 +2,7 @@
 // and a red wool tape across the finish. The sprint and the hurdles are both run here.
 import * as THREE from '../../vendor/three.bundle.js';
 import { crowd } from '../crowds.js';
-import { Figurine, POSES } from '../figurine.js';
+import { Figurine } from '../figurine.js';
 import { banner, letterBlock, crayon } from '../props.js';
 import { Particles } from '../fx.js';
 import { sunbeams, bakeStatic, daySky } from '../venues.js';

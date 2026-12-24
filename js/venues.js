@@ -653,32 +653,3 @@ export function bakeStatic(root) {
   }
   return root;
 }
-
-// ---------- small helpers ----------
-function mergeGeos(list) {
-  const geos = list.map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'uv'].includes(k)) n.deleteAttribute(k); return n; });
-  return mergeBuffer(geos);
-}
-function colorMerge(pairs) {
-  const geos = pairs.map(([g, col]) => {
-    const n = g.index ? g.toNonIndexed() : g;
-    const c = new THREE.Color(col), cnt = n.attributes.position.count, a = new Float32Array(cnt * 3);
-    for (let i = 0; i < cnt; i++) a.set([c.r, c.g, c.b], i * 3);
-    n.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    return n;
-  });
-  return mergeBuffer(geos);
-}
-function mergeBuffer(geos) {
-  let n = 0;
-  for (const g of geos) n += g.attributes.position.count;
-  const out = new THREE.BufferGeometry();
-  for (const key of Object.keys(geos[0].attributes)) {
-    const size = geos[0].attributes[key].itemSize, arr = new Float32Array(n * size);
-    let o = 0;
-    for (const g of geos) { arr.set(g.attributes[key].array, o); o += g.attributes[key].array.length; }
-    out.setAttribute(key, new THREE.BufferAttribute(arr, size));
-  }
-  out.computeBoundingSphere();
-  return out;
-}

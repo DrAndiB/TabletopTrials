@@ -6,7 +6,6 @@ import * as REC from './samples.js';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const rand = (a, b) => a + Math.random() * (b - a);
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // vowel formants (Hz)
 const VOWELS = { a: [850, 1350], e: [520, 2100], i: [330, 2500], o: [520, 900], u: [380, 760] };

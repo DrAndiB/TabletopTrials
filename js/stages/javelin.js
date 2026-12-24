@@ -7,7 +7,6 @@ import { banner, paintedFlagTexture } from '../props.js';
 import { Particles } from '../fx.js';
 import { paneWindow, daySky, sunbeams, sunPatch, Dog, bakeStatic } from '../venues.js';
 import { Play, closeRoom } from '../play.js';
-import { S } from '../dressing.js';
 import { makeNoise2D, TAU } from '../util.js';
 
 export const LINE_X = 0;       // the foul line
@@ -16,7 +15,6 @@ export const RUN_X = -80;             // where the run-up starts
 const JSUN = [0.72, 0.47, -0.51];      // towards the afternoon sun, out of the window on the right
 const JWIN = { x: 300, y: 132, w: 80, h: 96 };
 export const M_PER_UNIT = 0.75;       // metres per cm of carpet
-const PEN_L = 12;              // the pencil javelin
 export const GOLD = 6;         // the golden strip before the line
 const deg = (a) => (a * Math.PI) / 180;
 

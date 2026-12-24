@@ -54,10 +54,15 @@ python _dev/tools/serve.py 8171 .
 - The rules run on a fixed 120 Hz step, and presses carry their real timestamps, so timing does not depend on the
   frame rate. `js/stick.js` turns fingers, mouse and keys into one stream of presses, slides and swipes.
 - Figurines are one skinned mesh each, posed from flat numeric poses (`js/figurine.js`).
+- Figurines, stuffed animals, hats, gear and much of the furniture are modelled with Blender scripts (`_dev/models`) and
+  loaded from `models/*.props` by `js/models.js`. They carry no textures: colour and material are stored per vertex,
+  wood grain and fur are worked out in the shader.
 - Lighting and post-processing: reflections tinted to each room, mirror reflections on ice, table and water,
   tilt-shift blur, a colour grade, bloom and ambient occlusion. "Auto" picks the quality and lowers it if frames drop.
-- Flags are drawn from their official constructions on canvas (`js/flags.js`). All sound is synthesised with Web
-  Audio (`js/audio.js`): quiet chip tunes of our own, and background life for every room.
+- Flags are drawn from their official constructions on canvas (`js/flags.js`). Sound: recorded effects,
+  instruments and rooms, and our own tunes played by a toy band (`js/samples.js`, `audio/`, sources in
+  `audio/CREDITS.md`, made with `_dev/sound`). `js/audio.js` has a synthesised stand-in for every recording that is
+  missing or not loaded yet.
 
 ## Checks
 The tools in `_dev/tools` use Playwright with Edge. `drive.py` moves the clock by script and takes pictures, `flow.py`

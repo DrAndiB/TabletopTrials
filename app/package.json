@@ -1,7 +1,7 @@
 {
   "name": "tabletop-trials-app",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Android app build of Tabletop Trials (Capacitor wrapper around the web game in the repository root)",
   "scripts": {
     "www": "node build-www.mjs",
