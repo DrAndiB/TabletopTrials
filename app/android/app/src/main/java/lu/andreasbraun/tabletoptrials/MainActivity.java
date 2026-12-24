@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(OrientationPlugin.class);
+        registerPlugin(TextSharePlugin.class);
         super.onCreate(savedInstanceState);
         // the orientation picked in the options (auto by default, see the manifest)
         setRequestedOrientation(OrientationPlugin.toRequested(OrientationPlugin.saved(this)));

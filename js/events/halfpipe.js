@@ -26,7 +26,7 @@ class Halfpipe extends GarageStage {
     this.setMarks(this.at(PAR), this.at([14, 20, 24, 28]), (v) => `${Math.round(v)} points`, { step: 5 });
     this.total = 0; this.n = 0; this.log = []; this.place = null; this.streak = 0;
     this.s = { x: X0, q: QL, v: 0, dir: -1, E: 9, crouch: 0, held: 0, crash: 0 };
-    this.a = null; this.landed = 0; this.best = 0; this.want = null;
+    this.a = null; this.stomp = false; this.pre = null; this.landed = 0; this.best = 0; this.want = null;
     if (!this.card) { this.card = document.createElement('div'); this.card.className = 'callout'; this.card.innerHTML = '<i></i><b><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#1f1a17" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 5.5l6.5 6.5-6.5 6.5"/></svg></b>'; }
     this.gold();
     this.cut();
@@ -130,7 +130,7 @@ class Halfpipe extends GarageStage {
       if (up || a.t > this.win(0.12)) {
         const q = up ? 1 : 0;
         if (q) { const y = a.v * a.t - 0.5 * GA * a.t * a.t; s.E += 4; const v = Math.sqrt(2 * GA * s.E); a.t = (v - Math.sqrt(Math.max(0, v * v - 2 * GA * y))) / GA; a.v = v; a.T = (2 * v) / GA; }
-        this.pop(q); a.wait = false;
+        a.q2 = q; this.pop(q); a.wait = false;
       }
     }
     if (!a.cur && a.next) {
@@ -152,6 +152,7 @@ class Halfpipe extends GarageStage {
     const a = this.a, s = this.s, { hud, sound, buzz } = this.ctx, now = this.ctx.time();
     s.q = a.side * QL; s.dir = -a.side; s.held = 0; s.let = null; this.a = null; this.landed = now; this.t = 0;
     const u = a.cur ? a.cur.u : 1;
+    this.jot(`jump: ${['no push', 'ok', 'gold'][a.q2 ?? a.q]}, ${a.T.toFixed(1)} s in the air, tricks ${a.tricks.map((x) => (x.good ? 'g' : 'w')).join('') || '-'}${u < 0.82 ? ' and fell' : a.cur ? ' and just landed' : ''}, ${a.pts}`);
     if (u < 0.82) {
       s.crash = 1; s.spin = 0; this.log.push(0);
       this.miss('Wipe-out!', { big: true, dur: 0.9, shake: 1.6, sub: a.pts ? `${a.pts} points gone` : '' }); sound.thump(1.2); sound.wood?.(1);

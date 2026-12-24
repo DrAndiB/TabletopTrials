@@ -46,7 +46,7 @@ class SpeedSkating extends RinkStage {
     this.setMarks(this.at(PAR), 0.55, (v) => `${v.toFixed(2)} s`, { better: 'lower' });
     this.lineUp();
     for (const s of this.skaters) if (!s.me) s.pace = (LAPS * (4 * 36 + TAU * 23.6)) / (s.c.value - 1.1);
-    this.early = false; this.streak = 0; this.slings = 0; this.lastPlace = null; this.excite = 0.2;
+    this.early = false; this.streak = 0; this.slings = 0; this.bumps = 0; this.drafted = 0; this.lastPlace = null; this.excite = 0.2;
     this.setLapBoard(`${LAPS} laps`);
     this.cut();
   }
@@ -87,6 +87,7 @@ class SpeedSkating extends RinkStage {
     } else if (this.phase === 'over' || this.phase === 'done') {
       me.v = damp(me.v, 12, 1, dt); me.boost = 0; me.r = damp(me.r, 27, 1, dt); this.advance(me, me.v, dt);
       this.pack(dt, now - this.startT, false);
+      if (this.phase === 'over' && this.t > 1.6) this.jot(`slingshots ${this.slings}, ${this.drafted.toFixed(1)} s behind others, ${this.bumps} bumps`);
       if (this.phase === 'over' && this.t > 1.6) this.done(me.fin, this.slings ? `${this.slings} slingshot${this.slings > 1 ? 's' : ''}` : 'No slingshot this time');
     }
   }
@@ -105,7 +106,7 @@ class SpeedSkating extends RinkStage {
     if (s.r < RIN || s.r > ROUT) {
       const inside = s.r < RIN;
       s.r = clamp(s.r, RIN, ROUT); if (Math.sign(s.vr) === (inside ? -1 : 1)) s.vr = 0;
-      if (!s.bumpT && (!inside || s.steer < -0.75)) { s.bumpT = 0.45; s.v *= this.ctx.easy ? 0.97 : 0.92; s.boost *= 0.5; sound.clack(0.5); buzz('bad'); this.shake(0.3); this.spray(s, 8); }
+      if (!s.bumpT && (!inside || s.steer < -0.75)) { s.bumpT = 0.45; this.bumps++; s.v *= this.ctx.easy ? 0.97 : 0.92; s.boost *= 0.5; sound.clack(0.5); buzz('bad'); this.shake(0.3); this.spray(s, 8); }
     }
     // the slipstream: the nearest one ahead on the same line
     let lead = null, gap = 99;
@@ -113,6 +114,7 @@ class SpeedSkating extends RinkStage {
     const W = SIDE * (this.ctx.easy ? 1.4 : 1), inside = lead && Math.abs(lead.r - s.r) < W && gap < DRAFT[1];
     s.draft = damp(s.draft || 0, inside ? 1 : 0, 10, dt);
     if (inside) {
+      this.drafted += dt;
       if (s.charge < 1 && s.charge + dt / 0.85 >= 1) { sound.blipAt(880, 0.12); buzz('tick'); hud.hint('slide', 'Now swing out!'); }
       s.charge = Math.min(1, s.charge + dt / 0.85);
     } else if (s.charge > 0.4 && lead) {

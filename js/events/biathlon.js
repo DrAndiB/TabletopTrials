@@ -37,7 +37,7 @@ class Biathlon extends LoungeStage {
       sk.s = this.startS(sk); sk.st = 'ski'; sk.v = 0; sk.d = 0; sk.n = 0; sk.lap = 0; sk.time = null; sk.shots = [];
       if (!sk.me) this.plan(sk); this.stand(sk);
     }
-    this.p = 0.3; this.pv = 0; this.flow = 0; this.blown = false; this.hits = 0; this.k = 0; this.push = 0; this.owe = 0; this.lastPlace = null; this.early = false; this.said = 0; this.beat = 0; this.aim = null;
+    this.p = 0.3; this.pv = 0; this.flow = 0; this.blown = false; this.hits = 0; this.k = 0; this.push = 0; this.owe = 0; this.lastPlace = null; this.early = false; this.said = 0; this.beat = 0; this.aim = null; this.visits = 0; this.streak = 0; this.blows = 0; this.greenT = 0; this.skiT = 0;
     this.cut();
   }
   start() { this.beginCount(); }
@@ -93,6 +93,7 @@ class Biathlon extends LoungeStage {
     for (const sk of this.skiers) if (!sk.me) this.rival(sk, now - this.gone);
     if (this.phase === 'over') {
       me.v = damp(me.v, 0, 1.6, dt); me.s = Math.min(FIN + 60, me.s + me.v * dt); this.push = 0;
+      if (this.t > 1.8) this.jot(`in the green ${Math.round((100 * this.greenT) / Math.max(0.1, this.skiT))}%, out of breath ${this.blows} times, ranges ${this.visits}`);
       if (this.t > 1.8) this.done(this.time, `${this.hits} of ${2 * SHOTS} caps`);
       return;
     }
@@ -128,9 +129,10 @@ class Biathlon extends LoungeStage {
     this.p = clamp(this.p + this.pv * dt, 0.08, 1);
     this.push = damp(this.push, hold ? 1 : 0, 9, dt);
     const good = this.p >= lo && this.p <= hi && !this.blown;
+    this.skiT += dt; if (good) this.greenT += dt;
     const was = this.flow; this.flow = clamp(this.flow + (good ? dt * 0.42 : -dt * 1.3), 0, 1);
     if (was < 1 && this.flow >= 1) { hud.say('In the flow!', 'gold', { dur: 0.8 }); sound.climb(1); buzz('good'); }
-    if (this.p >= 1 && !this.blown) { this.blown = true; this.miss('Out of breath!', { big: true, dur: 1 }); }
+    if (this.p >= 1 && !this.blown) { this.blown = true; this.blows++; this.miss('Out of breath!', { big: true, dur: 1 }); }
     if (this.blown && this.p < 0.55) { this.blown = false; hud.say('Off again', 'green', { dur: 0.6 }); }
     this.beats(dt, this.p > hi ? 0.5 : 0);
   }
@@ -141,6 +143,7 @@ class Biathlon extends LoungeStage {
   range(now) {
     const me = this.me, { hud, stick } = this.ctx;
     me.st = 'shoot'; me.v = 0; this.k = 0; me.shots = []; this.visits = me.lap + 1; this.push = 0; this.flow = 0; this.blown = false;
+    this.rangeT = now; this.rangeP = this.p; this.shotAt = [];
     this.capsUp(me.i); this.next(now, 0.35);
     hud.hint('tap', '<b>Tap</b> as the sight crosses the cap'); void stick;
   }
@@ -166,7 +169,8 @@ class Biathlon extends LoungeStage {
     const tap = evs.find((e) => e.k === 'down');
     if (!tap || now < a.ready) return;
     const [x, y] = this.sway(tap.t), hit = Math.hypot(x, y) < 1.08 * (this.ctx.easy ? 1.25 : 1), c = this.targets[me.i][this.k];
-    me.shots.push(hit); this.k++; me.kick = 1;
+    me.shots.push(hit); this.k++; me.kick = 1; this.shotAt.push(Math.hypot(x, y).toFixed(1));
+    if (this.k === SHOTS) this.jot(`range ${this.visits}: ${me.shots.filter(Boolean).length} of ${SHOTS}, off by ${this.shotAt.join(' ')} caps, pulse ${Math.round(85 + 105 * this.rangeP)}, ${(now - this.rangeT).toFixed(1)} s`);
     const gp = me.gun.getWorldPosition(this.tv ??= new THREE.Vector3());
     this.particles.emit(gp.x, gp.y + 0.2, gp.z - 5, { n: 6, spread: 3, up: 2, color: 0xffffff, size: 0.9, life: 0.4, alpha: 0.7, grav: 0 });
     sound.pop();

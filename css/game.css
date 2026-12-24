@@ -43,6 +43,7 @@ html:not(.can-touch) .touch-only, html:not(.in-app) .app-only, .in-app #btn-fs {
 .seg button { border: 0; background: transparent; padding: 9px 13px; font: 800 14px/1 var(--body); }
 .seg button + button { border-left: 2px solid var(--ink); }
 .seg button.on { background: var(--ink); color: var(--yellow); }
+.seg button:disabled { opacity: .4; }
 
 /* ---------- screens ---------- */
 .screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl)); }

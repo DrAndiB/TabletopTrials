@@ -67,7 +67,7 @@ class Curling extends TableStage {
     const { hud } = this.ctx;
     const s = this.cur = this.rack[this.n];
     s.rack = false; s.held = true; s.x = REL_X; s.z = 0;
-    this.pull = 0; this.aim = 0; this.sweepA = 0; this.rub = 0; this.ready = false;
+    this.pull = 0; this.on = false; this.aim = 0; this.sweepA = 0; this.rub = 0; this.ready = false;
     this.to('aim');
     hud.num(`${this.score}`, 'points');
     this.showTries();
@@ -117,7 +117,7 @@ class Curling extends TableStage {
     const s = this.cur, { hud, sound, buzz } = this.ctx, wob = this.ctx.easy ? 0 : this.at([0, 0.006, 0.012, 0.016]);
     const v = speedFor(lerp(REACH[0], REACH[1], this.pull)) * (1 + (this.r() - 0.5) * 2 * wob), a = (this.aim * Math.PI) / 180;
     Object.assign(s, { held: false, live: true, thrown: true, x: REL_X, z: 0, vx: Math.cos(a) * v, vz: Math.sin(a) * v, w: 2.5 + this.r() * 2 });
-    this.hits = 0; this.sweepA = 0; this.side = 0; this.lx = null;
+    this.hits = 0; this.swept = 0; this.sweepA = 0; this.side = 0; this.lx = null;
     this.to('slide'); sound.whoosh(0.8); buzz('go');
     this.before = new Map(this.caps.map((c) => [c, c.live ? pointsAt(c) : 0]));
     if (this.n < 3) hud.hint('rub', 'Rub to carry it further, left or right to bend it'); else hud.hint('');
@@ -135,6 +135,7 @@ class Curling extends TableStage {
     const sp = this.rub / 0.1; this.rub *= Math.exp(-dt / 0.1);
     e = Math.max(e, clamp((sp - 90) / 420, 0, 1));
     const s = this.cur, moving = s.live && Math.hypot(s.vx, s.vz) > 3 && !this.hits && s.x < TEE - 11;     // up to the edge of the target
+    if (moving) this.swept += e * dt;
     this.sweepA = damp(this.sweepA, moving ? e : 0, 12, dt); this.side = damp(this.side, side, 10, dt);
     this.ctx.sound.setLoop('hiss', moving ? 0.05 + this.sweepA * 0.28 : 0, 1800 + 900 * this.sweepA);
   }
@@ -180,6 +181,7 @@ class Curling extends TableStage {
     const gain = this.score - was, old = this.place, place = this.chase(this.score);
     hud.num(`${this.score}`, 'points'); if (gain > 0) hud.bump();
     const own = s.pts;
+    this.jot(`cap: pull ${Math.round(this.pull * 100)}%, aim ${this.aim.toFixed(1)}, swept ${this.swept.toFixed(1)} s, ${s.live ? `stopped ${(s.x - TEE).toFixed(0)} along, ${s.z.toFixed(0)} across` : 'gone'}, ${own} points, ${gain >= 0 ? '+' : ''}${gain}, ${this.hits} knocks`);
     if (place === 0 && old !== 0) hud.say('In the lead!', 'gold', { big: true, dur: 1 });
     else if (own === 5) this.hit(2, 'Bullseye!', { big: true, dur: 0.9 });
     else if (own) this.hit(1, `+${gain > 0 ? gain : own}`, { dur: 0.8 });

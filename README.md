@@ -28,6 +28,8 @@ animals watching from shoebox stands. Sibling of [Tabletop Turbo](https://github
 | Biathlon | Hold and let go to keep the pulse in the green; at the range, tap as the sight crosses the cap. |
 
 Touch, mouse or keys: space is a tap, the arrows slide and swipe, Escape pauses. It plays upright and sideways.
+**Game log** (in the options): the game notes every go on the device, with timings, misses, places and frame rates.
+Nothing is uploaded. Copy or send it to whoever works on the game, and it can be tuned to how you really play.
 There is an Android app too: the same game in a Capacitor wrapper, see [`app/README.md`](app/README.md).
 
 ## How it is meant to feel

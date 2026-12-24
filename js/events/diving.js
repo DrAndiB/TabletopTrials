@@ -116,6 +116,7 @@ class Diving extends BowlStage {
   give() {
     const { hud, sound } = this.ctx, { pts, e } = this.last;
     this.scores.push(pts); this.total += pts;
+    this.jot(`dive: bend ${Math.round(this.charge * 100)}%, ${this.last.som} somersaults, ${Math.round(this.last.off * 57.3)} deg off, ${pts}`);
     // the five judges: how clean it was, each with a mind of its own
     this.marks = Array.from({ length: 5 }, () => clamp(Math.round((e * 9 + (this.last.perfect ? 1 : 0) + (Math.random() - 0.5) * 1.6) * 2) / 2, 0.5, 10));
     hud.num(`+${pts.toFixed(1)}`, `total ${this.total.toFixed(1)}`); hud.bump();

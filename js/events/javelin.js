@@ -102,11 +102,13 @@ class Javelin extends RugStage {
 
   foul() {
     this.marks.push(null); this.to('foul'); this.held = false;
+    this.jot('throw: over the line');
     this.miss('Over the line!', { big: true, dur: 1 }); this.ctx.sound.whistle(0.25); this.ctx.hud.hint('');
   }
   throw() {
     const v = this.speed(), a = rad(this.angle), gold = this.x > -GOLD * (this.ctx.easy ? 1.6 : 1);
     this.pen = { x: this.x + 1.5, y: RUG_Y + HAND, vx: Math.cos(a) * v, vy: Math.sin(a) * v, pitch: a, stuck: false, wob: 0, pops: 0 };
+    this.thrown = `${(-this.x).toFixed(1)} before the line, ${Math.round(this.angle)} deg (balloons at ${Math.round(this.line)})`;
     this.held = false; this.off = true; this.to('fly');
     this.ctx.hud.hint('');
     this.ctx.sound.whoosh(1);
@@ -135,7 +137,7 @@ class Javelin extends RugStage {
       const k = (RUG_Y - p.y - Math.sin(p.pitch) * 6) / p.vy;
       p.x += p.vx * k; p.y += p.vy * k; p.stuck = true; p.wob = 1;
       const m = Math.max(0, Math.round(((p.x + Math.cos(p.pitch) * 6) * M_PER_UNIT + p.pops * POP) * 10) / 10);
-      this.marks.push(m); this.last = m;
+      this.marks.push(m); this.last = m; this.jot(`throw: ${this.thrown}, ${p.pops} balloons, ${m} m`);
       const better = this.best == null || m > this.best; if (better) this.best = m;
       sound.thump(0.8); this.shake(0.7);
       this.particles.emit(p.x + 5, RUG_Y, 0, { n: 14, spread: 7, up: 9, color: 0xc98a70, size: 0.9, life: 0.5, grav: 30 });
