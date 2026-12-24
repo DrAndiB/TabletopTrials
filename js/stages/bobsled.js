@@ -1,8 +1,9 @@
 // The attic on a snowy day: a bobsled run of poster tubes cut in half, from the top of the toy chest down to the floor on
 // stacks of books, moving boxes all round, light falling through the skylight.
 import * as THREE from '../../vendor/three.bundle.js';
+import { crowd } from '../crowds.js';
 import { Figurine } from '../figurine.js';
-import { crowd, banner } from '../props.js';
+import { banner } from '../props.js';
 import { Particles } from '../fx.js';
 import { rng, makeNoise2D } from '../util.js';
 import { Play, closeRoom } from '../play.js';

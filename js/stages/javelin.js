@@ -1,8 +1,9 @@
 // The living room on a Sunday afternoon: a big patterned rug with a runway of masking tape, a tape measure, the
 // sofa full of plush fans and the dog asleep by the lamp.
 import * as THREE from '../../vendor/three.bundle.js';
+import { crowd } from '../crowds.js';
 import { Figurine } from '../figurine.js';
-import { crowd, banner, paintedFlagTexture } from '../props.js';
+import { banner, paintedFlagTexture } from '../props.js';
 import { Particles } from '../fx.js';
 import { paneWindow, daySky, sunbeams, sunPatch, Dog, bakeStatic } from '../venues.js';
 import { Play, closeRoom } from '../play.js';

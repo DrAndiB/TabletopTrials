@@ -1,8 +1,9 @@
 // The front hall on a sunny morning: four lanes chalked along the floorboards, shoebox stands full of soft toys,
 // and a red wool tape across the finish. The sprint and the hurdles are both run here.
 import * as THREE from '../../vendor/three.bundle.js';
+import { crowd } from '../crowds.js';
 import { Figurine, POSES } from '../figurine.js';
-import { crowd, banner, letterBlock, crayon } from '../props.js';
+import { banner, letterBlock, crayon } from '../props.js';
 import { Particles } from '../fx.js';
 import { sunbeams, bakeStatic } from '../venues.js';
 import { Play, closeRoom } from '../play.js';

@@ -1,12 +1,13 @@
 // The breakfast table on a winter morning: a polished table top with a paper target at the far end, eggs in their cups
 // for a crowd, the sun coming up over the sink.
 import * as THREE from '../../vendor/three.bundle.js';
+import { eggCrowd } from '../crowds.js';
 import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
 import { flagCanvas } from '../flags.js';
 import { Particles } from '../fx.js';
 import { Play, closeRoom } from '../play.js';
-import { paneWindow, sunriseSky, eggCrowd } from '../venues.js';
+import { paneWindow, sunriseSky } from '../venues.js';
 import { makeNoise2D } from '../util.js';
 
 export const R = 1.6;                 // a bottle cap

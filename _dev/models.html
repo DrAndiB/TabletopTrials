@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Models (dev)</title>
+<style>html,body{margin:0;height:100%;background:#222;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// Dev preview of model files: ?set=crowd&names=bear,cat&gap=12&cols=6&ry=0.5&pitch=0.2&w=60&cy=5&color=e8954a
+import * as THREE from '../vendor/three.bundle.js';
+import { GameRenderer } from '../js/render.js';
+import { loadModels, roomModels } from '../js/models.js';
+import * as TX from '../js/textures.js';
+
+const P = new URLSearchParams(location.search), N = (k, d) => (P.has(k) ? +P.get(k) : d);
+const R = new GameRenderer(document.getElementById('c'), P.get('q') || 'high');
+R.setLighting({ sunDir: [-0.5, 1, 0.7], sunIntensity: 2.6, hemiIntensity: 0.7, background: 0x3b2f27, exposure: 1.05 });
+const wood = TX.woodTextures({ size: 512, planks: 4, base: 0xb8875a, dark: 0x7a5235, light: 0xd8b085 });
+for (const k of ['map', 'normalMap', 'roughnessMap']) wood[k].repeat.set(6, 6);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ ...wood, roughness: 0.6 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+R.scene.add(floor);
+const set = P.get('set'); await loadModels(...new Set([set, ...(P.get('names') || '').split(',').filter((n) => n.includes('/')).map((n) => n.split('/')[0])]));
+const { model } = await import('../js/models.js');
+const all = P.get('names') ? P.get('names').split(',') : (await (await fetch(`../_dev/models/${set}.py`)).text()).match(/MODELS = \{k: globals\(\)\[k\] for k in \(([^)]*)\)/)[1].match(/'(\w+)'/g).map((s) => s.slice(1, -1));
+const cols = N('cols', 6), gap = N('gap', 12), K = roomModels(R.scene), palette = [0xe8954a, 0x9a6a43, 0xf2c4cf, 0x9aa6b4, 0x6dbb5a, 0xf6cf3a, 0xd9472b, 0x2f6fe0];
+all.forEach((n, i) => {
+  // a+b puts two models on the same spot; a@5 lifts one
+  n.split('+').forEach((part) => {
+    const [name, y] = part.split('@');
+    K.place(name.includes('/') ? name : `${set}/${name}`, ((i % cols) - (Math.min(cols, all.length) - 1) / 2) * gap, +(y || 0), -Math.floor(i / cols) * N('row', gap * 1.2), { ry: N('ry', 0.5), rx: N('rx', 0), color: P.has('color') ? parseInt(P.get('color'), 16) : palette[i % palette.length], mat: P.has('thin') ? K.thin : K.mat });
+  });
+});
+R.orbit(0, N('cy', 5), -(Math.ceil(all.length / cols) - 1) * gap * 0.5, { yaw: N('yaw', 0), pitch: N('pitch', 0.2), width: N('w', 75) });
+R.setFocus(0.5, 0.9, 0);
+R.render(); R.render();
+window.__ready = true;
+</script>
+</body>
+</html>

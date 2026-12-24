@@ -1,8 +1,9 @@
 // The playroom on a bright morning: foam puzzle tiles, a rainbow on the wall, a wooden train on its circle, and a
 // skewer for a bar between two rulers over a pillow.
 import * as THREE from '../../vendor/three.bundle.js';
+import { crowd } from '../crowds.js';
 import { Figurine } from '../figurine.js';
-import { crowd, banner } from '../props.js';
+import { banner } from '../props.js';
 import { Particles } from '../fx.js';
 import { clamp, makeNoise2D, TAU } from '../util.js';
 import { Play, closeRoom } from '../play.js';

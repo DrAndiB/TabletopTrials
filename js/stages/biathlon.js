@@ -1,12 +1,13 @@
 // The living room on a winter evening: a cotton-wool ski track round the coffee table, up and over a sofa cushion and
 // through a forest of felt fir trees, a shoebox of bottle caps to shoot at, and the fire burning.
 import * as THREE from '../../vendor/three.bundle.js';
+import { penguinCrowd } from '../crowds.js';
 import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
 import { Particles } from '../fx.js';
 import { clamp, makeNoise2D } from '../util.js';
 import { Play, closeRoom } from '../play.js';
-import { paneWindow, nightSky, penguinCrowd, Fireplace, ChristmasTree } from '../venues.js';
+import { paneWindow, nightSky, Fireplace, ChristmasTree } from '../venues.js';
 
 // ---------- the course ----------
 // a rounded rectangle round the coffee table; +x along the front (the stadium), clockwise from above

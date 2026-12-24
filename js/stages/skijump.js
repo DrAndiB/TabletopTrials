@@ -1,13 +1,14 @@
 // The living room on a snowy afternoon: an ironing board leaned on the sofa for an in-run, a ruler on a step stool for a
 // take-off table, a mountain of cushions under a duvet for a hill, and a desk fan for the wind.
 import * as THREE from '../../vendor/three.bundle.js';
+import { crowd, snowCrowd } from '../crowds.js';
 import { Figurine } from '../figurine.js';
-import { banner, letterBlock, stuffedAnimal } from '../props.js';
+import { banner, letterBlock } from '../props.js';
 import * as P from '../events/skijump-physics.js';
 import { Play, closeRoom } from '../play.js';
 import { Particles } from '../fx.js';
 import { damp, rng, makeNoise2D } from '../util.js';
-import { paneWindow, snowSky, FairyLights, snowCrowd, ChristmasTree } from '../venues.js';
+import { paneWindow, snowSky, FairyLights, ChristmasTree } from '../venues.js';
 
 export const HILL_Z = 22;            // the hill is 44 wide (z from -22 to 22)
 export const OUTRUN_X = 166;         // where the baking tray starts
@@ -464,12 +465,9 @@ export class LivingRoomStage extends Play {
     box.position.set(bx, 7, bz); box.castShadow = true; box.receiveShadow = true;
     g.add(box);
     K.contact(bx, bz, 26, 10, 0.4);
-    const kinds = ['bear', 'bunny', 'cat', 'elephant', 'duck'];
+    const kinds = ['bear', 'bunny', 'cat', 'elephant', 'duckling'];
+    this.panel = crowd(g, kinds.map((kind, k) => ({ kind, x: bx - 18 + k * 9, y: 14, z: bz + 1, ry: -0.2, size: 8 })), 70);
     this.judges = kinds.map((kind, k) => {
-      const a = stuffedAnimal(kind, 70 + k, 8);
-      a.group.position.set(bx - 18 + k * 9, 14, bz + 1);
-      a.group.rotation.y = (bx - 18 + k * 9 < 120 ? 0.3 : -0.2);
-      g.add(a.group);
       // a number card on a stick, hidden until the scores go up
       const cv = K.TX.makeCanvas(128, 96);
       const tex = K.TX.toTexture(cv, { wrap: false });
@@ -482,7 +480,7 @@ export class LivingRoomStage extends Play {
       holder.scale.setScalar(0.001);
       card.castShadow = true;
       g.add(holder);
-      return { a, cv, tex, holder, up: 0 };
+      return { cv, tex, holder, up: 0 };
     });
   }
 
@@ -530,7 +528,8 @@ export class LivingRoomStage extends Play {
     const pos = this.ribbon.geometry.attributes.position, B = this.ribbonBase, strength = 1 + this.fanAim * 0.8;
     for (let i = 0; i < pos.count; i++) { const y = B[i * 3 + 1]; pos.setZ(i, Math.sin(-y * 0.9 + tt * 14) * 0.6 * (-y / 12) * strength); }
     pos.needsUpdate = true;
-    for (const j of this.judges) { j.holder.scale.setScalar(damp(j.holder.scale.x, j.up ? 1 : 0.001, j.up ? 9 : 14, dt)); j.a.update(tt, j.up ? 0.25 : 0); }
+    this.panel.update(tt, this.judges[0].up ? 0.25 : 0);
+    for (const j of this.judges) { j.holder.scale.setScalar(damp(j.holder.scale.x, j.up ? 1 : 0.001, j.up ? 9 : 14, dt)); }
     this.crowd.update(tt, this.excite);
     this.tree.update(tt); this.winLights.update(tt); this.pane.update(dt, tt);
   }

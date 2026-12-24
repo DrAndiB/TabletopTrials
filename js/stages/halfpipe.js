@@ -1,12 +1,13 @@
 // The garage on a winter evening: a halfpipe made of a big sheet of cardboard, bent into a U between two walls of books
 // and dusted with icing sugar, tin robots along the edge, snow blowing in under the door.
 import * as THREE from '../../vendor/three.bundle.js';
+import { robotCrowd } from '../crowds.js';
 import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
 import { Particles } from '../fx.js';
 import { clamp, makeNoise2D, TAU } from '../util.js';
 import { Play, closeRoom } from '../play.js';
-import { robotCrowd, glowTexture, FairyLights, paneWindow, nightSky } from '../venues.js';
+import { glowTexture, FairyLights, paneWindow, nightSky } from '../venues.js';
 
 export const FB = 14, RP = 22, VW = 4;       // flat bottom width, transition radius, vertical wall above it
 export const H = RP + VW;                // lip height

@@ -1,9 +1,10 @@
 // The kitchen on a winter night: an oval of ice frozen in a baking tray on the counter, gingerbread people round it,
 // the cat at the back, snow outside the window.
 import * as THREE from '../../vendor/three.bundle.js';
+import { gingerCrowd } from '../crowds.js';
 import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
-import { paneWindow, nightSky, FairyLights, gingerCrowd, Cat } from '../venues.js';
+import { paneWindow, nightSky, FairyLights, Cat } from '../venues.js';
 import { Particles, SkidMarks } from '../fx.js';
 import { makeNoise2D, TAU } from '../util.js';
 import { Play, closeRoom } from '../play.js';

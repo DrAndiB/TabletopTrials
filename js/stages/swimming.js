@@ -1,9 +1,10 @@
 // The bathroom on a summer morning: a claw-foot tub with four lanes roped off, bubbles along the sides and
 // rubber ducks on the rim.
 import * as THREE from '../../vendor/three.bundle.js';
+import { duckCrowd } from '../crowds.js';
 import { Figurine, REST } from '../figurine.js';
 import { banner } from '../props.js';
-import { Caustics, sunbeams, paneWindow, daySky, duckCrowd } from '../venues.js';
+import { Caustics, sunbeams, paneWindow, daySky } from '../venues.js';
 import { Particles } from '../fx.js';
 import { Play, closeRoom } from '../play.js';
 import { rng, makeNoise2D, TAU } from '../util.js';

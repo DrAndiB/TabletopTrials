@@ -99,6 +99,7 @@ export function makeKit({ scene, quality, seed = 7 }) {
         if (o.material) {
           const ms = Array.isArray(o.material) ? o.material : [o.material];
           for (const m of ms) {
+            if (m.userData.keep) continue;   // shared by all rooms: compiling it again would take time
             for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'bumpMap', 'emissiveMap']) {
               if (m[k] && m[k] !== TX.blobShadowTexture() && !m[k].userData.shared) m[k].dispose();
             }

@@ -1,8 +1,9 @@
 // A child's bedroom on a summer evening: a tower of books with a ruler for a springboard, a goldfish bowl to dive
 // into and five plush judges on a cushion.
 import * as THREE from '../../vendor/three.bundle.js';
+import { crowd } from '../crowds.js';
 import { Figurine, REST } from '../figurine.js';
-import { crowd, banner, floorMaterial } from '../props.js';
+import { banner, floorMaterial } from '../props.js';
 import { Particles } from '../fx.js';
 import { rng, makeNoise2D, TAU } from '../util.js';
 import { Play, closeRoom } from '../play.js';

@@ -7,6 +7,7 @@ import { clamp, rng } from './util.js';
 import { flagURL } from './flags.js';
 import { Ceremony } from './director.js';
 import { buzz } from './haptics.js';
+import { loadModels } from './models.js';
 
 const STEP = 1 / 120;
 const EVENT_MUSIC = 0.45;   // the music during an event, relative to the menus: in the background
@@ -33,6 +34,7 @@ export class Game {
     this.competitors = list.map((c, i) => ({ ...c, index: i, human: c === me, flag: flagURL(c.code, 72) }));
     this.kit = makeKit({ scene: this.R.scene, quality: this.R.quality, seed });
     this.sound.setScene?.(def.id);
+    await loadModels('figurine', 'hats', 'crowd', ...(def.models || []));
     this.ev = def.create(this.makeContext({ lv, seed, attract, easy }));
     await this.ev.build();
     if (attract) { this.state = 'attract'; this.ev.phase = 'attract'; } else { this.state = 'ready'; this.ev.reset(); }
