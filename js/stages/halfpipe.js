@@ -1,52 +1,30 @@
-// Halfpipe: a big sheet of cardboard bent into a U between two walls of books, dusted with icing sugar,
-// ridden on a lolly-stick snowboard. Tap ACTION to drop in and to pump each time you cross the flat
-// bottom (higher next air). In the air, hold LEFT or RIGHT to spin (letting go finishes the half turn)
-// and hold ACTION to grab. Land with the spin finished and the grab let go. Two runs, the better counts.
+// The garage on a winter evening: a halfpipe made of a big sheet of cardboard, bent into a U between two walls of books
+// and dusted with icing sugar, tin robots along the edge, snow blowing in under the door.
 import * as THREE from '../../vendor/three.bundle.js';
-import { Figurine, POSES, REST, blendPose } from '../figurine.js';
+import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
 import { Particles } from '../fx.js';
-import { clamp, damp, rng, makeNoise2D, TAU } from '../util.js';
-import { winFor, helped } from '../sizes.js';
-import { hudKit, Card, Guide, Tags, Skipper } from './common.js';
-import { robotCrowd, glowTexture } from '../venues.js';
+import { clamp, makeNoise2D, TAU } from '../util.js';
+import { Play, closeRoom } from '../play.js';
+import { robotCrowd, glowTexture, FairyLights, paneWindow, nightSky } from '../venues.js';
 
-const FB = 14, RP = 22, VW = 4;       // flat bottom width, transition radius, vertical wall above it
-const H = RP + VW;                    // lip height
-const QT = FB / 2 + (Math.PI / 2) * RP, QL = QT + VW;   // where the transition ends, and the lip (along the surface)
-const ZL = FB / 2 + RP;               // how far the walls are from the middle
-const LEN = 290, X0 = 14, XEND = LEN - 16, DRIFT = 11.5;
-const G = 36, LOSS = 1.3, PUMP = 5.5, EMAX = H + 20;
-const DROP = 7;                       // dropping in from the start box gives this much air straight away
-const PUMP_W = FB / 2 + 4;            // the pump works on the flat and the foot of the walls
-const SPIN = 1.6;                     // turns per second while spinning
-const RUNS = 2;
-const SPIN_PTS = { 0: 0, 1: 4, 2: 9, 3: 15, 4: 22, 5: 30, 6: 40 };   // by half turns
-// computer riders: pump quality, share of the possible spin they go for, grab chance, mistake chance
-const BOT = {
-  easy: { pump: [0.45, 0.22], spin: 0.4, grab: 0.15, land: 0.22 },
-  normal: { pump: [0.62, 0.18], spin: 0.62, grab: 0.35, land: 0.13 },
-  hard: { pump: [0.85, 0.1], spin: 0.9, grab: 0.6, land: 0.07 },
-};
+export const FB = 14, RP = 22, VW = 4;       // flat bottom width, transition radius, vertical wall above it
+export const H = RP + VW;                // lip height
+export const QT = FB / 2 + (Math.PI / 2) * RP, QL = QT + VW;   // where the transition ends, and the lip (along the surface)
+export const ZL = FB / 2 + RP;               // how far the walls are from the middle
+export const LEN = 290, X0 = 14;
+export const COM = 4.2;                // the middle of the rider: tricks turn round it
 
 // the U: position (z, y) and wall angle at a distance q along the surface from the middle (+q = right)
-function surf(q) {
+export function surf(q) {
   const s = Math.sign(q) || 1, a = Math.abs(q);
   if (a <= FB / 2) return { z: q, y: 0, ang: 0 };
   if (a <= QT) { const t = (a - FB / 2) / RP; return { z: s * (FB / 2 + RP * Math.sin(t)), y: RP * (1 - Math.cos(t)), ang: s * t }; }
   return { z: s * (FB / 2 + RP), y: RP + (a - QT), ang: s * Math.PI / 2 };
 }
 
-class Halfpipe {
-  constructor(ctx) {
-    this.ctx = ctx;
-    this.r = ctx.rand;
-    this.phase = 'pre';
-    this.t = 0;
-    this.cam = { x: 60, y: 18, z: 0, yaw: Math.PI / 2, pitch: 0.3, width: 100 };
-    this.riders = [];
-    this.turn = -1; this.run = 1;
-  }
+export class GarageStage extends Play {
+  constructor(ctx) { super(ctx); this.riders = []; }
 
   async build() {
     const { kit: K, R, competitors } = this.ctx;
@@ -71,7 +49,7 @@ class Halfpipe {
       const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number, hat: c.hat });
       fig.setGear('helmet');
       const rig = new THREE.Group(), spin = new THREE.Group();
-      rig.add(spin); spin.add(fig.root);
+      spin.position.y = COM; rig.add(spin); spin.add(fig.root);
       const board = new THREE.Mesh(boardGeo, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.5 }));
       board.castShadow = true;
       // a stripe in the team colour along the board
@@ -79,15 +57,13 @@ class Halfpipe {
       stripe.position.y = 0.25; board.add(stripe);
       spin.add(board);
       K.group.add(rig);
-      this.riders.push({ c, i, fig, rig, spin, board, runs: [], best: 0, idle: this.r() * 10, home: { x: 5 + i * 7, z: -(ZL + 12), y: H + 0.6 }, bot: c.human ? null : { r: rng(c.seed * 43 + 1) } });
+      const home = { x: 5 + i * 9, z: -(ZL + 12), y: H + 0.6 }, me = c.human;
+      rig.position.set(home.x, home.y, home.z); rig.rotation.set(0, 0.35, 0);
+      fig.root.position.y = -COM; board.position.set(-4.6, 0.2 - COM, -1); board.rotation.y = Math.PI / 2;
+      this.riders.push({ c, i, me, fig, rig, spin, board, idle: this.r() * 10, home });
     });
-    this.placeWaiting();
-    const kit = hudKit(this.ctx);
-    this.card = new Card(kit);
-    this.guide = new Guide(kit, [{ key: 'en', label: 'Height' }]);
-    this.tags = new Tags(kit, R);
-    this.skipper = new Skipper(this.ctx, kit);
-    this.applyCamera(1);
+    this.me = this.riders.find((r) => r.me);
+    closeRoom(K, [{ x: LEN / 2, z: 160, ry: Math.PI, w: 800 }], { h: 260, color: 0xb8bcc2, trim: 0xdfe3e8 });
   }
 
   buildRoom(K) {
@@ -111,7 +87,7 @@ class Halfpipe {
     for (let y = 8; y < 256; y += 16) for (let x = 8; x < 256; x += 16) { p2.beginPath(); p2.arc(x, y, 2.4, 0, TAU); p2.fill(); }
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(800, 260), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(pc, { repeat: [24, 8] }), roughness: 0.9 }));
     wall.position.set(LEN / 2, 130, -160); wall.receiveShadow = true; g.add(wall);
-    const wall2 = new THREE.Mesh(new THREE.PlaneGeometry(600, 260), K.std({ color: 0xb8bcc2, roughness: 0.95 }));
+    const wall2 = new THREE.Mesh(new THREE.PlaneGeometry(600, 260), K.std({ color: 0x5c7389, roughness: 0.95 }));
     wall2.position.set(-60, 130, 0); wall2.rotation.y = Math.PI / 2; g.add(wall2);
     const tool = (x, y, parts) => { const m = new THREE.Mesh(K.merge(parts), K.std({ vertexColors: true, roughness: 0.45, metalness: 0.4 })); m.position.set(x, y, -158); m.castShadow = true; g.add(m); };
     const steel = 0xc8ccd2;
@@ -145,8 +121,27 @@ class Halfpipe {
       for (const sx of [-30, 30]) { const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 40, 4), K.metal(0x8a8e94, 0.4)); ch.position.set(x + sx, 136, 0); g.add(ch); }
       this.strips.push({ tube, glow });
     }
+    // mountains cut out of cardboard and painted, standing behind the start; a window with the night outside over them
+    const peaks = (x, w, h, sky, rock, snow, pts) => {
+      const c = K.TX.makeCanvas(1024, 512), p = c.getContext('2d'), X = (u) => u * 1024, Y = (v) => 512 - v * 500;
+      const line = (d) => { p.beginPath(); p.moveTo(0, 512); pts.forEach(([u, v]) => p.lineTo(X(u), Y(v) + d)); p.lineTo(1024, 512); p.closePath(); };
+      line(0); p.fillStyle = '#c69a62'; p.fill(); line(9); p.fillStyle = rock; p.fill(); p.save(); p.clip();
+      // snow on every top, with a jagged edge
+      p.fillStyle = snow;
+      pts.forEach(([u, v], k) => { if (k % 2 === 0) return; p.beginPath(); p.moveTo(X(u), Y(v) + 9); const s = 150 * v; for (let j = 0; j <= 6; j++) p.lineTo(X(u) + s * (1 - j / 3), Y(v) + 9 + s * (0.85 + (j % 2) * 0.35)); p.closePath(); p.fill(); });
+      p.fillStyle = sky; for (let k = 0; k < 26; k++) p.fillRect(((k * 197) % 1024), 512 - ((k * 83) % 150), 60 + (k % 5) * 22, 5);
+      p.restore();
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(c, { wrap: false }), roughness: 0.9, alphaTest: 0.5, side: THREE.DoubleSide }));
+      m.position.set(x, h / 2, 0); m.rotation.y = Math.PI / 2; m.castShadow = true; m.receiveShadow = true; g.add(m);
+    };
+    peaks(-40, 290, 128, 'rgba(255,255,255,0.12)', '#3f6ea8', '#dcebfa', [[0, 0.5], [0.1, 0.72], [0.22, 0.48], [0.36, 0.98], [0.52, 0.55], [0.66, 0.86], [0.8, 0.5], [0.92, 0.7], [1, 0.45]]);
+    peaks(-20, 220, 74, 'rgba(255,255,255,0.16)', '#5f93c9', '#ffffff', [[0, 0.3], [0.13, 0.75], [0.27, 0.42], [0.42, 0.68], [0.55, 0.4], [0.74, 0.97], [0.88, 0.45], [1, 0.62]]);
+    this.win0 = paneWindow(g, { x: -58, y: 172, z: 0, w: 120, h: 70, ry: Math.PI / 2, sky: nightSky(4), snow: 40 });
+    // fairy lights across the pipe
+    const zig = []; for (let k = 0; k < 9; k++) zig.push([-6 + k * 40, H + 44, (k % 2 ? 1 : -1) * (ZL + 22)]);
+    this.fairy = new FairyLights(g, zig, { sag: 7, per: 6, halo: 7, seed: 12 });
     // a bike leaning on the side wall
-    const bike = new THREE.Group(); bike.position.set(-48, 0, -92); bike.rotation.y = Math.PI / 2 + 0.15; g.add(bike);
+    const bike = new THREE.Group(); bike.position.set(-48, 0, -128); bike.rotation.y = Math.PI / 2 + 0.15; g.add(bike);
     const red = K.paint(0xd9472b), blk = K.std({ color: 0x1f1a17, roughness: 0.6 });
     for (const x of [-22, 22]) { const w = new THREE.Mesh(new THREE.TorusGeometry(14, 1.6, 8, 32), blk); w.position.set(x, 15.6, 0); w.castShadow = true; bike.add(w); const hub = new THREE.Mesh(new THREE.TorusGeometry(13, 0.25, 4, 24), K.metal(0xc8ccd2, 0.3)); hub.position.copy(w.position); bike.add(hub); }
     const bar = (len, x, y, rz) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, len, 8), red); m.position.set(x, y, 0); m.rotation.z = rz; m.castShadow = true; bike.add(m); };
@@ -178,15 +173,14 @@ class Halfpipe {
     for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) {
       const k = (y * C + x) * 4, u = x / C, n = this.noise.noise(x * 0.06, y * 0.06);
       const edge = Math.abs(u - 0.5) * 2;
-      const snow = clamp(1.25 - edge * 0.9 + (n - 0.5) * 0.6, 0, 1);
-      img.data[k] = 190 + (246 - 190) * snow; img.data[k + 1] = 150 + (248 - 150) * snow; img.data[k + 2] = 108 + (252 - 108) * snow; img.data[k + 3] = 255;
+      const snow = clamp(1.3 - edge * edge * 1.15 + (n - 0.5) * 0.7, 0, 1);
+      // a line sprayed across in blue every so often, as they do on the real ones
+      const dye = Math.abs(y - 128 + (n - 0.5) * 8) < 4 ? 0.55 : 0;
+      img.data[k] = (190 + (246 - 190) * snow) * (1 - dye) + 96 * dye; img.data[k + 1] = (150 + (248 - 150) * snow) * (1 - dye) + 168 * dye; img.data[k + 2] = (108 + (252 - 108) * snow) * (1 - dye) + 232 * dye; img.data[k + 3] = 255;
     }
     c.putImageData(img, 0, 0);
     const pipe = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: K.TX.toTexture(cc), roughness: 0.85, side: THREE.DoubleSide }));
     pipe.receiveShadow = true; pipe.castShadow = true; g.add(pipe);
-    // the pump zone on the flat bottom: a strip of blue sugar
-    const pz = new THREE.Mesh(new THREE.PlaneGeometry(LEN, FB - 3).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8fc1e3, roughness: 0.9, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2 }));
-    pz.position.set(LEN / 2, 0.65, 0); g.add(pz);
     // pencils for coping along both lips, walls of books holding the cardboard up, decks on top
     for (const s of [-1, 1]) {
       const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, LEN, 8).rotateZ(Math.PI / 2), K.paint(s > 0 ? 0x3d7bd9 : 0xf2c230));
@@ -210,7 +204,7 @@ class Halfpipe {
 
   buildCrowd(K, competitors) {
     const spots = [];
-    for (let k = 0; k < 6; k++) spots.push({ x: 40 + k * 38, y: H + 0.6, z: (k % 2 ? 1 : -1) * (FB / 2 + RP + 15), ry: k % 2 ? Math.PI : 0, size: 10 + this.r() * 2 });
+    for (let k = 0; k < 18; k++) spots.push({ x: 56 + Math.floor(k / 2) * 26 + this.r() * 8, y: H + 0.6, z: (k % 2 ? 1 : -1) * (FB / 2 + RP + 18 + this.r() * 2), ry: k % 2 ? Math.PI : 0, size: 7 + this.r() * 1.5 });
     // the rest beside the run-out at the end of the pipe, turned towards where the riders stop
     for (let k = 0; k < 4; k++) { const x = LEN + 14 + k * 12, z = -36 - k * 7; spots.push({ x, y: 0, z, ry: Math.atan2(LEN + 8 - x, -z), size: 13 }); }
     // the crowd: tin robots and action figures, lights blinking on their heads
@@ -222,108 +216,18 @@ class Halfpipe {
     });
   }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  // ---------------------------------------------------------------- per frame
-  frame(dt, paused) {
-    const ctx = this.ctx, tt = ctx.time();
-    if (!paused) this.particles.update(dt);
-    const rd = this.cur;
-    this.riders.forEach((r) => {
-      if (r === rd && this.phase !== 'done') return;
-      const w = tt + r.idle;
-      r.fig.setPose(this.phase === 'done' && r === this.winner ? POSES.cheer(w) : (Math.floor(w / 3) % 3) === 1 ? POSES.wave(w) : POSES.stand(w));
-    });
-    if (rd && this.rs && this.phase !== 'done') this.poseRider(rd, tt, dt, paused);
-    this.crowd.update(tt, this.phase === 'ride' ? 0.5 + (this.rs?.air ? 0.3 : 0) : this.phase === 'ended' ? 0.7 : 0.15);
-    if (!paused) {
-      // a strip light that flickers now and then; snow blowing in under the door
-      const fl = Math.sin(tt * 0.7) > 0.96 && Math.sin(tt * 47) > 0 ? 0.35 : 1;
-      this.strips[1].glow.material.opacity = 0.5 * fl; this.strips[1].tube.material.color.setScalar(fl > 0.5 ? 1 : 0.6);
-      this.snowT = (this.snowT || 0) - dt;
-      if (this.snowT <= 0 && this.ctx.kit.quality.grass > 0.5) { this.snowT = 0.08; this.particles.emit(this.doorX, 2 + Math.random() * 10, (Math.random() - 0.5) * 200, { vx: -14, spread: 3, up: 1.5, color: 0xffffff, size: 0.7, life: 3, alpha: 0.85, grav: 2, grow: 1 }); }
-    }
-    this.updateHud(tt);
-    this.applyCamera(dt);
+  ambient(dt, tt) {
+    this.particles.update(dt);
+    this.crowd.update(tt, this.excite); this.fairy.update(tt); this.win0.update(dt, tt);
+    // a strip light that flickers now and then; snow blowing in under the door
+    const fl = Math.sin(tt * 0.7) > 0.96 && Math.sin(tt * 47) > 0 ? 0.35 : 1;
+    this.strips[1].glow.material.opacity = 0.5 * fl; this.strips[1].tube.material.color.setScalar(fl > 0.5 ? 1 : 0.6);
+    this.snowT = (this.snowT || 0) - dt;
+    if (this.snowT <= 0 && this.ctx.kit.quality.grass > 0.5) { this.snowT = 0.08; this.particles.emit(this.doorX, 2 + Math.random() * 10, (Math.random() - 0.5) * 200, { vx: -14, spread: 3, up: 1.5, color: 0xffffff, size: 0.7, life: 3, alpha: 0.85, grav: 2, grow: 1 }); }
   }
-
-  poseRider(rd, tt, dt, paused) {
-    const s = this.rs, fig = rd.fig;
-    fig.ground = true;
-    fig.root.position.set(0, 0.45, 0);
-    fig.root.rotation.set(0, Math.PI / 2, 0);
-    rd.board.position.set(0, 0.22, 0); rd.board.rotation.set(0, Math.PI / 2, 0);
-    if (this.phase === 'ready') {
-      rd.rig.position.set(s.x, H + 1, ZL + 3);
-      rd.rig.rotation.set(0, 0, 0); rd.spin.rotation.set(0, Math.PI / 2 + 0.3, 0);
-      fig.setPose({ ...POSES.stand(tt), hipL: 0.2, hipR: 0.2, kneeL: 0.4, kneeR: 0.4, abL: 0.5, abR: 0.5 });
-      return;
-    }
-    let y, z, tilt, spinA = 0, cork = 0, pose;
-    const crouch = { ...REST, y: -0.4, lean: 0.25, hipL: 0.55, hipR: 0.55, kneeL: 0.9, kneeR: 0.9, abL: 0.6, abR: 0.6, shL: 0.3, shR: 0.3, elL: 0.3, elR: 0.3, head: -0.1, spL: 0.25, spR: 0.25 };
-    if (s.air) {
-      // straight up out of the pipe and back down the same wall: upright in the air for the tricks,
-      // square to the wall at take-off and landing
-      const a = s.air, u = a.t / a.T;
-      y = H + a.vUp * a.t - 0.5 * G * a.t * a.t;
-      z = a.side * (ZL - 1.5 - 6 * Math.sin(Math.PI * u));
-      const k = Math.min(1, Math.min(u, 1 - u) / 0.1), up = k * k * (3 - 2 * k);
-      tilt = -a.side * (Math.PI / 2) * (1 - up);
-      spinA = (a.spinDir || 1) * a.spun * TAU;
-      // a corked spin: the rider tips over sideways while turning (seen face-on from down the pipe, it
-      // rolls across the screen) and comes back upright as each half turn finishes
-      const frac = a.spun % 0.5 / 0.5;
-      cork = a.spun > 0.02 ? (a.spinDir || 1) * 1.05 * Math.sin(Math.PI * frac) : 0;
-      const grab = a.grabbing ? 1 : 0;
-      s.grabK = damp(s.grabK ?? 0, grab, 16, dt);
-      pose = blendPose(crouch, { ...REST, y: -1.4, lean: 0.6, hipL: 1.6, hipR: 1.6, kneeL: 2.1, kneeR: 2.1, shR: 1.4, elR: 0.2, abR: 0.1, shL: -0.3, abL: 0.9, elL: 0.2, head: 0.1, spL: 0.3, spR: 0.3 }, s.grabK);
-    } else {
-      const p = surf(s.q);
-      y = p.y + 0.6; z = p.z; tilt = -p.ang;
-      const pumpK = s.pumped && Math.abs(s.q) < FB ? 1 - Math.abs(s.q) / FB : 0;
-      pose = blendPose(crouch, { ...crouch, y: -1.2, kneeL: 1.7, kneeR: 1.7, hipL: 1.1, hipR: 1.1 }, pumpK);
-      if (this.phase === 'ended') pose = blendPose(crouch, POSES.cheer(tt), clamp(this.t * 2, 0, 1));
-      // icing sugar spray when carving up and down the walls
-      if (!paused && s.v > 12 && Math.random() < 0.4) this.particles.emit(s.x, y, z, { vx: 0, spread: 3, up: 2, color: 0xffffff, size: 0.55, life: 0.35, alpha: 0.6, grav: 10, n: 1 });
-    }
-    rd.rig.position.set(s.x, y, z);
-    rd.rig.rotation.set(tilt, 0, cork, 'XYZ');
-    // face down the pipe, turned a little towards where you're riding; across it when skidding to a stop
-    const o = s.out;
-    const face = s.air ? 0 : o ? o.face + o.turn * (Math.PI / 2) : -s.dir * 0.35;
-    if (o && o.skid && this.phase !== 'ended') pose = blendPose(pose, { ...pose, lean: -0.25, y: -1.0, kneeL: 1.4, kneeR: 1.4 }, o.turn);
-    rd.spin.rotation.set(0, face + spinA, 0);
-    if (s.crashT > 0 && !s.air) {
-      // sitting in a heap on the wall, the board spinning away beside
-      if (!paused) s.crashSpin = (s.crashSpin || 0) + dt * 9 * Math.max(0.2, s.crashT);
-      fig.ground = false;
-      fig.root.position.set(0, 2.4, 0);
-      pose = { ...POSES.heap(), y: 0 };
-      rd.board.position.set(-1.5, 0.5, 4.5);
-      rd.board.rotation.set(s.crashSpin, Math.PI / 2 + s.crashSpin * 0.4, 0.3);
-      if (!paused && Math.random() < 0.3) this.particles.emit(s.x, y + 1, z, { vx: 0, spread: 4, up: 3, color: 0xffffff, size: 0.7, life: 0.4, alpha: 0.6, grav: 12, n: 2 });
-    }
-    fig.setPose(pose);
-  }
-
-
+  dispose() { for (const r of this.riders) r.fig.dispose(); }
 
   // on the workbench, paint tins for a podium, the pegboard behind
   ceremonySpot() { return { x: 110, y: 52, z: -136, style: 'tins', gear: 'helmet', yaw: 0, pitch: 0.12, width: 50 }; }
-
 }
-
+
