@@ -107,7 +107,7 @@ class Bobsled extends AtticStage {
     }
     if (this.phase === 'push') {
       sl.v = damp(sl.v, VRUN + 8, 1.4, dt); sl.s += sl.v * dt;
-      if (sl.s > PUSH - 9 && !sl.inside) { sl.inside = true; sound.boing(0.5); }
+      if (sl.s > PUSH - 9 && !sl.inside) { sl.inside = true; sound.clack(0, 'tumble', 0.6); }
       if (sl.s >= PUSH) { this.to('run'); stick.anchor(); sound.whoosh(0.8); buzz('go'); }
     } else if (this.phase === 'run') {
       const steer = stick.steer(), s0 = sl.s;
@@ -115,7 +115,7 @@ class Bobsled extends AtticStage {
       stepSled(this.track, sl, dt, steer);
       sl.spin = damp(sl.spin, 0, 3.2, dt);
       while (this.next < this.items.length && this.items[this.next].s < sl.s + (this.items[this.next].strip ? 0 : 3)) this.meet(this.items[this.next++]);
-      if (sl.scrape) { this.scraped += dt; this.scr = (this.scr || 0) - dt; if (this.scr <= 0) { this.scr = 0.18; sound.clack(Math.sign(sl.phi) * 0.5); buzz('tick'); this.shake(0.3); this.streak = 0; } }
+      if (sl.scrape) { this.scraped += dt; this.scr = (this.scr || 0) - dt; if (this.scr <= 0) { this.scr = 0.18; sound.clack(Math.sign(sl.phi) * 0.5, 'card', 0.8); buzz('tick'); this.shake(0.3); this.streak = 0; } }
       const t = now - this.startT;
       if (this.splitN < this.splitS.length && sl.s >= this.splitS[this.splitN]) {
         const d = t - (sl.s - this.splitS[this.splitN]) / (sl.v + sl.boost) - this.rivalWhen(this.ghost.c.value, this.splitS[this.splitN]); this.splitN++;
@@ -148,7 +148,7 @@ class Bobsled extends AtticStage {
     } else if (d < TOY * (this.ctx.easy ? 0.75 : 1)) {
       it.state = 1; this.hitN++; sl.v *= RUN.hit; sl.boost *= 0.3; sl.spin = (sl.phi > it.phi ? 1 : -1) * 1.1;
       it.fly = { t: 0, m: it.mesh.matrix.clone(), side: sl.phi > it.phi ? -1 : 1 };
-      this.miss('Ouch!', { dur: 0.6, shake: 1 }); sound.slam(true);
+      this.miss('Ouch!', { dur: 0.6, shake: 1 }); sound.clack(0); sound.thump(1);
       this.particles.emit(this.tmp.b.x, this.tmp.b.y + 1, this.tmp.b.z, { n: 16, spread: 16, up: 12, color: it.col, size: 0.8, life: 0.6, grav: 30 });
     }
   }

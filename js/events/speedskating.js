@@ -106,7 +106,7 @@ class SpeedSkating extends RinkStage {
     if (s.r < RIN || s.r > ROUT) {
       const inside = s.r < RIN;
       s.r = clamp(s.r, RIN, ROUT); if (Math.sign(s.vr) === (inside ? -1 : 1)) s.vr = 0;
-      if (!s.bumpT && (!inside || s.steer < -0.75)) { s.bumpT = 0.45; this.bumps++; s.v *= this.ctx.easy ? 0.97 : 0.92; s.boost *= 0.5; sound.clack(0.5); buzz('bad'); this.shake(0.3); this.spray(s, 8); }
+      if (!s.bumpT && (!inside || s.steer < -0.75)) { s.bumpT = 0.45; this.bumps++; s.v *= this.ctx.easy ? 0.97 : 0.92; s.boost *= 0.5; sound.clack(0.5, 'tumble', 0.6); buzz('bad'); this.shake(0.3); this.spray(s, 8); }
     }
     // the slipstream: the nearest one ahead on the same line
     let lead = null, gap = 99;
@@ -164,13 +164,13 @@ class SpeedSkating extends RinkStage {
       const mine = a.me || b.me, front = dq > 0 ? a : b, back = dq > 0 ? b : a;
       if (Math.abs(dr) < 1.7 && Math.abs(dq) > 1.6) {
         back.q = front.q - LONG; const vf = front.v + (front.boost || 0);
-        if (back.me && back.v + back.boost > vf + 1 && !back.bumpT) { back.bumpT = 0.6; this.ctx.sound.clack(0.6); this.ctx.buzz('bad'); this.shake(0.4); this.ctx.hud.say('Bump!', 'white', { dur: 0.4 }); front.v += 1.5; }
+        if (back.me && back.v + back.boost > vf + 1 && !back.bumpT) { back.bumpT = 0.6; this.ctx.sound.clack(0, 'tumble', 0.7); this.ctx.buzz('bad'); this.shake(0.4); this.ctx.hud.say('Bump!', 'white', { dur: 0.4 }); front.v += 1.5; }
         back.v = Math.min(back.v, vf - 1); if (back.boost) back.boost *= 0.4;
       } else {
         const push = (WIDE - Math.abs(dr)) * (dr >= 0 ? 1 : -1), wa = a.me ? 0.35 : b.me ? 0.65 : 0.5;
         a.r += push * wa; b.r -= push * (1 - wa);
         for (const s of [a, b]) if (s.r < RIN || s.r > ROUT) { const o = s === a ? b : a, d = s.r < RIN ? RIN - s.r : ROUT - s.r; s.r += d; o.r += d; }
-        if (mine && this.phase === 'race' && !this.me.bumpT) { this.me.bumpT = 0.5; this.ctx.sound.clack(0.35); this.ctx.buzz('tick'); this.shake(0.2); }
+        if (mine && this.phase === 'race' && !this.me.bumpT) { this.me.bumpT = 0.5; this.ctx.sound.clack(0.35, 'tumble', 0.4); this.ctx.buzz('tick'); this.shake(0.2); }
       }
     }
   }
@@ -233,7 +233,7 @@ class SpeedSkating extends RinkStage {
     s.anim = (s.anim + (0.5 + v / V * 0.55) * dt) % 1;
     const a = s.anim * TAU, sn = Math.sin(a), pushL = Math.max(0, sn), pushR = Math.max(0, -sn);
     s.lean = damp(s.lean, (p.bend ? 0.85 : 0) - slip * 1.6, 7, h);
-    if (Math.sign(sn) !== s.foot && s.me && P === 'race') { s.foot = Math.sign(sn); this.ctx.sound.blipAt?.(150, 0.02); }
+    if (Math.sign(sn) !== s.foot && s.me && P === 'race') { s.foot = Math.sign(sn); this.ctx.sound.play('skate', { v: 0.45 + 0.55 * clamp(v / V, 0, 1), pan: 0.2 * s.foot }) || this.ctx.sound.blipAt(150, 0.02); }
     fig.setExpression(s.me && s.boost > 5 ? 'wow' : 'focus');
     fig.setPose({
       ...REST, y: -1.0, lean: 0.95, head: -0.55, twist: 0.12 * sn,

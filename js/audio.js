@@ -1,8 +1,9 @@
-// Synthesised sound, no audio files: starter whistle, wooden footsteps, kazoo and toy-piano jingles,
-// ski hiss, fan wind, thumps and clacks; quiet chip-tune background music in the style of the old
-// home-computer sports games (original tunes); and for every room a little reverb and its own quiet
-// background life (birds outside the front door, a dripping tap, the fire crackling).
+// All sound: recorded effects, instruments, rooms and music (samples.js), and a synthesised stand-in for every one of
+// them for as long as a recording is missing: starter whistle, wooden footsteps, jingles, ski hiss, thumps and clacks,
+// quiet chip tunes, and each room's background life. Every room also has its own little reverb.
 // The crowd is silent for now (its sounds are no-ops; earlier attempts are in the git history).
+import * as REC from './samples.js';
+
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -30,6 +31,12 @@ const SCENES = {
   skijump: 'december', speedskating: 'kitchenNight', curling: 'kitchen', bobsled: 'attic', halfpipe: 'garage', biathlon: 'fireside',
 };
 
+// what 'hiss' is in each event, and which recorded loops an event needs
+const SURFACE = { skijump: 'ski', biathlon: 'ski', speedskating: 'skate', curling: 'slide', bobsled: 'sled', halfpipe: 'board' };
+const LOOPS = { skijump: ['ski', 'wind', 'fan'], biathlon: ['ski'], speedskating: ['skate'], curling: ['slide', 'brush'], bobsled: ['sled', 'wind'], halfpipe: ['board', 'wind'], diving: ['wind'], swimming: ['water'] };
+const LOOP_FULL = { hiss: 0.4, wind: 0.6, fan: 1, brush: 1, water: 1 };   // the level at which a recorded loop is at its loudest
+const MUSIC_REC = 0.2, JINGLE = 0.34, BED = 0.17;
+
 export class Sound {
   constructor() {
     this.ctx = null;
@@ -38,6 +45,8 @@ export class Sound {
     this.unlocked = false;
     this.wantSong = null;
     this.musicLevel = 1;
+    this.recLoops = {};
+    REC.load('fx'); REC.load('inst'); REC.load('music/jingles');
     const unlock = () => {
       this.unlocked = true;
       for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.removeEventListener(ev, unlock, true);
@@ -48,7 +57,7 @@ export class Sound {
   }
 
   ensure() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return true; }
+    if (this.ctx) { if (this.ctx.state === 'suspended' && !this.sleeping) this.ctx.resume(); return true; }
     if (!this.unlocked) return false;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
@@ -67,8 +76,13 @@ export class Sound {
     this.verb = ctx.createConvolver();
     this.send = ctx.createGain(); this.send.gain.value = 0.12;
     this.sfx.connect(this.send).connect(this.verb).connect(this.master);
+    // recorded music and jingles go past the chip filter
+    this.band = ctx.createGain(); this.band.gain.value = 0; this.band.connect(this.master);
+    this.stings = ctx.createGain(); this.stings.gain.value = JINGLE; this.stings.connect(this.master);
     // the room's background sounds
     this.ambBus = ctx.createGain(); this.ambBus.gain.value = 1; this.ambBus.connect(this.sfx);
+    // skates, skis, wind: silent while the game is paused
+    this.loopBus = ctx.createGain(); this.loopBus.gain.value = this.held ? 0 : 1; this.loopBus.connect(this.sfx);
     const len = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = buf.getChannelData(0);
@@ -85,6 +99,39 @@ export class Sound {
     try { localStorage.setItem('tabletop-trials.muted', m ? '1' : '0'); } catch (e) { /* ignore */ }
     if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.85, this.ctx.currentTime, 0.05);
   }
+
+  // ---------- recorded sounds ----------
+  // an effect by its name in samples.js; false when the recording is not there (the caller then synthesises one)
+  play(name, { v = 1, pan = 0, rate = 1, when = 0 } = {}) {
+    if (!this.ensure()) return true;
+    const node = REC.effect(this.ctx, name, { v, rate, when });
+    if (!node) return false;
+    this.out(node, pan);
+    return true;
+  }
+  note(inst, midi, { v = 1, when = 0, dur = 9, pan = 0 } = {}) {
+    if (!this.ensure()) return true;
+    const node = REC.note(this.ctx, inst, midi, { v, when, dur });
+    if (!node) return false;
+    this.out(node, pan);
+    return true;
+  }
+  // win, place, lose, record or podium; the music steps back for it
+  sting(name) {
+    if (!this.ensure()) return true;
+    const j = REC.jingle(this.ctx, name);
+    if (!j) return false;
+    this.hush();
+    j.node.connect(this.stings); this.jing = j;
+    // the music steps back for it, and comes back afterwards
+    const t = this.ctx.currentTime;
+    for (const [bus, full] of [[this.band, MUSIC_REC], [this.music, MUSIC_VOL]]) {
+      bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(0, t, 0.06);
+      if (this.wantSong) bus.gain.setTargetAtTime(full * this.musicLevel, t + j.len - 0.6, 0.8);
+    }
+    return true;
+  }
+  hush() { clearTimeout(this.jingNext); if (this.jing) this.jing.stop(this.ctx.currentTime); this.jing = null; }
 
   // ---------- building blocks ----------
   out(node, pan = 0) {
@@ -147,7 +194,7 @@ export class Sound {
       const s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
       const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
       const g = ctx.createGain(); g.gain.value = 0;
-      s.connect(f).connect(g).connect(this.sfx);
+      s.connect(f).connect(g).connect(this.loopBus);
       s.start();
       return { s, f, g };
     };
@@ -161,12 +208,30 @@ export class Sound {
   setLoop(name, level, freq = null) {
     if (name === 'crowd') return;   // the crowd is silent for now
     if (!this.ctx || !this.loops) return;
-    const L = this.loops[name], t = this.ctx.currentTime;
+    const t = this.ctx.currentTime, own = name === 'hiss' ? SURFACE[this.sceneId] : name, R = own && this.recLoop(own);
+    if (R) {   // recorded: louder, brighter and a little faster with the level
+      const k = Math.min(1.2, Math.max(0, level) / LOOP_FULL[name]);
+      R.g.gain.setTargetAtTime(R.full * Math.pow(k, 1.2), t, 0.08);
+      R.f.frequency.setTargetAtTime(1500 + 8000 * k, t, 0.1);
+      R.s.playbackRate.setTargetAtTime(0.82 + 0.34 * k, t, 0.15);
+    }
+    const L = this.loops[name];
+    if (!L) return;
+    if (R) level = 0;
     const scale = { hiss: 0.09, wind: 0.14, fan: 0.07 }[name];
     L.g.gain.setTargetAtTime(Math.max(0, level) * scale, t, 0.08);
     if (freq) L.f.frequency.setTargetAtTime(freq, t, 0.08);
   }
-  silenceLoops() { if (this.loops) for (const k in this.loops) this.setLoop(k, 0); }
+  // the game is paused (or left while paused): no skates, skis or wind until it goes on
+  hold(on) { this.held = on; if (this.ctx) this.loopBus.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.05); }
+  // the app is out of sight: everything stops where it is (music and rooms are planned well ahead)
+  asleep(on) { this.sleeping = on; if (!this.ctx) return; if (on) this.ctx.suspend(); else this.ctx.resume(); }
+  silenceLoops() { if (this.loops) for (const k of ['hiss', 'wind', 'fan', 'brush', 'water']) this.setLoop(k, 0); }
+  recLoop(name) {
+    let L = this.recLoops[name];
+    if (!L && (L = REC.loop(this.ctx, name))) { L.g.connect(this.loopBus); this.recLoops[name] = L; }
+    return L;
+  }
 
   // ---------- the scene: who is watching, and which room ----------
   // id: an event id (see SCENES), 'menu', or null for silence
@@ -175,7 +240,14 @@ export class Sound {
     this.sceneId = id;
     const roomId = SCENES[id] || (id === 'menu' ? 'menu' : null);
     this.room = ROOMS[roomId] || null;
+    // the recordings of this room and event; the others are let go
+    const bed = REC.bedLoop(roomId) ? `amb/${roomId}` : null, loops = LOOPS[id] || [];
+    REC.keepOnly('amb/', bed ? [bed] : []);
+    if (bed) REC.load(bed).then((b) => { if (b && this.sceneId === id) this.startBed(roomId); });
+    for (const l of loops) REC.load(`loops/${l}`);
     if (!this.ctx) return;
+    for (const k in this.recLoops) if (!loops.includes(k)) { const L = this.recLoops[k]; L.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); L.s.stop(this.ctx.currentTime + 1); delete this.recLoops[k]; }
+    this.stopBed();
     const t = this.ctx.currentTime;
     // the reverb for this room
     const R = this.room || ROOMS.menu;
@@ -190,6 +262,38 @@ export class Sound {
       else if (a === 'buzz') this.hum([120, 240, 360], 0.004, 900);
       else this.amb[a] = t + rand(0.5, 3);
     }
+    if (bed && REC.have(bed)) this.startBed(roomId);
+  }
+
+  // the recorded background: copies of one long recording, each fading into the next; it replaces the synthesised one
+  startBed(room) {
+    if (!this.ctx || (this.bed && this.bed.room === room)) return;
+    this.stopBed();
+    const g = this.ctx.createGain(), t = this.ctx.currentTime;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(BED, t + 1.5); g.connect(this.master);   // the recording has its own room
+    this.bed = { room, g, buf: REC.have(`amb/${room}`), ...REC.bedLoop(room), next: t + 0.05, first: true, src: [] };
+    this.amb = {};
+    for (const h of this.hums || []) { h.g.gain.setTargetAtTime(0, t, 0.3); h.stop(t + 2); }
+    this.hums = [];
+  }
+  stopBed() {
+    const B = this.bed;
+    if (!B) return;
+    const t = this.ctx.currentTime;
+    B.g.gain.cancelScheduledValues(t); B.g.gain.setTargetAtTime(0, t, 0.25);
+    for (const s of B.src) { try { s.stop(t + 1.5); } catch (e) { /* already over */ } }
+    this.bed = null;
+  }
+  bedStep(until) {
+    const B = this.bed;
+    if (!B || B.next > until) return;
+    const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(), t = Math.max(B.next, ctx.currentTime), skip = B.first ? Math.random() * B.loop * 0.8 : 0;
+    s.buffer = B.buf; s.connect(g).connect(B.g);
+    if (!B.first) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + B.xf); }
+    const end = t + B.loop - skip;
+    g.gain.setValueAtTime(1, end); g.gain.linearRampToValueAtTime(0, end + B.xf);
+    s.start(t, skip); s.stop(end + B.xf + 0.1);
+    B.src = [...B.src.slice(-1), s]; B.next = end; B.first = false;
   }
 
   // a room's reverb: a decaying burst of (more or less) filtered noise, a short gap first
@@ -234,6 +338,7 @@ export class Sound {
   }
 
   schedule(t0, t1) {
+    this.bedStep(t1 + 1);
     // the room
     for (const k in this.amb) {
       let t = this.amb[k];
@@ -349,55 +454,74 @@ export class Sound {
   }
 
   // ---------- event sounds ----------
-  click() { this.tone(1500, 0.035, { type: 'triangle', vol: 0.06 }); }
-  pick() { this.tone(988, 0.08, { type: 'triangle', vol: 0.08 }); this.tone(1319, 0.12, { type: 'triangle', vol: 0.07, when: 0.06 }); }
+  click() { if (this.play('click')) return; this.tone(1500, 0.035, { type: 'triangle', vol: 0.06 }); }
+  pick() { if (this.note('xyl', 83, { v: 0.6 })) { this.note('xyl', 88, { v: 0.6, when: 0.07 }); return; } this.tone(988, 0.08, { type: 'triangle', vol: 0.08 }); this.tone(1319, 0.12, { type: 'triangle', vol: 0.07, when: 0.06 }); }
   // pea whistle: a warbling high tone
   whistle(dur = 0.45) {
+    if (this.play('whistle')) return;
     this.tone(2650, dur, { type: 'sine', vol: 0.16, vib: 140, vibRate: 34, attack: 0.01 });
     this.tone(2650 * 1.5, dur, { type: 'sine', vol: 0.03, vib: 200, vibRate: 34, attack: 0.01 });
     this.noiseBurst(dur, { freq: 2600, q: 6, type: 'bandpass', vol: 0.05 });
   }
   // "on your marks" / "set" cue: a soft wood block
-  block(high = false) { this.tone(high ? 1250 : 900, 0.09, { type: 'sine', vol: 0.18 }); this.noiseBurst(0.03, { freq: 2500, type: 'bandpass', q: 3, vol: 0.06 }); }
+  block(high = false) { if (this.play('block', { rate: high ? 1.2 : 0.9 })) return; this.tone(high ? 1250 : 900, 0.09, { type: 'sine', vol: 0.18 }); this.noiseBurst(0.03, { freq: 2500, type: 'bandpass', q: 3, vol: 0.06 }); }
   // a wooden foot on the floor; v 0..1
-  step(v = 1, pan = 0) {
+  step(v = 1, pan = 0, floor = 'step') {
+    if (this.play(floor, { v, pan })) return;
     this.tone(150 + Math.random() * 60, 0.05, { type: 'sine', vol: 0.05 + 0.06 * v, pan });
     this.noiseBurst(0.025, { freq: 1800 + Math.random() * 600, type: 'bandpass', q: 2.5, vol: 0.025 + 0.04 * v, pan });
   }
-  stumble(pan = 0) { this.tone(260, 0.12, { type: 'triangle', vol: 0.1, slideTo: 170, pan }); }
+  stumble(pan = 0) { if (this.play('tumble', { v: 0.45, pan, rate: 1.25 })) return; this.tone(260, 0.12, { type: 'triangle', vol: 0.1, slideTo: 170, pan }); }
   // wooden figurine toppling over
-  clack(pan = 0) {
+  clack(pan = 0, what = 'tumble', v = 1) {
+    if (this.play(what, { v, pan })) return;
     this.tone(1900 + Math.random() * 500, 0.06, { type: 'sine', vol: 0.18, pan });
     this.tone(1300, 0.08, { type: 'sine', vol: 0.12, when: 0.07, pan });
     this.noiseBurst(0.05, { freq: 3800, type: 'highpass', vol: 0.08, pan });
   }
+  // a landing: on 'pillow', snow ('crunch'), the rug ('dart' for the pen); without a name just the thud
+  land(what, v = 1) { this.thump(v * 0.5); if (!this.play(what, { v })) this.thump(v * 0.6); }
   thump(v = 1) { this.tone(80, 0.25, { type: 'sine', vol: 0.25 * v, slideTo: 45 }); this.noiseBurst(0.2, { freq: 400, vol: 0.12 * v }); }
-  puff() { this.noiseBurst(0.5, { freq: 900, q: 0.5, type: 'lowpass', vol: 0.18, attack: 0.02 }); }
-  whoosh(vol = 1) { this.sweep(0.7, { from: 300, to: 2400, q: 0.9, vol: 0.1 * vol, attack: 0.2 }); }
-  pop() { this.tone(500, 0.12, { type: 'sine', vol: 0.16, slideTo: 1100 }); }
+  puff() { if (this.play('pillow')) return; this.noiseBurst(0.5, { freq: 900, q: 0.5, type: 'lowpass', vol: 0.18, attack: 0.02 }); }
+  whoosh(vol = 1) { if (this.play('whoosh', { v: 0.4 + 0.6 * vol })) return; this.sweep(0.7, { from: 300, to: 2400, q: 0.9, vol: 0.1 * vol, attack: 0.2 }); }
+  pop() { if (this.play('pop')) return; this.tone(500, 0.12, { type: 'sine', vol: 0.16, slideTo: 1100 }); }
   // ---------- the feel of a hit or a miss ----------
   // a wooden bar, struck: climbs the scale with every hit in a row, brighter when it was perfect
   hit(q = 1, streak = 1) {
     const SC = [0, 2, 4, 7, 9], k = Math.min(14, Math.max(0, streak - 1)), m = 72 + SC[k % 5] + 12 * Math.floor(k / 5);
+    if (this.note('xyl', m, { v: 0.9 })) {
+      if (q >= 2) { this.note('xyl', m + 7, { v: 0.75, when: 0.045 }); this.note('glk', m + 12 > 96 ? m : m + 12, { v: 0.9, when: 0.05 }); }
+      return;
+    }
     this.piano(m, 0.22, 0, 0.13);
     if (q >= 2) { this.piano(m + 7, 0.3, 0.045, 0.1); this.tone(mtof(m + 24), 0.25, { type: 'sine', vol: 0.04, when: 0.05 }); }
   }
-  miss() { this.tone(210, 0.16, { type: 'triangle', vol: 0.15, slideTo: 120 }); this.noiseBurst(0.08, { freq: 700, vol: 0.12 }); }
+  miss() { if (this.note('mar', 52)) { this.note('mar', 46, { v: 1.1, when: 0.09 }); return; } this.tone(210, 0.16, { type: 'triangle', vol: 0.15, slideTo: 120 }); this.noiseBurst(0.08, { freq: 700, vol: 0.12 }); }
   // past a rival's mark: 0 = into the lead
-  climb(place = 0) { const b = place === 0 ? 79 : place === 1 ? 74 : 70; [0, 5, 9].forEach((k, i) => this.kazoo(b + k, i === 2 ? 0.24 : 0.09, i * 0.075, 0.07)); }
+  climb(place = 0) {
+    const b = place === 0 ? 79 : place === 1 ? 74 : 72;
+    if (this.note('rec', b, { dur: 0.09 })) { this.note('rec', b + 5, { when: 0.08, dur: 0.09 }); this.note('rec', b + 9, { when: 0.16, v: 1.1 }); this.note('glk', b + 9, { when: 0.16, v: 0.8 }); return; }
+    [0, 5, 9].forEach((k, i) => this.kazoo(b + k, i === 2 ? 0.24 : 0.09, i * 0.075, 0.07));
+  }
   // footfalls play the galop from Offenbach's "Orpheus in the Underworld", one step at a time
   galop(i, q = 1) {
     const T = 'C...DFEDG.G.GAEFD.D.DFEDCcBAGFEDC...DFEDG.G.GAEFD.D.DFEDCGDEC.C.', N = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11, c: 12 };
     const BASS = [0, 7, 0, 7, 0, 7, 0, 7], ch = T[i % T.length], bar = Math.floor((i % T.length) / 4);
+    const bass = (bar % 8 === 2 || bar % 8 === 3 ? 7 : bar % 8 === 4 || bar % 8 === 5 ? 2 : 0);
+    if (REC.have('inst')) {   // xylophone and recorder on top, oom-pah on the marimba
+      if (ch !== '.') { this.note('xyl', 84 + N[ch], { v: 1 }); this.note('rec', 72 + N[ch], { v: q >= 2 ? 0.85 : 0.45, dur: 0.16 }); }
+      if (i % 2 === 0) this.note('mar', 48 + bass + (i % 4 ? -5 : 0), { v: 1.1 }); else for (const m of [55, 60, 64]) this.note('mar', m + (bass === 7 ? (m === 60 ? -1 : m === 64 ? -2 : 0) : bass === 2 ? (m === 55 ? -2 : m === 64 ? 1 : 0) : 0), { v: 0.4 });
+      return;
+    }
     if (ch !== '.') { this.piano(72 + N[ch], 0.24, 0, 0.13); this.kazoo(72 + N[ch], 0.12, 0, q >= 2 ? 0.06 : 0.035); }
-    if (i % 2 === 0) this.piano(48 + (bar % 8 === 2 || bar % 8 === 3 ? 7 : bar % 8 === 4 || bar % 8 === 5 ? 2 : 0) + BASS[i % 8] % 7, 0.14, 0, 0.1);
+    if (i % 2 === 0) this.piano(48 + bass + BASS[i % 8] % 7, 0.14, 0, 0.1);
     else this.tone(mtof(ch === '.' ? 64 : 60), 0.05, { type: 'triangle', vol: 0.05 });
   }
-  splash(v = 1, pan = 0) { this.noiseBurst(0.35 * (0.6 + v * 0.6), { freq: 1100, q: 0.6, type: 'bandpass', vol: 0.22 * v, pan, attack: 0.008 }); this.sweep(0.3, { from: 1800, to: 500, q: 0.8, vol: 0.09 * v, pan, attack: 0.01 }); }
-  boing(v = 1) { this.tone(170, 0.45, { type: 'triangle', vol: 0.18 * v, slideTo: 420, vib: 26, vibRate: 22 }); this.block(false); }
-  coin(k = 0) { this.tone(mtof(84 + k * 2), 0.09, { type: 'square', vol: 0.035 }); this.tone(mtof(91 + k * 2), 0.28, { type: 'square', vol: 0.035, when: 0.07 }); }
+  splash(v = 1, pan = 0) { if (this.play(v > 0.9 ? 'splash' : 'splish', { v: Math.min(1, 0.45 + 0.7 * v), pan })) return; this.noiseBurst(0.35 * (0.6 + v * 0.6), { freq: 1100, q: 0.6, type: 'bandpass', vol: 0.22 * v, pan, attack: 0.008 }); this.sweep(0.3, { from: 1800, to: 500, q: 0.8, vol: 0.09 * v, pan, attack: 0.01 }); }
+  boing(v = 1) { if (this.play('twang', { v })) return; this.tone(170, 0.45, { type: 'triangle', vol: 0.18 * v, slideTo: 420, vib: 26, vibRate: 22 }); this.block(false); }
+  coin(k = 0) { if (this.note('glk', 84 + k * 2, { v: 0.7 })) { this.note('glk', 91 + k * 2, { v: 0.8, when: 0.07 }); return; } this.tone(mtof(84 + k * 2), 0.09, { type: 'square', vol: 0.035 }); this.tone(mtof(91 + k * 2), 0.28, { type: 'square', vol: 0.035, when: 0.07 }); }
   // a chocolate coin lands on the table
-  slam(big = false) { this.thump(big ? 1.2 : 0.8); this.tone(1250, 0.4, { type: 'sine', vol: 0.08 }); this.tone(1870, 0.5, { type: 'sine', vol: 0.05, when: 0.01 }); }
+  slam(big = false) { this.thump(big ? 0.9 : 0.6); if (this.play('coin', { rate: big ? 0.9 : 1.05 })) return; this.tone(1250, 0.4, { type: 'sine', vol: 0.08 }); this.tone(1870, 0.5, { type: 'sine', vol: 0.05, when: 0.01 }); }
   blipAt(f = 1200, v = 0.05) { this.tone(f, 0.03, { type: 'triangle', vol: v }); }
   // the crowd's reactions: silent for now (the events still call them, so they can come back)
   cheer() {}
@@ -441,6 +565,12 @@ export class Sound {
     }
     return t;
   }
+  // the result of an event: 0 = a win
+  result(place, record = false) {
+    if (this.sting(place === 0 ? 'win' : place < 3 ? 'place' : 'lose')) { if (record && place > 0) this.jingNext = setTimeout(() => this.sting('record'), 1900); return; }
+    if (place === 0) this.jingle(1, true); else this.pick();
+  }
+  podium() { if (!this.sting('podium')) this.fanfare(); }
   fanfare() {
     const seq = [[67, 0.14], [72, 0.14], [76, 0.14], [79, 0.32], [76, 0.14], [79, 0.6]];
     let t = 0;
@@ -453,6 +583,8 @@ export class Sound {
   newRecord() { [76, 79, 83, 88].forEach((m, i) => this.piano(m, 0.3, i * 0.07, 0.11)); this.tone(1760, 0.6, { type: 'sine', vol: 0.06, when: 0.3, vib: 20 }); }
 
   // ---------- background music: three-voice chip tunes ----------
+  // fetch a piece before it is needed
+  prepare(name) { if (this.musicOn !== false) REC.load(`music/${name}`); }
   // name: 'menu' | 'summer' | 'winter'; level: 1 in the menus, lower during the events
   playMusic(name, level = 1) {
     if (this.musicOn === false) { this.wantSong = null; return; }
@@ -460,6 +592,17 @@ export class Sound {
     if (!this.ensure()) return;   // it starts with the first tap or key
     const t = this.ctx.currentTime, S = SONGS[name];
     if (!S) return;
+    this.hush();
+    const file = `music/${name}`;
+    if (this.noRec !== name) {   // the recorded piece; the chip tune only if it cannot be had
+      if (this.tape && this.tape.name === name && !this.tape.stopping) { this.band.gain.cancelScheduledValues(t); this.band.gain.setTargetAtTime(MUSIC_REC * level, t, 0.4); return; }
+      REC.load(file).then((buf) => {
+        if (this.wantSong !== name) return;
+        if (!buf) { this.noRec = name; this.playMusic(name, this.musicLevel); return; }
+        this.startTape(name, buf);
+      });
+      return;
+    }
     this.music.gain.cancelScheduledValues(t);
     this.music.gain.setTargetAtTime(MUSIC_VOL * level, t, 0.4);
     if (this.song && this.song.name === name && !this.song.stopping) return;
@@ -477,8 +620,35 @@ export class Sound {
       tick();
     }
   }
+  // a piece is one loop with its reverb ringing on: the next copy starts exactly one loop later, over the end of this one
+  startTape(name, buf) {
+    if (this.tape && this.tape.name === name && !this.tape.stopping) return;
+    this.stopTape(0.4);
+    const t = this.ctx.currentTime, T = (this.tape = { name, buf, loop: REC.SONG_LOOPS[name], next: t + 0.1, src: [], g: this.ctx.createGain() });
+    T.g.connect(this.band);
+    this.band.gain.cancelScheduledValues(t); this.band.gain.setTargetAtTime(MUSIC_REC * this.musicLevel, t, 0.25);
+    REC.keepOnly('music/', [`music/${name}`, 'music/menu', 'music/jingles']);
+    const step = () => {
+      if (this.tape !== T || T.stopping) return;
+      const now = this.ctx.currentTime;
+      if (T.next < now - 1) T.next = now + 0.05;   // the app was asleep
+      if (T.next < now + 1.5) { const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(T.g); s.start(Math.max(now, T.next)); T.src = [...T.src.slice(-1), s]; T.next += T.loop; }
+      T.timer = setTimeout(step, 400);
+    };
+    step();
+  }
+  stopTape(fade) {
+    const T = this.tape;
+    if (!T || T.stopping) return;
+    T.stopping = true; clearTimeout(T.timer);
+    const t = this.ctx.currentTime;
+    T.g.gain.setTargetAtTime(0, t, fade / 3);
+    for (const s of T.src) s.stop(t + fade + 0.3);
+    this.tape = null;
+  }
   stopMusic(fade = 0.5) {
     this.wantSong = null;
+    if (this.ctx) { this.stopTape(fade); this.hush(); }
     if (!this.ctx || !this.song) return;
     const t = this.ctx.currentTime, song = this.song;
     song.stopping = true;

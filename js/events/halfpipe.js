@@ -104,7 +104,7 @@ class Halfpipe extends GarageStage {
   }
   pop(q) {
     const { hud, sound, buzz } = this.ctx;
-    if (q === 2) { this.hit(2, 'Up you go!', { dur: 0.6, punch: 0.06 }); sound.boing(1); } else if (q === 1) { sound.boing(0.6); buzz('tick'); hud.say('Higher up!', 'white', { dur: 0.6 }); } else { this.streak = 0; hud.say(this.a.wait ? 'Let go sooner' : 'No push', 'white', { dur: 0.6 }); }
+    if (q === 2) { this.hit(2, 'Up you go!', { dur: 0.6, punch: 0.06 }); sound.clack(0, 'crunch', 1); } else if (q === 1) { sound.clack(0, 'crunch', 0.6); buzz('tick'); hud.say('Higher up!', 'white', { dur: 0.6 }); } else { this.streak = 0; hud.say(this.a.wait ? 'Let go sooner' : 'No push', 'white', { dur: 0.6 }); }
     if (this.n <= 2) hud.hint('swipe', 'Swipe where the arrow points');
   }
   // the next trick the judges want
@@ -155,7 +155,7 @@ class Halfpipe extends GarageStage {
     this.jot(`jump: ${['no push', 'ok', 'gold'][a.q2 ?? a.q]}, ${a.T.toFixed(1)} s in the air, tricks ${a.tricks.map((x) => (x.good ? 'g' : 'w')).join('') || '-'}${u < 0.82 ? ' and fell' : a.cur ? ' and just landed' : ''}, ${a.pts}`);
     if (u < 0.82) {
       s.crash = 1; s.spin = 0; this.log.push(0);
-      this.miss('Wipe-out!', { big: true, dur: 0.9, shake: 1.6, sub: a.pts ? `${a.pts} points gone` : '' }); sound.thump(1.2); sound.wood?.(1);
+      this.miss('Wipe-out!', { big: true, dur: 0.9, shake: 1.6, sub: a.pts ? `${a.pts} points gone` : '' }); sound.land('crunch', 1.2); sound.clack(0);
       this.burst(26, 16);
     } else {
       if (a.cur) { const n = a.tricks.filter((x) => x.good).length + 1; a.pts += Math.round((a.cur.good ? worth(n) : 3) / 2); a.tricks.push(a.cur); }
@@ -163,7 +163,7 @@ class Halfpipe extends GarageStage {
       const c = a.tricks.length;
       if (c) { hud.say(`+${a.pts}`, a.cur ? 'white' : c > 2 ? 'gold' : 'green', { big: true, dur: 0.8, sub: a.cur ? 'just about' : c > 3 ? 'Four in one jump!' : c > 2 ? 'Three in one jump!' : '' }); sound.coin(Math.min(6, c * 2)); } else hud.say('No trick', 'white', { dur: 0.6 });
       if (c > 2) this.punch(0.05);
-      sound.clack(0); buzz('good'); hud.bump(); this.burst(10, 9);
+      sound.clack(0, 'crunch', 0.9); buzz('good'); hud.bump(); this.burst(10, 9);
       this.chase(this.total);
     }
     if (this.n > 2) hud.hint(''); else hud.hint('release', '<b>Hold</b>, then let go on the gold');

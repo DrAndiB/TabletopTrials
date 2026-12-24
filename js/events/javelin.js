@@ -71,7 +71,7 @@ class Javelin extends RugStage {
     if (this.phase === 'run') {
       this.v = lerp(VRUN[0], VRUN[1], clamp((this.x - RUN_X) / -RUN_X, 0, 1));
       this.x += this.v * dt;
-      const st = Math.floor(this.x / 5.7); if (st !== this.st) { this.st = st; sound.step(0.9); }
+      const st = Math.floor(this.x / 5.7); if (st !== this.st) { this.st = st; sound.step(0.9, 0, 'soft'); }
       for (const e of evs) {
         if (e.k === 'down' && !this.held) { this.held = true; this.a0 = this.angle; hud.hint('release', 'Let go just before the red line'); }
         if (e.k === 'up' && this.held && !e.more) { this.throw(); return; }
@@ -135,7 +135,7 @@ class Javelin extends RugStage {
       const m = Math.max(0, Math.round(((p.x + Math.cos(p.pitch) * 6) * M_PER_UNIT + p.pops * POP) * 10) / 10);
       this.marks.push(m); this.last = m; this.jot(`throw: ${this.thrown}, ${p.pops} balloons, ${m} m`);
       const better = this.best == null || m > this.best; if (better) this.best = m;
-      sound.thump(0.8); this.shake(0.7);
+      sound.land('dart'); this.shake(0.7);
       this.particles.emit(p.x + 5, RUG_Y, 0, { n: 14, spread: 7, up: 9, color: 0xc98a70, size: 0.9, life: 0.5, grav: 30 });
       this.to('landed');
       hud.num(`${m.toFixed(1)} m`, better ? 'your best' : `best ${this.best.toFixed(1)} m`); hud.bump();

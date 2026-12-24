@@ -101,7 +101,7 @@ class Hurdles extends Runner {
   }
   knock(ru, k, hard) {
     for (const p of this.pencils) if (p.ru === ru && p.k === k && p.t < 0) { p.t = 0; p.spin = (hard ? 4 : 2.5) * (Math.random() < 0.5 ? -1 : 1); p.dx = hard ? 5 : 3; }
-    if (Math.abs(ru.x - this.me.x) < 60) this.ctx.sound.clack();
+    if (Math.abs(ru.x - this.me.x) < 60) this.ctx.sound.clack(0, 'domino', ru === this.me ? 1 : 0.45);
   }
 
   off({ q, tap }) {
@@ -171,7 +171,7 @@ class Hurdles extends Runner {
     ru.crossed = 'down';
     if (clip) { this.flow *= 0.6; ru.v *= 0.72; ru.stumbleT = 0.4; this.miss('Clipped it', { dur: 0.7 }); } else {
       this.flow = 0.05; ru.downT = 0.75; ru.v *= 0.5; ru.y = 0; ru.vy = 0; ru.air = false; this.falls++;
-      this.miss('Crash!', { big: true, dur: 0.8, shake: 1 }); this.ctx.sound.thump(0.8);
+      this.miss('Crash!', { big: true, dur: 0.8, shake: 1 }); this.ctx.sound.land('tumble', 1);
     }
   }
   note() {

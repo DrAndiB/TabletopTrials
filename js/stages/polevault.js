@@ -207,7 +207,7 @@ export class PlayroomStage extends Play {
 
   knockBar() {
     this.barFall = { t: 0, vy: 0, y: this.barY + 0.35, rz: 0, dir: this.r() < 0.5 ? -1 : 1 };
-    this.ctx.sound.clack(0);
+    this.ctx.sound.clack(0, 'pen');
   }
 
   // where the hands are during the swing, u 0..1: the straw bends, and stands up straight at PUSH_U

@@ -283,7 +283,7 @@ function showResult() {
   $('#res-line').innerHTML = `${line}${record ? '<br><span class="badge">Your best ever</span>' : ''}`;
   newHat(before);
   show('result');
-  if (won) sound.jingle(mine.c.seed, true); else sound.pick();
+  sound.result(mine.dnf ? 3 : mine.place, record);
 }
 // a new hat? say so on the result card, and put it on
 function newHat(before) {
@@ -336,7 +336,7 @@ function partyResult() {
     $('#res-title').textContent = `${wins(rows[0].c.name)}!`;
     $('#res-list').innerHTML = rows.map((r) => row(r, `<span><em>${run.points[r.c.k]}</em> <span class="pts">+${POINTS[r.place]}</span></span>`)).join('');
     buttons([{ text: last ? 'The podium' : 'Next event', fn: last ? partyPodium : () => { run.i++; run.p = 0; run.marks = []; run.fill = null; loadEvent(); } }]);
-    sound.jingle(rows[0].c.seed, true);
+    sound.result(0);
   }
   show('result');
 }
@@ -471,6 +471,7 @@ function orientation(mode) {
 orientation(S.orient);
 
 function confetti(paint = countryByCode(run?.me?.code || S.code).paint) {
+  sound.play('popper');
   const box = $('#confetti');
   box.innerHTML = '';
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -530,7 +531,7 @@ window.__ttBack = () => {
   return 'ok';
 };
 window.addEventListener('resize', () => R.resize());
-document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'none') togglePause(); });
+document.addEventListener('visibilitychange', () => { sound.asleep(document.hidden); if (document.hidden && screen === 'none') togglePause(); });
 
 // ---------- main loop ----------
 function frame(now) {

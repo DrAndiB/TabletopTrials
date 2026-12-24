@@ -39,7 +39,7 @@ class PoleVault extends PlayroomStage {
     if (this.phase === 'run') {
       const u = clamp((a.x - RUN_X) / (ZONE[1] - RUN_X), 0, 1);
       a.v = lerp(17, VMAX, Math.sqrt(u)); a.x += a.v * dt;
-      const st = Math.floor(a.x / 5.7); if (st !== this.st) { this.st = st; sound.step(0.9); }
+      const st = Math.floor(a.x / 5.7); if (st !== this.st) { this.st = st; sound.step(0.9, 0, 'soft'); }
       if (!this.inGold && a.x > ZONE[1]) buzz('tick');
       this.inGold = a.x > ZONE[1];
       const e = evs.find((q) => q.k === 'down');
@@ -50,7 +50,7 @@ class PoleVault extends PlayroomStage {
         const g = clamp((x + (this.ctx.easy ? 4 : 0) - ZONE[1]) / (ZONE[2] - 1 - ZONE[1]), 0, 1);
         a.plant = g > 0 ? 0.7 + 0.3 * g : clamp(0.7 - (ZONE[1] - x) / 20, 0.1, 0.7);
         a.px = clamp(a.x, -24, -13); a.x0 = a.x; a.u = 0;
-        this.to('swing'); sound.thump(0.6);
+        this.to('swing'); sound.land('pen', 0.8);
         if (a.plant > 0.9) this.hit(2, 'Perfect plant!', { dur: 0.6 }); else this.hit(1, a.plant < 0.5 ? 'Early' : null, { dur: 0.5 });
         if (this.goes < 4) hud.hint('release', 'Let go when the straw is upright');
       } else if (a.x > ZONE[2] + 1.5) { this.jot(`${this.height.toFixed(2)}: no plant`); this.fail('Too late to plant!'); }

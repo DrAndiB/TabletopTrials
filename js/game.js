@@ -11,6 +11,7 @@ import { loadModels } from './models.js';
 
 const STEP = 1 / 120;
 const EVENT_MUSIC = 0.45;   // the music during an event, relative to the menus: in the background
+const songOf = (def) => (def.season === 'Winter' ? 'winter' : 'summer');
 
 export class Game {
   constructor(R, stick, sound, hud) {
@@ -35,6 +36,7 @@ export class Game {
     this.competitors = list.map((c, i) => ({ ...c, index: i, human: c === me, flag: flagURL(c.code, 72) }));
     this.kit = makeKit({ scene: this.R.scene, quality: this.R.quality, seed });
     this.sound.setScene?.(def.id);
+    if (!def.quiet) this.sound.prepare?.(songOf(def));
     await loadModels('figurine', 'hats', 'crowd', 'gear', ...(def.models || []));
     this.ev = def.create(this.makeContext({ lv, seed, attract, easy }));
     await this.ev.build();
@@ -78,7 +80,8 @@ export class Game {
 
   start() {
     if (this.def.quiet) this.sound.stopMusic?.(0.3);      // the event makes its own music
-    else this.sound.playMusic?.(this.def.season === 'Winter' ? 'winter' : 'summer', EVENT_MUSIC);
+    else this.sound.playMusic?.(songOf(this.def), EVENT_MUSIC);
+    this.sound.hold?.(false);
     this.stick.enable(true);
     this.stick.range = 60;
     this.hud.begin(this.competitors);
@@ -97,13 +100,13 @@ export class Game {
 
   // the closing ceremony, at the best spot in the room of the last event; resolves when tapped away
   ceremony(medallists, title, sub) {
+    this.sound.stopMusic?.(0.4); this.sound.podium?.();
     const spot = this.ev?.ceremonySpot?.();
     if (!spot || !medallists.length) return Promise.resolve();
     this.hud.visible(false);
     this.director = new Ceremony(this.kit, this.R, spot, medallists);
     this.caption(title, sub);
     this.stick.enable(true);
-    this.sound.stopMusic?.(0.4); this.sound.fanfare?.();
     this.ceremonyT = 0;
     return new Promise((resolve) => { this.ceremonyEnd = () => { this.ceremonyEnd = null; this.stick.enable(false); this.caption(null); resolve(); }; });
   }
@@ -111,7 +114,7 @@ export class Game {
   get pace() { return this.speed * (1 - 0.85 * this.wake); }
   pause(on) {
     if (this.state !== 'running') return false;
-    this.paused = on;
+    this.paused = on; this.sound.hold?.(on);
     if (on && this.track) this.track.pauses++;
     if (!on) this.wake = 1;                       // time picks up speed again after a pause, over a second
     this.stick.enable(!on);

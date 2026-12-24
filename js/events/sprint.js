@@ -47,7 +47,7 @@ export class Runner extends HallStage {
         const beaten = ru.place === 0;
         this.ctx.hud.hint(''); this.ctx.hud.combo(0);
         this.ctx.hud.say(beaten ? 'First!' : `${ORD[ru.place]}`, beaten ? 'gold' : 'white', { big: true, dur: 1.3, sub: `${ru.time.toFixed(2)} s` });
-        this.ctx.sound.climb(ru.place); this.ctx.buzz('good');
+        this.ctx.sound.climb(ru.place); this.ctx.sound.play('tape'); this.ctx.buzz('good');
         this.ctx.slow(0.3, 0.7); this.punch(0.12);
       }
     } else if (this.phase === 'over' || this.phase === 'done') {

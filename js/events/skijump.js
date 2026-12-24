@@ -130,14 +130,14 @@ class SkiJump extends LivingRoomStage {
     this.inWind = damp(this.inWind, w, 12, dt);
     if (yc != null) { this.rode += w * dt; this.could = (this.could || 0) + dt; }
     P.stepFlight(f, this.trim, dt, w, this.open);
-    sound.setLoop('wind', 0.1 + 0.5 * this.inWind, 500 + 700 * this.inWind);
+    sound.setLoop('wind', 0.1 + 0.5 * this.inWind, 500 + 700 * this.inWind); sound.setLoop('fan', 0.6);
     hud.num(`${P.metresAt(f.x).toFixed(0)} m`, '');
     const left = f.x < 42 ? 9 : this.toGo();
     if (left < 1.1 && !this.near) { this.near = true; hud.hint('release', 'Let go to land'); }
     if (left < 0.5 && !this.slowed && !this.legs) { this.slowed = true; this.ctx.slow(this.at([0.55, 0.7, 0.8, 0.85]), 0.5); }
     const free = evs.some((e) => (e.k === 'up' && !e.more) || (e.k === 'down' && !this.held));
     this.held = stick.down;
-    if (left < 1 && free && !this.legs) { this.legs = { left }; this.open = 0.55; sound.click?.(); }
+    if (left < 1 && free && !this.legs) { this.legs = { left }; this.open = 0.55; sound.whoosh(0.2); }
     if (f.y <= this.ground(f.x)) this.touch();
   }
   touch() {
@@ -149,9 +149,9 @@ class SkiJump extends LivingRoomStage {
     this.marks.push(total); this.last = total;
     this.jot(`jump: ${this.popped}, in the wind ${Math.round((100 * this.rode) / Math.max(0.1, this.could))}%, legs ${l == null ? 'never' : `${l.toFixed(2)} s`} before landing (${['perfect', 'good', 'plain', 'fall'][q]}), ${m} m`);
     const better = this.best == null || total > this.best; if (better) this.best = total;
-    this.to('landed'); sound.setLoop('wind', 0, 600); hud.hint('');
+    this.to('landed'); sound.setLoop('wind', 0, 600); sound.setLoop('fan', 0); hud.hint('');
     this.particles.emit(f.x, f.y + 0.5, 0, { n: q === 3 ? 40 : 22, spread: q === 3 ? 16 : 10, up: 9, vx: 8, color: 0xffffff, size: 1.4, life: 0.8, alpha: 0.8, grav: 22 });
-    sound.thump(q === 3 ? 1 : 0.7); this.shake(q === 3 ? 1.1 : 0.5); buzz(q === 3 ? 'bad' : 'good');
+    sound.land('crunch', q === 3 ? 1.2 : 0.9); if (q === 3) sound.clack(0); this.shake(q === 3 ? 1.1 : 0.5); buzz(q === 3 ? 'bad' : 'good');
     if (q === 3) this.miss('Tumble!', { big: true, dur: 0.9 }); else this.hit(q === 0 ? 2 : 1, ['Perfect landing!', 'Good landing', l < 0.04 ? 'Legs too late' : 'Legs too early'][q], { dur: 0.9, big: q === 0, punch: 0.05 });
     const s = [10, 8.5, 7, 4][q];
     this.setJudgeCards(this.judges.map((_, i) => clamp(s + (q ? ((i * 7) % 3) * 0.5 - 0.5 : 0), 0, 10)), []);

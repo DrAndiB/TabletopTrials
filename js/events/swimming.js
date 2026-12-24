@@ -68,7 +68,7 @@ class Swimming extends TubStage {
     if (this.phase === 'count') {
       const go = this.countdown(evs);
       if (this.gone != null) this.moveRivals(now - this.gone);
-      if (go) { this.to('race'); this.startT = this.gone; s.off = true; s.v = 15 + go.q * 2; s.vy = 15; this.ctx.hud.hint('hold', 'Hold to dive, let go to leap'); this.ctx.sound.boing(0.5); }
+      if (go) { this.to('race'); this.startT = this.gone; s.off = true; s.v = 15 + go.q * 2; s.vy = 15; this.ctx.hud.hint('hold', 'Hold to dive, let go to leap'); this.ctx.sound.whoosh(0.8); }
       return;
     }
     if (this.phase === 'race') { this.moveRivals(now - this.startT); this.race(dt, now, evs); return; }
@@ -87,7 +87,7 @@ class Swimming extends TubStage {
       // the tumble turn: a press as the feet touch the wall kicks off hard
       s.turn -= dt; s.y = damp(s.y, -7, 9, dt); s.vy = 0;
       if (!s.kicked && this.pressT > this.wallT - 0.22) { s.kicked = true; this.hit(2, 'Big kick-off!', { dur: 0.8 }); }
-      if (s.turn <= 0) { s.v = s.kicked ? 23 : 15; s.d = LEN1 + 0.01; this.turned = true; this.bubbles(s, 10); sound.whoosh(0.6); }
+      if (s.turn <= 0) { s.v = s.kicked ? 23 : 15; s.d = LEN1 + 0.01; this.turned = true; this.bubbles(s, 10); sound.play('bubbles') || sound.whoosh(0.6); }
       return;
     }
     const wasUp = s.y > 0;
@@ -97,7 +97,7 @@ class Swimming extends TubStage {
       const dtp = now - this.pressT;
       if (hold && dtp < this.win(ENTRY)) this.entry(s, dtp);
     } else if (!wasUp && s.y > 0) { sound.splash(0.35); this.splash(toX(s.d), s.z, 9); s.judged = true; }
-    if (!s.judged && now - this.enterT > this.win(ENTRY)) { s.judged = true; if (!hold) { this.splats++; s.v *= 0.9; this.streak = 0; hud.combo(0); sound.thump(0.4); hud.say('Splash!', 'white', { dur: 0.6 }); } }
+    if (!s.judged && now - this.enterT > this.win(ENTRY)) { s.judged = true; if (!hold) { this.splats++; s.v *= 0.9; this.streak = 0; hud.combo(0); sound.splash(1); hud.say('Splash!', 'white', { dur: 0.6 }); } }
     // the water slows you down to a paddle; the air does not
     s.v = damp(s.v, CRUISE, s.y > 0 ? 0.08 : s.v > CRUISE ? 0.48 : 1.2, dt);
     const d0 = s.d;
@@ -178,6 +178,7 @@ class Swimming extends TubStage {
       this.excite = 0.2 + 0.6 * clamp(s.d / D, 0, 1);
     }
     hud.rush(P === 'race' ? clamp((this.me.v - 16) / 12, 0, 0.7) : 0);
+    this.ctx.sound.setLoop('water', P === 'race' && this.me.y <= 0 ? clamp(this.me.v / 28, 0.2, 1) : 0);
     this.camera(real, tt);
   }
 

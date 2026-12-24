@@ -1,0 +1,9 @@
+# downloaded recordings (fetch again with tools/fs_search.py --get, see README) and renders
+raw/**/*.mp3
+raw/**/*.wav
+raw/**/*.m4a
+raw/**/*.flac
+raw/**/*.ogg
+raw/**/*.aac
+work/*
+!work/amb.json

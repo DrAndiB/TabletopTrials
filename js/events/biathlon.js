@@ -173,8 +173,8 @@ class Biathlon extends LoungeStage {
     if (this.k === SHOTS) this.jot(`range ${this.visits}: ${me.shots.filter(Boolean).length} of ${SHOTS}, off by ${this.shotAt.join(' ')} caps, pulse ${Math.round(85 + 105 * this.rangeP)}, ${(now - this.rangeT).toFixed(1)} s`);
     const gp = me.gun.getWorldPosition(this.tv ??= new THREE.Vector3());
     this.particles.emit(gp.x, gp.y + 0.2, gp.z - 5, { n: 6, spread: 3, up: 2, color: 0xffffff, size: 0.9, life: 0.4, alpha: 0.7, grav: 0 });
-    sound.pop();
-    if (hit) { c.flip = 0; this.hits++; this.hit(Math.hypot(x, y) < 0.45 ? 2 : 1, null, { punch: 0.05 }); this.particles.emit(c.x, c.y, c.z + 1, { n: 10, spread: 9, up: 6, color: 0xffd34d, size: 0.6, life: 0.5, grav: 26 }); }
+    sound.play('cork') || sound.pop();
+    if (hit) { sound.play('cap', { when: 0.05, v: 0.9 }); c.flip = 0; this.hits++; this.hit(Math.hypot(x, y) < 0.45 ? 2 : 1, null, { punch: 0.05 }); this.particles.emit(c.x, c.y, c.z + 1, { n: 10, spread: 9, up: 6, color: 0xffd34d, size: 0.6, life: 0.5, grav: 26 }); }
     else { this.miss('Missed', { dur: 0.6, shake: 0.3 }); this.particles.emit(c.x + x * CAP.r, c.y + y * CAP.r, c.z, { n: 6, spread: 5, up: 3, color: 0xd8b07c, size: 0.6, life: 0.4, grav: 26 }); }
     void buzz;
     this.next(now, this.k >= SHOTS ? 0.45 : 0.22);
@@ -241,6 +241,7 @@ class Biathlon extends LoungeStage {
     else {
       const v = sk.v || 0; sk.anim = (sk.anim + (0.55 + 0.75 * push) * (v / 48) * dt) % 1;
       const w = sk.anim * TAU, sw = Math.sin(w), e = 0.35 + 0.65 * push;
+      if (sk.me && P === 'race' && Math.sign(sw) !== sk.foot) { sk.foot = Math.sign(sw); this.ctx.sound.play('ski', { v: 0.25 + 0.5 * push, pan: 0.25 * sk.foot }); }
       // skating: the legs push out to the sides, the arms swing along; bent over uphill, hanging when out of breath
       pose = { ...REST, y: -0.5 - 0.35 * push, lean: 0.35 + 0.25 * push + (p.kind === 'climb' ? 0.25 : 0), roll: -0.2 * sw * e, hipL: 0.45 + 0.35 * sw * e, hipR: 0.45 - 0.35 * sw * e, kneeL: 0.75 + 0.3 * sw * e, kneeR: 0.75 - 0.3 * sw * e, spL: 0.12 + 0.42 * Math.max(0, -sw) * e, spR: 0.12 + 0.42 * Math.max(0, sw) * e, vee: 0.24, shL: 0.2 - 1.1 * sw * e, shR: 0.2 + 1.1 * sw * e, elL: 0.7, elR: 0.7, abL: 0.25, abR: 0.25, head: -0.2 };
       if (sk.me && this.blown) pose = blendPose(pose, { ...pose, lean: 1, head: 0.5, shL: 0.9, shR: 0.9, elL: 0.1, elR: 0.1 }, 0.9);
