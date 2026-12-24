@@ -3,13 +3,12 @@
 // to the floor on stacks of books. Units are cm and toy seconds.
 //
 // A sled is { s, v, phi }: distance along the track, speed and angle up the tube wall (0 = the bottom,
-// + = the right-hand wall). In a bend the sled rides up the outside wall; the fast line is where
-// centrifugal push and gravity balance. Riding off it and steering scrub speed; the lip brakes hard.
+// + = the right-hand wall). In a bend it swings up the outside wall by itself; a finger moves it from there.
 
 export const RT = 6.2;             // tube radius
 export const G = 30;
 export const PUSH = 30;            // the push zone at the top: run behind the sled, then jump in
-export const PHYS = { cf: 0.42, mu: 0.012, drag: 0.00035, off: 1.6, steerCost: 0.01, steer: 0.9, pull: 1.8, high: 1.55, lip: 1.3, scrape: 1.2 };
+export const LIP = 1.34;           // this far up is the edge of the tube
 export const DS = 0.5;
 
 // the course: [kind, length or angle (deg, + = left), radius, drop]
@@ -76,34 +75,22 @@ export function buildTrack() {
   return { pts: raw, len, finishS, at, slope };
 }
 
-// the wall angle where centrifugal push and gravity balance
-export function phiStar(track, s, v) { return Math.atan2(PHYS.cf * v * v * track.at(s).k, G); }
+// the wall angle a sled rides at when left alone: where the push of the bend and gravity balance
+export function phiStar(track, s, v) { return Math.max(-0.8, Math.min(0.8, Math.atan2(0.34 * v * v * track.at(s).k, G))); }
 
-// one physics step. steer -1..1 (+ = up the right wall). Left alone, a sled rides too high in a bend
-// (it swings up past the line) and can hit the lip; steering moves it at a steady rate, against a pull
-// back to where it wants to ride.
+export const RUN = { v0: 29, v1: 38, pull: 0.55, reach: 1.15, follow: 6.5, boost: 9, max: 20, fade: 0.62, scrape: 16, hit: 0.62 };
+// one step of a run. steer -1..1 (+ = up the right wall); sl.boost: what the gold strips have given
 export function stepSled(track, sl, dt, steer) {
-  const P = PHYS, p = track.at(sl.s);
-  const sinA = track.slope(sl.s);
-  const ac = P.cf * sl.v * sl.v * p.k;
-  const star = Math.atan2(ac, G);
-  const nat = star * P.high + (sl.wob || 0);
-  const prev = sl.phi;
-  sl.phi += ((nat - sl.phi) * P.pull + steer * P.steer) * dt;
-  sl.w = (sl.phi - prev) / dt;
-  let scrape = 0;
-  if (Math.abs(sl.phi) > P.lip) { sl.phi = Math.sign(sl.phi) * P.lip; scrape = 1; }
-  const off = sl.phi - star;
-  const a = -G * sinA - P.mu * G - P.drag * sl.v * sl.v
-    - sl.v * (P.off * Math.min(off * off, 0.3) + P.steerCost * Math.abs(steer)) - scrape * sl.v * P.scrape;
-  sl.v = Math.max(3, sl.v + a * dt);
-  sl.s += sl.v * dt;
-  sl.star = star; sl.scrape = scrape; sl.off = off;
+  const R = RUN, u = Math.max(0, Math.min(1, sl.s / track.finishS));
+  const star = phiStar(track, sl.s + 2, sl.v + sl.boost);
+  const want = Math.max(-1.45, Math.min(1.45, star + steer * R.reach));
+  sl.phi += (want - sl.phi) * Math.min(1, R.follow * dt);
+  sl.scrape = Math.abs(sl.phi) > LIP - 0.06;
+  if (Math.abs(sl.phi) > LIP) sl.phi = Math.sign(sl.phi) * LIP;
+  sl.v += (R.v0 + (R.v1 - R.v0) * u - sl.v) * R.pull * dt;
+  if (sl.scrape) sl.v = Math.max(16, sl.v - R.scrape * dt);
+  sl.boost *= Math.exp(-R.fade * dt);
+  sl.s += (sl.v + sl.boost) * dt;
+  sl.star = star;
   return sl;
-}
-
-// a steady pair of hands on the steering: aim at the line, damp the swing
-export function autoSteer(sl, dead = 0.08) {
-  const err = (sl.star ?? 0) - sl.phi;
-  return Math.abs(err) < dead ? 0 : Math.sign(err);
 }

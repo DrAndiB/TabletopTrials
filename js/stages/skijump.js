@@ -1,59 +1,26 @@
-// Ski jump: an ironing board leaned on the sofa is the in-run, a ruler on a step stool the take-off
-// table, and a mountain of sofa cushions under a duvet the landing hill. Two jumps each.
-// Tap ACTION to push off, keep your balance with LEFT/RIGHT, tap ACTION in the green zone to jump,
-// lean with LEFT/RIGHT against the desk fan's gusts (they are announced), and tap ACTION just before
-// touchdown to land a telemark.
+// The living room on a snowy afternoon: an ironing board leaned on the sofa for an in-run, a ruler on a step stool for a
+// take-off table, a mountain of cushions under a duvet for a hill, and a desk fan for the wind.
 import * as THREE from '../../vendor/three.bundle.js';
-import { Figurine, POSES, blendPose } from '../figurine.js';
-import { crowd, banner, letterBlock, stuffedAnimal } from '../props.js';
-import * as P from './skijump-physics.js';
+import { Figurine } from '../figurine.js';
+import { banner, letterBlock, stuffedAnimal } from '../props.js';
+import * as P from '../events/skijump-physics.js';
+import { Play, closeRoom } from '../play.js';
 import { Particles } from '../fx.js';
-import { winFor, helped } from '../sizes.js';
-import { clamp, damp, rng, makeNoise2D } from '../util.js';
-import { hudKit, Skipper } from './common.js';
+import { damp, rng, makeNoise2D } from '../util.js';
 import { paneWindow, snowSky, FairyLights, snowCrowd, ChristmasTree } from '../venues.js';
 
-const HILL_Z = 22;            // the hill is 44 wide (z from -22 to 22)
-const OUTRUN_X = 166;         // where the baking tray starts
-const TRAY_Y = 1.1;
-const ORD = ['1st', '2nd', '3rd', '4th'];
-const JUDGES = 5;
+export const HILL_Z = 22;            // the hill is 44 wide (z from -22 to 22)
+export const OUTRUN_X = 166;         // where the baking tray starts
+export const TRAY_Y = 1.1;
 const BOARD_W = 34, BOARD_TH = 2.6, BOARD_OVER = 20;   // ironing board width, thickness, overhang above the top
 const TRACK_Z = 0.55;         // the ski tracks sit under the figurine's feet
-// computer jumpers: where they tap (units before the edge, mean and spread), how often they check their
-// balance (s), how much drift they let go before correcting (in-run and flight), how hard they correct,
-// how precise their landing tap is, how often they see a gust coming, and how often they get
-// distracted near the end of a flight
-const BOT = {
-  easy: { tap: [21, 6], look: 0.3, thr: 0.45, fly: 0.42, push: 0.8, land: 0.16, gust: 0.1, oops: 0.22 },
-  normal: { tap: [17, 5], look: 0.2, thr: 0.3, fly: 0.3, push: 0.9, land: 0.09, gust: 0.4, oops: 0.1 },
-  hard: { tap: [8.5, 3.5], look: 0.13, thr: 0.2, fly: 0.2, push: 1, land: 0.05, gust: 0.75, oops: 0.04 },
-};
-
 // top of the ironing board at a given x (the board's straight part, extended above the start)
 const boardY = (x) => P.T0.y + (P.T0.x - x) * Math.tan(-P.BOARD.ang);
 
 // the woolly rug under the hill and the outrun (330 x 130 at (120, -6), 1.2 thick): stand on it, or on the floor
 const groundY = (x, z) => (Math.abs(x - 120) < 164 && Math.abs(z + 6) < 64 ? 1.2 : 0);
 
-class SkiJump {
-  constructor(ctx) {
-    this.ctx = ctx;
-    this.r = ctx.rand;
-    this.phase = 'pre';
-    this.t = 0;
-    this.cam = { x: -60, y: 90, z: 0, yaw: 0.35, pitch: 0.12, width: 90 };
-    this.excite = 0.1;
-    this.jumpers = [];
-    this.order = [];
-    this.turn = -1;
-    this.round = 1;
-    this.gusts = [];
-    this.gust = 0;
-    this.fanAim = 0;
-  }
-
-  // ---------------------------------------------------------------- venue
+export class LivingRoomStage extends Play {
   async build() {
     const { kit: K, R, competitors } = this.ctx;
     // a snowy December afternoon: cool light from the window, the tree lights glowing warm
@@ -62,7 +29,7 @@ class SkiJump {
       hemiSky: 0xd4def4, hemiGround: 0x5c4f45, hemiIntensity: 0.58,
       envIntensity: 0.42, exposure: 0.92, background: 0x1c2130, shadowRadius: 4,
     });
-    this.noise = makeNoise2D(17);
+    this.noise = makeNoise2D(17); this.jumpers = []; this.fanAim = 0;
     this.buildRoom(K);
     this.buildSofa(K);
     this.buildInrun(K);
@@ -81,16 +48,12 @@ class SkiJump {
       holder.add(fig.root);
       fig.root.rotation.y = Math.PI / 2;
       K.group.add(holder);
-      const j = {
-        c, fig, holder, i, jumps: [], total: 0, bot: c.human ? null : this.makeBot(),
-        home: { x: 262 + i * 10, z: -18 - (i % 2) * 6 }, idle: this.r() * 10,
-      };
-      this.jumpers.push(j);
+      const home = { x: 262 + i * 10, z: -18 - (i % 2) * 6 };
+      holder.position.set(home.x, groundY(home.x, home.z), home.z); fig.root.rotation.y = 0.4;
+      this.jumpers.push({ c, fig, holder, i, home, idle: this.r() * 10 });
     });
-    this.placeWaiting(true);
-    this.buildGustSign(K);
-    this.buildHud();
-    this.applyCamera(1);
+    this.me = this.jumpers.find((j) => j.c.human);
+    closeRoom(K, [{ x: 440, z: 60, ry: -Math.PI / 2, w: 420 }, { x: -340, z: 60, ry: Math.PI / 2, w: 420 }], { h: 260, color: 0xbcc9d8, skirt: 10 });
   }
 
   fabric(K, { base = '#d9c7a8', stripe = null, check = null, dots = null, seed = 1 } = {}) {
@@ -249,16 +212,15 @@ class SkiJump {
     board.position.set(P.T0.x, P.T0.y, 0);
     board.rotation.z = P.BOARD.ang;
     g.add(board);
-    // the ruler (take-off table), its last stretch taped green: the jump zone, the stretch before it
-    // yellow (from there a tap is early)
+    // the ruler (take-off table), taped green, and gold at the very end: that is where to jump
     const rlen = P.TABLE.len + 1;
     const rc = K.TX.makeCanvas(512, 64), r2 = rc.getContext('2d');
     r2.fillStyle = '#e8cf8f'; r2.fillRect(0, 0, 512, 64);
     r2.fillStyle = '#2b2622';
     for (let k = 0; k <= 170; k++) { const x = 6 + k * 2.95; r2.fillRect(x, 0, 1.6, k % 10 === 0 ? 22 : k % 5 === 0 ? 15 : 9); if (k % 10 === 0 && k < 170) { r2.font = '12px Rubik, sans-serif'; r2.fillText(String(k / 10), x + 2, 36); } }
-    const zonePx = (P.JUMP_ZONE / rlen) * 512;
-    r2.fillStyle = 'rgba(47,174,90,0.88)'; r2.fillRect(512 - zonePx, 0, zonePx, 64);
-    r2.fillStyle = '#ffffff'; r2.font = '30px "Lilita One", Impact, sans-serif'; r2.textAlign = 'center'; r2.fillText('JUMP!', 512 - zonePx / 2, 46);
+    const zonePx = (P.GOLD / rlen) * 512;
+    r2.fillStyle = 'rgba(53,181,102,0.9)'; r2.fillRect(0, 0, 512 - zonePx, 64);
+    r2.fillStyle = '#ffc21a'; r2.fillRect(512 - zonePx, 0, zonePx, 64);
     r2.fillStyle = 'rgba(255,255,255,0.85)'; r2.fillRect(0, 28, 512 - zonePx, 3); r2.fillRect(0, 34, 512 - zonePx, 3);
     const rulerTop = new THREE.MeshPhysicalMaterial({ map: K.TX.toTexture(rc, { wrap: false }), roughness: 0.4, clearcoat: 0.5 });
     const ruler = new THREE.Mesh(new THREE.BoxGeometry(rlen, 0.5, 7), [K.paint(0xd9bb73), K.paint(0xd9bb73), rulerTop, K.paint(0xd9bb73), K.paint(0xd9bb73), K.paint(0xd9bb73)]);
@@ -267,10 +229,10 @@ class SkiJump {
     ruler.rotation.z = tAng;
     ruler.castShadow = true; ruler.receiveShadow = true;
     g.add(ruler);
-    // yellow "early" tape on the board before the ruler
-    const early = P.ARMED - P.TABLE.len;
-    const yt = new THREE.Mesh(new THREE.PlaneGeometry(early, 3).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
-    yt.position.set(-early / 2, 0.04, -BOARD_W / 2 + 3);
+    // the green starts on the board already
+    const early = P.GREEN - P.TABLE.len;
+    const yt = new THREE.Mesh(new THREE.PlaneGeometry(early, 7).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x35b566, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1 }));
+    yt.position.set(-early / 2, 0.02, 0); yt.receiveShadow = true;
     board.add(yt);
     // a wooden step stool with a thin book on top holds up the board's end and the ruler
     const wood = K.std({ color: 0xc89a6a, roughness: 0.55 });
@@ -359,7 +321,7 @@ class SkiJump {
     pg.setAttribute('position', new THREE.BufferAttribute(pts, 3));
     g.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.24, sizeAttenuation: true, transparent: true, opacity: 0.85, depthWrite: false })));
     // distance lines in coloured tape, the K-line in red, and number cards on toothpicks
-    const lines = [[70, '#3d7bd9'], [80, '#3d7bd9'], [90, '#e23b2e'], [100, '#2fae5a'], [110, '#f2c230'], [120, '#f2c230']];
+    const lines = [[70, '#3d7bd9'], [80, '#3d7bd9'], [90, '#e23b2e'], [100, '#3d7bd9'], [110, '#3d7bd9'], [120, '#3d7bd9'], [130, '#3d7bd9'], [140, '#3d7bd9']];
     const stripGeo = new THREE.BoxGeometry(1, 0.15, HILL_Z * 2 - 1);
     const cardGeo = new THREE.PlaneGeometry(7, 4.8);
     const pick = new THREE.CylinderGeometry(0.15, 0.15, 8, 6);
@@ -493,7 +455,7 @@ class SkiJump {
   buildJudges(K) {
     const g = K.group;
     // a shoe box with a cardboard sign and five plush judges on top
-    const bx = 214, bz = -60;
+    const bx = 184, bz = -46;
     const cc = K.TX.makeCanvas(512, 128), c = cc.getContext('2d');
     c.fillStyle = '#c69a62'; c.fillRect(0, 0, 512, 128);
     c.fillStyle = '#1f1a17'; c.font = '76px "Lilita One", Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -559,145 +521,23 @@ class SkiJump {
     });
   }
 
-  // a sign that pops up next to the jumper when a gust is coming: which way to lean, and the wind
-  buildGustSign(K) {
-    // the sign says what to do, nothing else: an arrow the way to lean and the words under it
-    const draw = (dir) => {
-      const c = K.TX.makeCanvas(256), g = c.getContext('2d');
-      g.fillStyle = '#ffc93c'; g.strokeStyle = '#1f1a17'; g.lineWidth = 10;
-      g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.fill(); g.stroke();
-      g.save(); g.translate(128, 104); g.scale(dir, 1);
-      g.fillStyle = '#1f1a17';
-      g.beginPath(); g.moveTo(-80, 0); g.lineTo(-22, -50); g.lineTo(-22, -20); g.lineTo(62, -20); g.lineTo(62, 20); g.lineTo(-22, 20); g.lineTo(-22, 50); g.closePath(); g.fill();
-      g.restore();
-      g.fillStyle = '#1f1a17'; g.font = '44px "Lilita One", Impact, sans-serif'; g.textAlign = 'center';
-      g.fillText(dir > 0 ? 'LEAN BACK' : 'LEAN FWD', 128, 200);
-      return K.TX.toTexture(c, { wrap: false });
-    };
-    this.gustTex = { back: draw(1), fwd: draw(-1) };
-    this.gustSign = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: this.gustTex.back, transparent: true, depthWrite: false }));
-    this.gustSign.visible = false;
-    this.gustSign.renderOrder = 5;
-    K.group.add(this.gustSign);
+  // the fan, the ribbon, the judges' cards, the snowmen and the lights. blow 0..1: how hard the fan is working
+  ambient(dt, tt, blow = 0) {
+    this.particles.update(dt);
+    this.fanAim = damp(this.fanAim, blow, 6, dt);
+    this.fanBlades.rotation.z -= dt * (26 + this.fanAim * 30);
+    this.fanHead.rotation.y = -Math.PI / 2 + Math.sin(tt * 0.6) * 0.45 * (1 - this.fanAim) - 0.35 * this.fanAim;
+    const pos = this.ribbon.geometry.attributes.position, B = this.ribbonBase, strength = 1 + this.fanAim * 0.8;
+    for (let i = 0; i < pos.count; i++) { const y = B[i * 3 + 1]; pos.setZ(i, Math.sin(-y * 0.9 + tt * 14) * 0.6 * (-y / 12) * strength); }
+    pos.needsUpdate = true;
+    for (const j of this.judges) { j.holder.scale.setScalar(damp(j.holder.scale.x, j.up ? 1 : 0.001, j.up ? 9 : 14, dt)); j.a.update(tt, j.up ? 0.25 : 0); }
+    this.crowd.update(tt, this.excite);
+    this.tree.update(tt); this.winLights.update(tt); this.pane.update(dt, tt);
   }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  // ---------------------------------------------------------------- per frame
-  frame(dt, paused) {
-    const ctx = this.ctx, tt = ctx.time();
-    if (!paused) this.particles.update(dt);
-    // waiting jumpers cheer the jumper on
-    this.jumpers.forEach((j) => {
-      if (j === this.cur && this.phase !== 'done') return;
-      const w = tt + j.idle;
-      const k = this.phase === 'flight' ? 1 : (Math.floor(w / 3) % 3);
-      j.fig.ground = true;
-      j.fig.setPose(this.phase === 'done' && j === this.winner ? POSES.cheer(w) : k === 1 ? POSES.cheer(w) : k === 2 ? POSES.wave(w) : POSES.stand(w));
-      j.fig.root.rotation.y = Math.PI / 2 - 1.2 + Math.sin(w * 0.3) * 0.2;
-      if (this.phase === 'done') j.fig.setExpression(j === this.winner ? 'wow' : 'happy');
-    });
-    const j = this.cur;
-    if (j && this.phase !== 'done') this.poseJumper(j, tt);
-    // fan and ribbon: the head swings round to the hill and the blades speed up before a gust
-    const warn = this.phase === 'flight' ? P.gustWarning(this.flight.t / P.FLIGHT.timeScale, this.gusts) : null;
-    if (this.fanBlades && !paused) {
-      this.fanAim = damp(this.fanAim, warn ? 1 : 0, 6, dt);
-      this.fanBlades.rotation.z -= dt * (26 + this.fanAim * 30);
-      this.fanHead.rotation.y = -Math.PI / 2 + Math.sin(tt * 0.6) * 0.45 * (1 - this.fanAim) - 0.35 * this.fanAim;
-      const pos = this.ribbon.geometry.attributes.position, B = this.ribbonBase;
-      const strength = 1 + Math.abs(this.gust || 0) * 0.6 + this.fanAim * 0.4;
-      for (let i = 0; i < pos.count; i++) {
-        const y = B[i * 3 + 1];
-        pos.setZ(i, Math.sin(-y * 0.9 + tt * 14) * 0.6 * (-y / 12) * strength);
-      }
-      pos.needsUpdate = true;
-      ctx.sound.setLoop('fan', 0.3 + this.fanAim * 0.35);
-    }
-    // judges' cards pop up
-    for (const jj of this.judges) {
-      const s = jj.holder.scale.x, target = jj.up ? 1 : 0.001;
-      jj.holder.scale.setScalar(damp(s, target, jj.up ? 9 : 14, dt));
-    }
-    const lvl = this.phase === 'flight' ? this.excite : this.phase === 'landed' && this.land && !this.land.fall ? 0.7 : this.phase === 'done' ? 0.6 : 0.15;
-    this.crowd.update(tt, lvl);
-    if (!paused) { this.tree.update(tt); this.winLights.update(tt); this.pane.update(dt, tt); }
-    for (const jj of this.judges) jj.a.update(tt, jj.up ? 0.25 : 0);
-    if (!paused) ctx.sound.setLoop('crowd', 0.2 + lvl * 0.5);
-    const sign = this.gustSign, f = this.flight;
-    sign.visible = !!(warn && f && this.phase === 'flight');
-    if (sign.visible) {
-      sign.material.map = warn.amp > 0 ? this.gustTex.back : this.gustTex.fwd;
-      sign.position.set(f.x + 3, f.y + 9, 2);
-      sign.scale.setScalar(1 + 0.12 * Math.sin(tt * 14));
-      sign.quaternion.copy(ctx.R.camera.quaternion);
-    }
-    this.updateHud(warn);
-    this.applyCamera(dt);
-  }
-
-  poseJumper(j, tt) {
-    const fig = j.fig, H = j.holder;
-    let pose, x, y, ang = 0, ground = false;
-    if (this.phase === 'gate' || this.phase === 'inrun') {
-      const st = this.inrun;
-      const p = P.inrunAt(st.s);
-      x = p.x; y = p.y; ang = p.ang; ground = true;
-      const tuckPose = POSES.tuck(clamp(st.wobble, -1, 1));
-      pose = st.early ? blendPose(tuckPose, { ...POSES.stand(tt), roll: st.wobble * 0.3 }, 0.35) : tuckPose;
-      if (this.phase === 'gate') pose = { ...tuckPose, lean: 0.75, y: -1.1, shL: 0.9, shR: 0.9, elL: 0.6, elR: 0.6 };
-    } else if (this.phase === 'flight') {
-      const f = this.flight;
-      x = f.x; y = f.y;
-      ang = Math.atan2(f.vy, f.vx) * 0.55;
-      const open = clamp(f.t / 0.25, 0, 1);
-      pose = blendPose(POSES.tuck(0), POSES.flight(clamp(0.55 + f.lean * 0.45, 0, 1), f.lean * 0.6), open);
-      // getting ready to land
-      const tc = this.timeToContact();
-      if (this.landPress) pose = blendPose(pose, POSES.telemark(0.6), clamp((0.5 - tc) * 3, 0, 0.8));
-    } else if (this.phase === 'landed') {
-      const L = this.land;
-      x = L.x; y = L.x < OUTRUN_X ? P.hillY(L.x) : TRAY_Y - 0.5;
-      ang = Math.atan(L.x < OUTRUN_X ? P.hillSlope(L.x) : 0);
-      const k = clamp(this.t / 0.25, 0, 1);
-      if (L.fall) {
-        // tumble, then sit in a heap of flour
-        pose = this.t < 0.8 ? { ...POSES.heap(), pitch: Math.sin(this.t * 9) * 0.8, roll: Math.cos(this.t * 7) * 0.5 } : POSES.heap();
-      } else {
-        ground = true;
-        if (L.kind === 'telemark') pose = blendPose(POSES.flight(0.6), POSES.telemark(1), k);
-        else pose = blendPose(POSES.flight(0.6), { ...POSES.tuck(0), y: -0.6, lean: 0.4, kneeL: 1.0, kneeR: 1.0, hipL: 0.6, hipR: 0.6 }, k);
-        if (this.t > 2.6) pose = blendPose(pose, POSES.cheer(tt), clamp((this.t - 2.6) * 2, 0, 1));
-      }
-    }
-    H.position.set(x, y, 0);
-    H.rotation.set(0, 0, ang);
-    fig.ground = ground;
-    fig.root.rotation.y = Math.PI / 2;
-    fig.setPose(pose);
-    // flour spray from the skis on the in-run and the outrun
-    if (this.phase === 'inrun' && this.inrun.v > 25 && Math.random() < 0.5) this.particles.emit(x - 2, y + 0.3, (Math.random() - 0.5) * 2, { vx: -4, spread: 3, up: 2, color: 0xffffff, size: 0.8, life: 0.4, alpha: 0.4, grav: 4, n: 1 });
-    if (this.phase === 'landed' && this.land.v > 6 && Math.random() < 0.6) this.particles.emit(x - 2, y + 0.4, (Math.random() - 0.5) * 3, { vx: -3, spread: 4, up: 3, color: 0xffffff, size: 1.2, life: 0.6, alpha: 0.5, grav: 5, n: 2 });
-  }
-
-
+  dispose() { for (const j of this.jumpers) j.fig.dispose(); }
 
   // on a stack of presents in front of the snowmen and the Christmas tree
   ceremonySpot() { return { x: 268, y: 0, z: -20, style: 'gifts', gear: 'ski', yaw: 0.12, pitch: 0.14, width: 64 }; }
-
 }
-
+

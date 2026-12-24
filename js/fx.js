@@ -13,6 +13,9 @@ export class SkidMarks {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('alpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
+    // they lie flat: without a normal the soft shading in the corners takes them for holes
+    const up = new Float32Array(max * 12); for (let i = 1; i < up.length; i += 3) up[i] = 1;
+    g.setAttribute('normal', new THREE.BufferAttribute(up, 3));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     this.mat = new THREE.ShaderMaterial({

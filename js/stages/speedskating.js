@@ -1,31 +1,18 @@
-// Speed skating: two laps of an oval of ice frozen in a baking tray on the kitchen counter.
-// Hold ACTION at the start and let go on the whistle, tap LEFT/RIGHT in turn to skate (long, steady
-// strokes), tap ACTION as you reach the sweets at a bend to lean into it, and tap ACTION again as you
-// come out of it to stand up. Not leaning in a bend sends you wide and slow; leaning on a straight
-// slows you down.
+// The kitchen on a winter night: an oval of ice frozen in a baking tray on the counter, gingerbread people round it,
+// the cat at the back, snow outside the window.
 import * as THREE from '../../vendor/three.bundle.js';
-import { Figurine, POSES, REST, blendPose } from '../figurine.js';
+import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
 import { paneWindow, nightSky, FairyLights, gingerCrowd, Cat } from '../venues.js';
-import { Rhythm, BotTapper } from '../verbs.js';
-import { fitRhythm, winFor, helped, phone } from '../sizes.js';
 import { Particles, SkidMarks } from '../fx.js';
-import { clamp, damp, rng, makeNoise2D, TAU } from '../util.js';
-import { hudKit, Guide, Tags, RaceStart, fmtTime, beatGauge, ORD } from './common.js';
+import { makeNoise2D, TAU } from '../util.js';
+import { Play, closeRoom } from '../play.js';
 
-const SX = 36;                 // half the length of a straight
-const R0 = 20, LANE = 4.2;     // inner radius of the bends, lane width
-const LAP = 300, LAPS = 2;     // progress units per lap (the same for every lane), laps
-const START_P = 8;             // the start line, a little way down the front straight
-const TARGET = 3.6, VMAX = 30, ACCEL = 1.25;
-const TARGET_PH = 2.4;         // phone: long swipes down the straights
-const Y = 2.2;                 // the ice surface
-// computer skaters: cadence share, how late they lean in / stand up (s)
-const BOT = {
-  easy: { cad: 0.84, late: [0.35, 0.18] },
-  normal: { cad: 0.94, late: [0.18, 0.1] },
-  hard: { cad: 1.0, late: [0.07, 0.05] },
-};
+export const SX = 36;                 // half the length of a straight
+export const R0 = 20, LANE = 4.2;     // inner radius of the bends; the ice is four of these wide
+export const Y = 2.2;                 // the ice surface
+export const RM = R0 + LANE * 2;      // the middle of the ice
+export const LAPQ = 4 * SX + TAU * RM; // one lap, measured along the middle
 
 // a lane's oval: front straight (+x), right bend, back straight (-x), left bend. d = distance along it.
 function laneLen(r) { return 4 * SX + TAU * r; }
@@ -42,34 +29,23 @@ function lanePoint(r, d) {
   return { x: -SX - r * Math.sin(a), z: -r * Math.cos(a), dir: Math.PI + a, bend: 2 };
 }
 
-// A fair oval: every lane spends the same share of a lap on the straights and in the bends, so skaters
-// with the same progress are side by side (the outer lanes simply move faster round the bends, like
-// they do on a real track when the lanes cross over). u = share of a lap from the start of the front straight.
-const RM = R0 + LANE * 2;                                   // the middle of the four lanes
-const F_S = (2 * SX) / (4 * SX + TAU * RM), F_B = 0.5 - F_S; // one straight, one bend
-function ovalAt(r, u) {
-  u = ((u % 1) + 1) % 1;
-  if (u < F_S) return { x: -SX + (u / F_S) * 2 * SX, z: r, dir: 0, bend: 0 };
-  u -= F_S;
-  if (u < F_B) { const a = (u / F_B) * Math.PI; return { x: SX + r * Math.sin(a), z: r * Math.cos(a), dir: a, bend: 1 }; }
-  u -= F_B;
-  if (u < F_S) return { x: SX - (u / F_S) * 2 * SX, z: -r, dir: Math.PI, bend: 0 };
-  u -= F_S;
-  const a = (u / F_B) * Math.PI;
+// Where somebody is: q along the middle of the ice (from the start of the front straight), r away from the centre
+// of the bends. In a bend the inside is the short way: r is what a turn costs.
+export function ovalAt(r, q) {
+  q = ((q % LAPQ) + LAPQ) % LAPQ;
+  const S = 2 * SX, B = Math.PI * RM;
+  if (q < S) return { x: -SX + q, z: r, dir: 0, bend: 0 };
+  q -= S;
+  if (q < B) { const a = q / RM; return { x: SX + r * Math.sin(a), z: r * Math.cos(a), dir: a, bend: 1 }; }
+  q -= B;
+  if (q < S) return { x: SX - q, z: -r, dir: Math.PI, bend: 0 };
+  q -= S;
+  const a = q / RM;
   return { x: -SX - r * Math.sin(a), z: -r * Math.cos(a), dir: Math.PI + a, bend: 2 };
 }
+export const START_Q = 14;            // the start line, a little way down the front straight
 
-class SpeedSkating {
-  constructor(ctx) {
-    this.ctx = ctx;
-    this.r = ctx.rand;
-    this.phase = 'pre';
-    this.t = 0;
-    this.cam = { x: 0, y: Y, z: 10, yaw: 0, pitch: 0.75, width: 150 };
-    this.skaters = [];
-    this.finishOrder = 0;
-  }
-
+export class RinkStage extends Play {
   async build() {
     const { kit: K, R, competitors } = this.ctx;
     // a winter night in the kitchen: moonlight through the window, warm lamps over the counter
@@ -78,35 +54,21 @@ class SpeedSkating {
       hemiSky: 0x4a5a8a, hemiGround: 0x3a2618, hemiIntensity: 0.3,
       envIntensity: 0.3, exposure: 1.04, background: 0x0c1020, shadowRadius: 5,
     });
-    this.noise = makeNoise2D(83);
+    this.noise = makeNoise2D(83); this.skaters = [];
     this.buildKitchen(K);
     this.buildTray(K);
     this.buildCrowd(K, competitors);
     this.particles = new Particles(K.group, 600);
     this.particles.setScale(R.renderer.domElement.height * 0.9);
-    this.marks = new SkidMarks(K.group, 1600);
-    const n = competitors.length;
-    const lanes = n >= 4 ? [0, 1, 2, 3] : n === 3 ? [0, 1, 2] : n === 2 ? [1, 2] : [1];
+    this.scratch = new SkidMarks(K.group, 1600); this.scratch.setColor(0xffffff);
     competitors.forEach((c, i) => {
       const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number, hat: c.hat });
       fig.setGear('skate');
       K.group.add(fig.root);
-      const lane = lanes[i], r = R0 + LANE * (lane + 0.5);
-      this.skaters.push({
-        c, i, fig, lane, r, p: 0, v: 0, lean: false, wide: 0, anim: this.r(), finished: false, time: null, notes: { wide: 0, straight: 0 },
-        rhythm: fitRhythm(new Rhythm({ target: TARGET }), c), little: c.human && helped(c), effort: 0, laps: 0,
-        bot: c.human ? null : { tap: new BotTapper(c.pad, rng(c.seed * 29 + 11)) },
-      });
-      // Phone mode: long swipes down the straights; in the bends rest a thumb on the glass to lean in
-      // (the speed carries through), and lift it at the exit.
-      const s = this.skaters[this.skaters.length - 1];
-      if (phone(c)) { s.ph = true; s.holdT = 0; s.carry = 0; s.rhythm.target = TARGET_PH; s.rhythm.any = true; s.rhythm.swipe = true; s.rhythm.top *= 0.97; }
+      this.skaters.push({ c, i, fig, me: c.human, idle: this.r() * 10 });
     });
-    const kit = hudKit(this.ctx);
-    this.guide = new Guide(kit, [{ key: 'sp', label: 'Speed' }]);
-    this.tags = new Tags(kit, R);
-    for (const s of this.skaters) this.place(s);
-    this.applyCamera(1);
+    this.me = this.skaters.find((s) => s.me);
+    closeRoom(K, [{ x: 258, z: 60, ry: -Math.PI / 2, w: 400 }, { x: -258, z: 60, ry: Math.PI / 2, w: 400 }, { x: 0, z: 240, ry: Math.PI, w: 540 }], { h: 230, color: 0x3f6d5e, trim: 0xd8cfb8, skirt: 0 });
   }
 
   buildKitchen(K) {
@@ -190,15 +152,15 @@ class SpeedSkating {
     // the bends tinted with pink sugar so you can see where to lean
     c.fillStyle = 'rgba(240,120,160,0.42)';
     for (const sgn of [-1, 1]) { c.beginPath(); c.moveTo(px(sgn * SX), pz(-R0 - 4 * LANE)); c.arc(px(sgn * SX), pz(0), (R0 + 4 * LANE) / Lx * C, sgn > 0 ? -Math.PI / 2 : Math.PI / 2, sgn > 0 ? Math.PI / 2 : 3 * Math.PI / 2); c.lineTo(px(sgn * SX), pz(0)); c.fill(); }
-    c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 3;
-    for (let k = 0; k <= 4; k++) {
+    for (const k of [0, 2, 4]) {
+      c.strokeStyle = k === 2 ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.95)'; c.lineWidth = k === 2 ? 2 : 4;
       const r = R0 + k * LANE;
       c.beginPath();
       for (let d = 0; d <= laneLen(r) + 0.5; d += 1) { const p = lanePoint(r, d); if (d === 0) c.moveTo(px(p.x), pz(p.z)); else c.lineTo(px(p.x), pz(p.z)); }
       c.stroke();
     }
     // start / finish line in red icing
-    const sp = ovalAt(R0, START_P / LAP);
+    const sp = ovalAt(R0, START_Q);
     c.strokeStyle = '#e23b2e'; c.lineWidth = 6; c.beginPath(); c.moveTo(px(sp.x), pz(R0)); c.lineTo(px(sp.x), pz(R0 + 4 * LANE)); c.stroke();
     const ice = new THREE.Mesh(new THREE.PlaneGeometry(Lx, W).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ map: K.TX.toTexture(ic, { wrap: false }), roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.3, envMapIntensity: 0.35 }));
     ice.position.set(0, Y, 0); ice.receiveShadow = true; g.add(ice);
@@ -221,7 +183,7 @@ class SpeedSkating {
     this.board = new THREE.Group(); g.add(this.board);
     board.position.set(0, Y + 6, -2); board.rotation.x = -0.35; board.castShadow = true; this.board.add(board);
     for (const x of [-8, 8]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 6, 6), K.std({ color: 0xe9d3a8 })); st.position.set(x, Y + 3, -3.6); this.board.add(st); }
-    this.setLapBoard('2 laps');
+    this.setLapBoard('3 laps');
   }
 
   setLapBoard(text) {
@@ -255,89 +217,30 @@ class SpeedSkating {
     });
   }
 
-
-
-
-
-
-
-
-
-
-  // ---------------------------------------------------------------- per frame
-  frame(dt, paused) {
-    const ctx = this.ctx, tt = ctx.time();
-    if (!paused) this.particles.update(dt);
-    let lead = null;
-    for (const s of this.skaters) {
-      this.poseSkater(s, tt, dt, paused);
-      if (!lead || s.p > lead.p) lead = s;
-    }
-    this.lead = lead;
-    if (lead && this.phase === 'race') this.setLapBoard(lead.finished ? 'Finish!' : lead.p >= LAP ? 'Last lap' : 'Lap 1');
-    const exc = this.phase === 'race' ? 0.45 + 0.35 * clamp(lead.p / (LAP * LAPS), 0, 1) : this.phase === 'done' ? 0.55 : 0.15;
-    this.crowd.update(tt, exc);
-    if (!paused) {
-      ctx.sound.setLoop('crowd', 0.2 + exc * 0.4);
-      this.rinkLights.update(tt); this.windowLights.update(tt);
-      this.pane.update(dt, tt);
-      const fl = 0.8 + 0.12 * Math.sin(tt * 17) + 0.08 * Math.sin(tt * 31 + 1);
-      this.candle.intensity = 900 * fl; this.flame.scale.set(1, fl, 1);
-      this.cat.update(tt, dt, lead ? this.at(lead) : null, exc);
-      // a few flakes of icing-sugar snow drifting down onto the ice
-      this.snowT = (this.snowT || 0) - dt;
-      if (this.snowT <= 0 && ctx.kit.quality.grass > 0.5) {
-        this.snowT = 0.09;
-        const Wd = 2 * (R0 + 4 * LANE + 6), Lx = 2 * SX + Wd;
-        this.particles.emit((Math.random() - 0.5) * (Lx + 30), 46, (Math.random() - 0.5) * (Wd + 20), { vy: -4.5, spread: 0.8, up: 0, color: 0xffffff, size: 1.3, life: 10, alpha: 0.8, grav: 0, grow: 1 });
-      }
-    }
-    this.updateHud(tt);
-    this.applyCamera(dt);
-  }
-
-  poseSkater(s, tt, dt, paused) {
-    const fig = s.fig;
-    fig.ground = true;
-    const pt = this.at(s);
-    s.fig.root.position.set(pt.x, Y, pt.z);
-    const yaw = Math.PI / 2 + pt.dir;
-    s.fig.root.rotation.set(0, yaw, 0);
-    if (!s.started) {
-      const set = this.phase === 'marks' && this.t > 0.5 ? clamp((this.t - 0.5) * 3, 0, 1) : 0;
-      fig.setPose(blendPose(POSES.stand(tt + s.i), { ...REST, y: -0.9, lean: 0.85, hipL: 1.0, hipR: 0.4, kneeL: 1.2, kneeR: 0.7, shL: -0.5, shR: 0.9, abL: 0.1, abR: 0.1, elL: 0.3, elR: 0.6, head: -0.3 }, set));
-      return;
-    }
-    if (s.finished && s.v < 6) { fig.setPose(s.place === 0 ? POSES.cheer(tt) : POSES.wave(tt)); return; }
-    // the skating crouch: one hand on the back, legs pushing out sideways in turn
-    if (!paused) s.anim = (s.anim + Math.max(s.rhythm.cadence(tt) * 0.5, s.v / VMAX * 1.6) * dt) % 1;
-    const a = s.anim * TAU, sn = Math.sin(a);
-    const pushL = Math.max(0, sn), pushR = Math.max(0, -sn);
-    const lean = s.lean ? 1 : 0;
-    s.leanK = damp(s.leanK ?? 0, lean, 8, dt);
-    const pose = {
-      ...REST, y: -1.0, lean: 0.95, head: -0.55, twist: 0.12 * sn,
-      hipL: 0.85 + 0.25 * pushR, hipR: 0.85 + 0.25 * pushL, kneeL: 1.25 - 0.55 * pushL, kneeR: 1.25 - 0.55 * pushR,
-      spL: 0.05 + 0.45 * pushL, spR: 0.05 + 0.45 * pushR, ankL: 0.2, ankR: 0.2,
-      shL: -0.35, shR: -0.35 + 1.4 * Math.max(0, -sn) * (s.leanK > 0.5 ? 1 : 0.6), elL: 1.4, elR: 0.25, abL: 0.25, abR: 0.15,
-      roll: -0.55 * s.leanK - (pt.bend && !s.lean ? -0.2 : 0),
-    };
-    fig.setPose(pose);
-    // blade scratches and a little ice spray on each push
-    if (!paused && s.v > 4) {
-      const back = 2.2, bx = pt.x - Math.sin(yaw) * back, bz = pt.z - Math.cos(yaw) * back;
-      this.marks.add('s' + s.i, bx, Y + 0.03, bz, 0.35, 0.25);
-      if (s.push > 0.1 && Math.random() < 0.5) this.particles.emit(bx, Y + 0.3, bz, { vx: 0, spread: 2.5, up: 2.5, color: 0xffffff, size: 0.5, life: 0.35, alpha: 0.6, grav: 10, n: 2 });
+  // the gingerbread people, the lights, the candle, the snow and the cat, who watches `look`
+  ambient(dt, tt, look = null) {
+    this.particles.update(dt);
+    this.crowd.update(tt, this.excite);
+    this.rinkLights.update(tt); this.windowLights.update(tt);
+    this.pane.update(dt, tt);
+    const fl = 0.8 + 0.12 * Math.sin(tt * 17) + 0.08 * Math.sin(tt * 31 + 1);
+    this.candle.intensity = 900 * fl; this.flame.scale.set(1, fl, 1);
+    this.cat.update(tt, dt, look, this.excite);
+    // a few flakes of icing-sugar snow drifting down onto the ice
+    this.snowT = (this.snowT || 0) - dt;
+    if (this.snowT <= 0 && this.ctx.kit.quality.grass > 0.5) {
+      this.snowT = 0.09;
+      const W = 2 * (R0 + 4 * LANE + 6), Lx = 2 * SX + W;
+      this.particles.emit((Math.random() - 0.5) * (Lx + 30), 46, (Math.random() - 0.5) * (W + 20), { vy: -4.5, spread: 0.8, up: 0, color: 0xffffff, size: 1.3, life: 10, alpha: 0.8, grav: 0, grow: 1 });
     }
   }
 
-
+  dispose() { for (const s of this.skaters) s.fig.dispose(); }
 
   // on the icing-sugar island in the middle of the rink (in place of the lap board), the gingerbread crowd behind
   ceremonySpot() {
     this.board.visible = false;
     return { x: 0, y: Y + 1, z: 0, style: 'biscuits', gear: 'skate', yaw: 0.25, pitch: 0.16, width: 46 };
   }
-
 }
-
+

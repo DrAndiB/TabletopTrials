@@ -105,7 +105,7 @@ export class Play {
     const rows = this.ctx.rivals.map((c) => ({ c, v: c.value }));
     rows.push({ c: this.ctx.me, v: mine });
     rows.sort((a, b) => (a.v == null ? 1 : b.v == null ? -1 : (a.v - b.v) * s || (a.c.human ? -1 : 1)));
-    this.ctx.hud.ladder(rows.map((x) => ({ c: x.c, text: x.v == null ? '–' : this.fmt(x.v).replace(/ (m|s|cm)$/, '') })));
+    this.ctx.hud.ladder(rows.map((x) => ({ c: x.c, text: x.v == null ? '–' : this.fmt(x.v).replace(/ (m|s|cm|points?)$/, '') })));
     const place = rows.findIndex((x) => x.c.human);
     if (this.place != null && place < this.place && mine != null) { this.ctx.sound.climb(place); }
     this.place = place;

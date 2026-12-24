@@ -5,14 +5,14 @@ import swimming from './swimming.js';
 import diving from './diving.js';
 import javelin from './javelin.js';
 import polevault from './polevault.js';
-//import skijump from './skijump.js';
-//import speedskating from './speedskating.js';
-//import curling from './curling.js';
+import skijump from './skijump.js';
+import speedskating from './speedskating.js';
+import curling from './curling.js';
 //import bobsled from './bobsled.js';
 //import halfpipe from './halfpipe.js';
 //import biathlon from './biathlon.js';
 
-export const EVENTS = [sprint, hurdles, swimming, diving, javelin, polevault];
+export const EVENTS = [sprint, hurdles, swimming, diving, javelin, polevault, skijump, speedskating, curling];
 
 export function eventById(id) { return EVENTS.find((e) => e.id === id) || EVENTS[0]; }
 

@@ -1,47 +1,24 @@
-// Bobsled: down a run of poster tubes cut in half, from the top of the toy chest to the floor.
-// Tap LEFT/RIGHT in turn to push the sled off, tap ACTION to jump in before the push zone ends, then
-// hold LEFT/RIGHT to keep the sled on the red line through the bends (left alone it swings up too
-// high). Two runs, the times add up; the second run goes in reverse order of the standings (the
-// leader last). Yellow timing lines on the way down give split times against the leader.
+// The attic on a snowy day: a bobsled run of poster tubes cut in half, from the top of the toy chest down to the floor on
+// stacks of books, moving boxes all round, light falling through the skylight.
 import * as THREE from '../../vendor/three.bundle.js';
-import { Figurine, POSES, REST } from '../figurine.js';
-import { crowd, banner, floorMaterial } from '../props.js';
-import { Rhythm, BotTapper } from '../verbs.js';
+import { Figurine } from '../figurine.js';
+import { crowd, banner } from '../props.js';
 import { Particles } from '../fx.js';
-import { clamp, damp, rng, makeNoise2D } from '../util.js';
-import { hudKit, Card, Guide, Tags, Skipper, beatGauge, fmtTime } from './common.js';
-import { fitRhythm, fitMash, winFor, helped } from '../sizes.js';
-import { buildTrack, stepSled, autoSteer, phiStar, RT, PUSH } from './bobsled-track.js';
+import { rng, makeNoise2D } from '../util.js';
+import { Play, closeRoom } from '../play.js';
+import { buildTrack, RT, PUSH } from '../events/bobsled-track.js';
 import { sunPatch, sunbeams, FairyLights } from '../venues.js';
 
-const RUNS = 2;
-const SPLITS = [0.3, 0.55, 0.8];      // timing lines, as a share of the way from the end of the push to the finish
-const ORD = ['1st', '2nd', '3rd', '4th'];
-const BEAM = 6;                        // the clock starts here
-const JUMP_ZONE = 6;                   // the green stripe at the end of the push: jump in here
-const INTRO_T = 7;                     // the camera flies down the course before the first run
-const TARGET = 6.0, VPUSH = 17;
-const BSUN = [0.25, 1, -0.35];          // towards the skylight, high in the roof        // push cadence, top push speed
-const LANE = 1.4;                      // half the width of a sled
-// computer drivers: push cadence share, where they jump in (units before the end of the push), steering deadband and delay
-const BOT = {
-  easy: { cad: 0.84, jump: [5, 4], dead: 0.15, delay: 0.32 },
-  normal: { cad: 0.94, jump: [4, 2.5], dead: 0.1, delay: 0.2 },
-  hard: { cad: 1.0, jump: [3.5, 1.2], dead: 0.06, delay: 0.1 },
-};
+export const SPLITS = [0.27, 0.52, 0.77];      // timing lines, as a share of the way from the end of the push to the finish
+const BEAM = 6;                         // the start line
+const BSUN = [0.25, 1, -0.35];          // towards the skylight, high in the roof
 const UP = new THREE.Vector3(0, 1, 0);
 
-class Bobsled {
+export class AtticStage extends Play {
   constructor(ctx) {
-    this.ctx = ctx;
-    this.r = ctx.rand;
-    this.phase = 'pre';
-    this.t = 0;
+    super(ctx);
     this.track = buildTrack();
     this.crews = [];
-    this.turn = -1;
-    this.run = 1;
-    this.camPos = new THREE.Vector3(); this.camTgt = new THREE.Vector3();
     this.tmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), m: new THREE.Matrix4() };
   }
 
@@ -64,8 +41,6 @@ class Bobsled {
       envIntensity: 0.5, exposure: 0.98, background: 0x1e1a18, shadowRadius: 4,
     });
     this.noise = makeNoise2D(91);
-    // a perfect run gives the speed the red line is drawn for
-    this.nominal = this.simulate((sl) => autoSteer(sl, 0.03));
     this.buildRoom(K);
     this.buildTube(K);
     this.buildSupports(K);
@@ -79,27 +54,17 @@ class Bobsled {
       const sled = this.buildSled(K, c);
       K.group.add(sled); K.group.add(fig.root);
       const home = { x: ff.c.x + ff.r.x * (18 + i * 9), z: ff.c.z + ff.r.z * (18 + i * 9) - ff.t.z * 4 };
-      this.crews.push({ c, i, fig, sled, times: [], splits: [], total: 0, home, idle: this.r() * 10, bot: c.human ? null : { tap: new BotTapper(c.pad, rng(c.seed * 37 + 3)) } });
+      const cr = { c, i, fig, sled, me: c.human, home, idle: this.r() * 10 };
+      fig.root.position.set(home.x, 0, home.z); fig.root.rotation.y = Math.atan2(-ff.r.x, -ff.r.z);
+      this.park(cr, home.x + ff.t.x * 7, home.z + ff.t.z * 7, Math.atan2(-ff.t.z, ff.t.x));
+      this.crews.push(cr);
     });
-    this.parkDir = { x: ff.t.x, z: ff.t.z };
-    this.placeWaiting();
-    const kit = hudKit(this.ctx);
-    this.card = new Card(kit);
-    this.guide = new Guide(kit, [{ key: 'sp', label: 'Speed' }, { key: 'ln', label: 'Line' }]);
-    this.tags = new Tags(kit, R);
-    this.skipper = new Skipper(this.ctx, kit);
-    this.buildMap(kit);
-    this.applyCamera(1);
+    this.me = this.crews.find((c) => c.me);
+    const b = this.bounds(), W = b.w + 400, D = b.d + 400;
+    closeRoom(K, [{ x: b.cx, z: b.cz - D / 2, w: W }, { x: b.cx, z: b.cz + D / 2, ry: Math.PI, w: W }, { x: b.cx - W / 2, z: b.cz, ry: Math.PI / 2, w: D }, { x: b.cx + W / 2, z: b.cz, ry: -Math.PI / 2, w: D }], { h: 300, color: 0xb9a88f, trim: 0x8a6a4c });
   }
-
-  // run a whole descent with a steering function, no push: returns speed every 2 units
-  simulate(steerFn) {
-    const sl = { s: PUSH, v: VPUSH, phi: 0 }, vs = [];
-    let t = 0;
-    while (sl.s < this.track.finishS && t < 90) { stepSled(this.track, sl, 1 / 60, steerFn(sl)); vs[Math.floor(sl.s / 2)] = sl.v; t += 1 / 60; }
-    for (let k = 0; k < vs.length; k++) if (vs[k] == null) vs[k] = vs[k - 1] ?? VPUSH;
-    return { vs, t };
-  }
+  // a sled standing on the floor, its nose along `ry`
+  park(cr, x, z, ry) { cr.sled.matrix.makeRotationY(ry).setPosition(x, 0, z); cr.sled.matrixWorldNeedsUpdate = true; }
 
   buildRoom(K) {
     const g = K.group;
@@ -201,25 +166,6 @@ class Bobsled {
     geo.setIndex(idx); geo.computeVertexNormals();
     const tube = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: K.TX.toTexture(cc), roughness: 0.75, side: THREE.DoubleSide }));
     tube.castShadow = true; tube.receiveShadow = true; K.group.add(tube);
-    // the fast line in red: dashes at the angle a perfect run rides at
-    const lp = [], li = [];
-    for (let i = 0; i < N; i++) {
-      if (Math.floor(i / 3) % 2) continue;
-      for (const s of [i, i + 2]) {
-        this.frameAt(s, f);
-        const v = this.nominal.vs[Math.floor(s / 2)] ?? 20;
-        const ph = phiStar(tr, s, v);
-        for (const d of [-0.05, 0.05]) {
-          const a = ph + d, sa = Math.sin(a), ca = Math.cos(a), rr = RT - 0.06;
-          lp.push(f.c.x + rr * (sa * f.r.x - ca * f.u.x), f.c.y + rr * (sa * f.r.y - ca * f.u.y), f.c.z + rr * (sa * f.r.z - ca * f.u.z));
-        }
-      }
-      const b = lp.length / 3 - 4;
-      li.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
-    }
-    const lg = new THREE.BufferGeometry();
-    lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li); lg.computeVertexNormals();
-    K.group.add(new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: 0xe23b2e, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })));
     // blue tape where the tubes join
     const tapes = [];
     for (let s = 40; s < N; s += 40) {
@@ -228,13 +174,11 @@ class Bobsled {
     }
     const band = new THREE.CylinderGeometry(RT + 0.12, RT + 0.12, 1.6, 24, 1, true, Math.PI / 2 - A + Math.PI, 2 * A).rotateZ(Math.PI / 2);
     K.instances(band, new THREE.MeshStandardMaterial({ color: 0x3d7bd9, roughness: 0.7, side: THREE.DoubleSide }), tapes);
-    // the start: a white start line, a green stripe to jump in on, a red line where the push ends
+    // the start: a white start line
     this.stripe(K, BEAM - 0.4, BEAM + 0.4, 0xffffff);
-    this.stripe(K, PUSH - JUMP_ZONE, PUSH, 0x2fae5a);
-    this.stripe(K, PUSH, PUSH + 0.8, 0xe23b2e);
     // the timing lines for the split times
     this.splitS = SPLITS.map((f) => PUSH + f * (this.track.finishS - PUSH));
-    for (const s of this.splitS) this.stripe(K, s - 0.5, s + 0.5, 0xffc93c);
+    for (const s of this.splitS) this.stripe(K, s - 0.5, s + 0.5, 0xe23b2e);
   }
 
   stripe(K, s0, s1, color) {
@@ -251,40 +195,6 @@ class Bobsled {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
     m.receiveShadow = true; K.group.add(m);
-  }
-
-  // a little map of the course in the corner, with a dot for the sled
-  buildMap(kit) {
-    const S = 150, cv = document.createElement('canvas');
-    cv.width = S * 2; cv.height = S * 2;
-    cv.className = 'bs-map';
-    const st = document.createElement('style');
-    st.textContent = '.bs-map{position:absolute;right:12px;top:64px;width:150px;height:150px;background:rgba(255,244,220,.92);border:3px solid #1f1a17;border-radius:14px;box-shadow:0 3px 0 #1f1a17}@media (max-width:600px){.bs-map{width:104px;height:104px;top:58px}}';
-    kit.el.appendChild(st); kit.el.appendChild(cv);
-    this.mapEl = cv;
-    const b = this.bounds(), sc = (S * 2 - 36) / Math.max(b.w, b.d);
-    this.mapXY = (x, z) => [S + (x - b.cx) * sc, S + (z - b.cz) * sc];
-    // the course drawn once into a background canvas
-    const bg = document.createElement('canvas'); bg.width = S * 2; bg.height = S * 2;
-    const g = bg.getContext('2d');
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    const path = (from, to) => { g.beginPath(); for (let s = from; s <= to; s += 4) { const p = this.track.at(s), [x, y] = this.mapXY(p.x, p.z); if (s === from) g.moveTo(x, y); else g.lineTo(x, y); } g.stroke(); };
-    g.strokeStyle = '#1f1a17'; g.lineWidth = 13; path(0, this.track.len);
-    g.strokeStyle = '#d9b48a'; g.lineWidth = 8; path(0, this.track.len);
-    g.strokeStyle = '#2fae5a'; g.lineWidth = 8; path(0, PUSH);
-    const fin = this.track.at(this.track.finishS), [fx, fy] = this.mapXY(fin.x, fin.z);
-    g.fillStyle = '#1f1a17'; g.fillRect(fx - 7, fy - 7, 14, 14); g.fillStyle = '#fff'; g.fillRect(fx - 7, fy - 7, 7, 7); g.fillRect(fx, fy, 7, 7);
-    for (const s of this.splitS) { const p = this.track.at(s), [x, y] = this.mapXY(p.x, p.z); g.fillStyle = '#1f1a17'; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.fill(); g.fillStyle = '#ffc93c'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
-    this.mapBg = bg;
-  }
-
-  drawMap(s, color) {
-    const g = this.mapEl.getContext('2d');
-    g.clearRect(0, 0, this.mapEl.width, this.mapEl.height);
-    g.drawImage(this.mapBg, 0, 0);
-    const p = this.track.at(Math.max(0, s)), [x, y] = this.mapXY(p.x, p.z);
-    g.fillStyle = color; g.strokeStyle = '#1f1a17'; g.lineWidth = 4;
-    g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fill(); g.stroke();
   }
 
   buildSupports(K) {
@@ -344,86 +254,29 @@ class Bobsled {
     return grp;
   }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-  // ---------------------------------------------------------------- per frame
-  frame(dt, paused) {
-    const ctx = this.ctx, tt = ctx.time();
-    if (!paused) this.particles.update(dt);
-    const cr = this.cur;
-    this.crews.forEach((c) => {
-      if (c === cr && this.phase !== 'done') return;
-      const w = tt + c.idle;
-      c.fig.setPose(this.phase === 'done' && c === this.winner ? POSES.cheer(w) : (Math.floor(w / 3) % 3) === 1 ? POSES.wave(w) : POSES.stand(w));
-    });
-    if (cr && this.sl && this.phase !== 'done') this.poseSled(cr, tt, dt, paused);
-    if (!paused) { this.cardT = (this.cardT || 0) + dt; if (this.cardT > 0.1) { this.cardT = 0; if (this.phase === 'run') this.updateCard(); } }
-    this.crowd.update(tt, this.phase === 'run' ? 0.6 : this.phase === 'finished' ? 0.7 : 0.15);
-    if (!paused) {
-      this.lights.update(tt); this.beams.update(tt);
-      // dust drifting in the skylight's shaft
-      this.dust.t -= dt;
-      if (this.dust.t <= 0 && this.ctx.kit.quality.grass > 0.5) { this.dust.t = 0.12; this.particles.emit(this.dust.x + (Math.random() - 0.5) * 70, 20 + Math.random() * 90, this.dust.z + (Math.random() - 0.5) * 50, { vy: -0.6, spread: 1.2, up: 1.2, color: 0xfff6e0, size: 0.5, life: 5, alpha: 0.7, grav: 0, grow: 1 }); }
-    }
-    this.updateHud();
-    this.applyCamera(dt);
+  ambient(dt, tt) {
+    this.particles.update(dt);
+    this.crowd.update(tt, this.excite);
+    this.lights.update(tt); this.beams.update(tt);
+    // dust drifting in the skylight's shaft
+    this.dust.t -= dt;
+    if (this.dust.t <= 0 && this.ctx.kit.quality.grass > 0.5) { this.dust.t = 0.12; this.particles.emit(this.dust.x + (Math.random() - 0.5) * 70, 20 + Math.random() * 90, this.dust.z + (Math.random() - 0.5) * 50, { vy: -0.6, spread: 1.2, up: 1.2, color: 0xfff6e0, size: 0.5, life: 5, alpha: 0.7, grav: 0, grow: 1 }); }
   }
 
-  sledPlace(sl, f) {
+  // where something on the tube wall sits: s along the run, phi up the wall (+ right), `lift` off the wall
+  sledPlace(sl, f, lift = 0.05) {
     this.frameAt(sl.s, f);
     const sa = Math.sin(sl.phi), ca = Math.cos(sl.phi), T = this.tmp;
     const out = T.a.copy(f.r).multiplyScalar(sa).addScaledVector(f.u, -ca);     // from the axis to the wall
-    const pos = T.b.copy(f.c).addScaledVector(out, RT - 0.05);
+    const pos = T.b.copy(f.c).addScaledVector(out, RT - lift);
     const up = T.c.copy(out).negate();
     const right = T.d.crossVectors(f.t, up).normalize();
     T.m.makeBasis(f.t, up, right).setPosition(pos);
     return T.m;
   }
 
-  poseSled(cr, tt, dt, paused) {
-    const sl = this.sl, fig = cr.fig, f = this.ff || (this.ff = {});
-    const m = this.sledPlace(sl, f);
-    cr.sled.matrix.copy(m);
-    cr.sled.matrixWorldNeedsUpdate = true;
-    // the driver: running behind and pushing, then sitting in
-    if (fig.root.parent !== cr.sled) { cr.sled.add(fig.root); }
-    fig.ground = false;
-    fig.root.rotation.set(0, Math.PI / 2, 0);
-    if (!sl.inside) {
-      if (!paused && sl.v > 1) sl.anim = (sl.anim + Math.max(sl.rhythm.cadence(tt), sl.v / 5) * 0.5 * dt) % 1;
-      fig.root.position.set(-7.2, 0.1, 0);
-      const run = this.phase === 'push' ? POSES.run(sl.anim, clamp(sl.v / VPUSH, 0.3, 1)) : POSES.stand(tt);
-      fig.ground = true;
-      fig.setPose({ ...run, lean: this.phase === 'push' ? 0.9 : 0.4, shL: 1.5, shR: 1.5, elL: 0.3, elR: 0.3, abL: 0.2, abR: 0.2, head: -0.5 });
-    } else {
-      if (!paused && sl.jumpT >= 0 && sl.jumpT < 1) sl.jumpT = Math.min(1, sl.jumpT + dt / 0.28);
-      const u = sl.jumpT, hop = Math.sin(Math.PI * u) * 3;
-      fig.root.position.set(-7.2 + 5.6 * u, 0.1 - 2.1 * u + hop, 0);
-      const lean = clamp(-sl.phi * 0.25, -0.3, 0.3);
-      fig.setPose({ ...REST, y: 0, lean: 0.35, roll: lean, hipL: 1.55, hipR: 1.55, kneeL: 1.7, kneeR: 1.7, shL: 1.1, shR: 1.1, elL: 0.6, elR: 0.6, abL: 0.25, abR: 0.25, head: -0.25 });
-      if (this.phase === 'finished' && this.t > 0.6) { fig.setPose({ ...REST, hipL: 1.55, hipR: 1.55, kneeL: 1.7, kneeR: 1.7, shL: 2.8, shR: 2.8, abL: 0.4, abR: 0.4, elL: 0.3, elR: 0.3 }); }
-    }
-    // icing sugar flying off the runners
-    if (!paused && this.phase === 'run' && Math.random() < 0.5) {
-      const p = this.tmp.b;
-      this.particles.emit(p.x - f.t.x * 4, p.y + 0.3, p.z - f.t.z * 4, { vx: -f.t.x * 4, vz: -f.t.z * 4, spread: 2, up: 2, color: 0xffffff, size: 0.45, life: 0.35, alpha: 0.6, grav: 8, n: sl.scrape ? 5 : 1 });
-    }
-  }
+  dispose() { for (const c of this.crews) c.fig.dispose(); }
 
-
-
-  // ---------------------------------------------------------------- cinematics (the course flight is the fly-in)
   // past the row where the crews park, the sleds lined up nose-first in front of the podium
   ceremonySpot() {
     const f = this.frameAt(this.track.finishS + 30);
@@ -439,6 +292,5 @@ class Bobsled {
     });
     return { x, y: 0, z, ry, style: 'boxes', gear: 'helmet', yaw: 0.3, pitch: 0.3, width: 56 };
   }
-
 }
-
+

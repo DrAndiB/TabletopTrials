@@ -5,7 +5,7 @@ import { POSES, REST, blendPose } from '../figurine.js';
 import { clamp, damp, lerp } from '../play.js';
 
 const OVER_T = 0.42, COM = 4.1, LIVES = 3;
-const START = [5, 5.6, 6, 6.2], PAR = [6, 6.6, 7, 7.2, 7.2], TOP = 7.8;
+const START = [5, 5.6, 6, 6.2], PAR = [6, 6.8, 7.2, 7.6, 7.6], TOP = 8;
 // the straw gets springier with every height: seconds for a swing
 const swing = (cleared, lv) => Math.max(0.52, 0.98 - 0.075 * cleared - 0.05 * lv);
 const fmt = (m) => `${m.toFixed(2)} m`;
@@ -81,9 +81,9 @@ class PoleVault extends PlayroomStage {
     hud.hint('');
     this.to('air');
     if (off < -0.32) { a.reach = 0; a.vx = -9; a.vy = 6; sound.miss(); hud.say('Too early!', 'red', { dur: 0.8 }); return; }
-    const up = Math.pow(clamp(1 - Math.max(0, Math.abs(off) - 0.045 * w) / (0.3 * w), 0, 1), 1.1);
+    const up = Math.pow(clamp(1 - Math.max(0, Math.abs(off) - 0.04 * w) / (0.19 * w), 0, 1), 1.1);
     a.push = up;
-    a.reach = 4.4 + 1.3 * a.plant + 1.8 * up;
+    a.reach = 4.1 + 1.4 * a.plant + 2.4 * up;
     // pass over the bar's place at just that height, OVER_T seconds from now
     a.vx = (BAR_X - 0.6 - a.cx) / OVER_T;
     a.vy = (a.reach * U + 1.6 - a.cy + (G * OVER_T * OVER_T) / 2) / OVER_T;
