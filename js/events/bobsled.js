@@ -34,11 +34,10 @@ class Bobsled extends AtticStage {
     this.f = {};
     this.sl = this.fresh(); this.gs = null;
     // how a run without strips or mistakes goes: distance every 0.05 s, for the rivals
-    const q = this.fresh(); q.s = PUSH; q.v = VRUN + 8; this.nom = [0, PUSH / 2]; let t = 0.05;
-    while (this.nom.length < 30) { this.nom.push((PUSH * this.nom.length) / 30); }
-    this.nom.length = 30; t = 0;
-    while (q.s < this.track.finishS + 40) { for (let k = 0; k < 6; k++) stepSled(this.track, q, 1 / 120, 0); q.boost = Math.min(q.boost, 0); this.nom.push(q.s); t += 0.05; }
-    let k = this.nom.findIndex((s) => s >= this.track.finishS); this.nomT = (k - 1 + (this.track.finishS - this.nom[k - 1]) / (this.nom[k] - this.nom[k - 1])) * 0.05;
+    const q = this.fresh(); q.s = PUSH; q.v = VRUN + 8;
+    this.nom = Array.from({ length: 30 }, (_, i) => (PUSH * i) / 30);
+    while (q.s < this.track.finishS + 40) { for (let k = 0; k < 6; k++) stepSled(this.track, q, 1 / 120, 0); this.nom.push(q.s); }
+    const k = this.nom.findIndex((s) => s >= this.track.finishS); this.nomT = (k - 1 + (this.track.finishS - this.nom[k - 1]) / (this.nom[k] - this.nom[k - 1])) * 0.05;
   }
   fresh() { return { s: 5, v: 0, phi: 0, boost: 0, spin: 0, inside: false, jump: 0, anim: 0 }; }
   // where a rival with this time is after t seconds, and when they pass s
@@ -197,7 +196,7 @@ class Bobsled extends AtticStage {
 
   poseSled(tt, dt) {
     const sl = this.sl, cr = this.me, fig = cr.fig, m = this.sledPlace(sl, this.f), P = this.phase, f = this.f;
-    if (sl.spin) m.multiply(this.spinM ??= new THREE.Matrix4()).multiply(new THREE.Matrix4().makeRotationY(Math.sin(sl.spin * 3) * sl.spin * 0.6));
+    if (sl.spin) m.multiply(new THREE.Matrix4().makeRotationY(Math.sin(sl.spin * 3) * sl.spin * 0.6));
     cr.sled.matrix.copy(m); cr.sled.matrixWorldNeedsUpdate = true;
     if (fig.root.parent !== cr.sled) cr.sled.add(fig.root);
     fig.root.rotation.set(0, Math.PI / 2, 0);

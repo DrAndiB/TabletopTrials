@@ -237,6 +237,7 @@ export class GameRenderer {
       this.ao.updateGtaoMaterial({ radius: 8, distanceExponent: 1.5, thickness: 5, scale: 1.25, samples: this.quality.ao === 'half' ? 8 : 12 });
       this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       this.ao.blendIntensity = this.aoCfg ?? 0.85;
+      this.ao.normalMaterial.side = THREE.DoubleSide;      // or what lies behind an open tube shades its inside
       this.composer.addPass(this.ao);
     }
     if (this.quality.bloom) {
