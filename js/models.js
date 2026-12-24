@@ -114,6 +114,17 @@ const TINT = [
 ];
 const INSTANCE = [1, 2, 30, 32, 37, 41, 42, 44, 47, 48, 49, 51], LIGHTER = [2, 42];
 
+// Random numbers for the surfaces as a small repeating block. Working them out in the shader instead looks the same but
+// makes the programs so long that Windows browsers need seconds to compile each of them.
+const noise = (() => {
+  const n = 32, d = new Uint8Array(n * n * n * 4);
+  let r = 20261;
+  for (let i = 0; i < d.length; i++) { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; d[i] = r >>> 24; }
+  const t = new THREE.Data3DTexture(d, n, n, n);
+  t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+})();
+
 export class ModelMaterial extends THREE.MeshPhysicalMaterial {
   // matte: for objects without any lacquer: looks the same and costs a good part less per pixel
   constructor({ matte = false, codes = [] } = {}) {
@@ -138,7 +149,7 @@ export class ModelMaterial extends THREE.MeshPhysicalMaterial {
   customProgramCacheKey() { return `model ${this.clearcoat ? '' : 'matte '}${[...this.codes].sort((a, b) => a - b)}`; }
 
   onBeforeCompile(s) {
-    Object.assign(s.uniforms, this.glow);
+    Object.assign(s.uniforms, this.glow, { uNoise: { value: noise } });
     const codes = this.codes, is = (ks) => ks.filter((k) => codes.has(k)).map((k) => `kind == ${k}`).join(' || ') || 'false';
     const pick = (list) => list.filter(([ks]) => ks.some((k) => codes.has(k))).map(([ks, src]) => `if (${is(ks)}) ${src}`).join('\n          else ');
     const bumpy = RELIEF.flatMap(([ks]) => ks);
@@ -154,13 +165,11 @@ export class ModelMaterial extends THREE.MeshPhysicalMaterial {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
       varying vec4 vCol; varying vec4 vMat; varying vec3 vObj; varying vec3 vWp; uniform mat3 normalMatrix; uniform float uGlow;
-      float h13(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-      vec3 h33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
-      float vnoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(mix(h13(i), h13(i + vec3(1, 0, 0)), f.x), mix(h13(i + vec3(0, 1, 0)), h13(i + vec3(1, 1, 0)), f.x), f.y),
-          mix(mix(h13(i + vec3(0, 0, 1)), h13(i + vec3(1, 0, 1)), f.x), mix(h13(i + vec3(0, 1, 1)), h13(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+      uniform highp sampler3D uNoise;
+      // smooth noise 0 to 1, one value per cell
+      float vnoise(vec3 p) { vec3 i = floor(p), f = p - i; return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 32.0, 0.0).a; }
       // distance to the nearest pit centre of a jittered 2x2x2 neighbourhood, in cells
-      float pits(vec3 p) { vec3 i = floor(p - 0.5), f = p - i; float d = 9.0; for (int k = 0; k < 8; k++) { vec3 o = vec3(k & 1, (k >> 1) & 1, k >> 2), q = o + 0.25 + 0.5 * h33(i + o) - f; d = min(d, dot(q, q)); } return sqrt(d); }
+      float pits(vec3 p) { vec3 i = floor(p - 0.5), f = p - i; float d = 9.0; for (int k = 0; k < 8; k++) { vec3 o = vec3(k & 1, (k >> 1) & 1, k >> 2), q = o + 0.25 + 0.5 * texelFetch(uNoise, ivec3(i + o) & 31, 0).rgb - f; d = min(d, dot(q, q)); } return sqrt(d); }
       // rows of stitches around the upright axis
       float knit(vec3 p) { float a = atan(p.z, p.x) * 11.0, u = abs(fract(a) - 0.5) * 2.0; return 0.5 + 0.5 * sin((p.y * 4.6 + u * 0.55) * 6.2831) * (1.0 - 0.6 * smoothstep(0.75, 1.0, u)); }
       float relief(vec3 p, int kind) {

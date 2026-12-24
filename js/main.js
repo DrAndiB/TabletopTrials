@@ -557,6 +557,7 @@ window.addEventListener('unhandledrejection', (e) => addError(e.reason?.message 
     // checks and quick looks: ?test=1&event=sprint&lv=0 loads one event and lets the script drive the clock
     run = { mode: 'event', events: [id], i: 0, me: meAs(), rivals: nations(3, [S.code]), fails: 0, tier: 0, lv: +(params.get('lv') || 0) };
     await game.load(eventById(id), run.me, run.rivals, { lv: run.lv, seed: +(params.get('seed') || 11) });
+    await warmUp();
     show('none');
     game.start();
   } else await home();

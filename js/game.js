@@ -39,7 +39,7 @@ export class Game {
     this.ev = def.create(this.makeContext({ lv, seed, attract, easy }));
     await this.ev.build();
     if (attract) { this.state = 'attract'; this.ev.phase = 'attract'; } else { this.state = 'ready'; this.ev.reset(); }
-    this.frame(0);
+    this.frame(0, 0, false);   // not drawn yet: that would compile the shaders one by one, R.warmUp() does them together
   }
 
   // another go in the same room, straight away
@@ -139,13 +139,13 @@ export class Game {
   }
 
   // dt: game seconds (slower in slow motion), real: real seconds
-  frame(dt, real = dt) {
+  frame(dt, real = dt, draw = true) {
     if (!this.ev) return;
     this.ev.frame(dt, real);
     if (this.paused) this.sound.silenceLoops();
     this.R.shake = clamp((this.R.shake || 0) * Math.exp(-7 * real), 0, 6);
     if (this.director) { this.R.shake = 0; this.R.camera.fov = 30; this.R.camera.updateProjectionMatrix(); this.director.apply(this.R, dt); }
-    this.R.render();
+    if (draw) this.R.render();
   }
 
   // tests: advance the simulation by `sec` seconds; `each(t)` runs before every step. With `frames` the picture
