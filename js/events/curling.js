@@ -30,9 +30,8 @@ class Curling extends TableStage {
     this.lay(LAID[0]);
   }
   addCap(p, x, z) {
-    const mesh = new THREE.Mesh(this.capGeo, p.mats);
-    mesh.castShadow = true; mesh.receiveShadow = true; mesh.position.set(x, 0, z);
-    this.ctx.kit.group.add(mesh);
+    const mesh = this.capMesh(p);
+    mesh.position.set(x, 0, z);
     const s = { p, mesh, x, z, vx: 0, vz: 0, spin: this.r() * 6, w: 0, live: true, gone: null, pts: 0, thrown: false };
     this.caps.push(s);
     return s;
@@ -204,7 +203,7 @@ class Curling extends TableStage {
     for (const c of this.caps) {
       if (c.gone != null) c.gone = Math.min(1, c.gone + dt * 2.2);
       const g = c.gone || 0;
-      c.mesh.position.set(c.x + (g ? Math.sign(c.vx) * g * 2 : 0), g ? -g * 1.4 : 0, c.z); c.mesh.rotation.set(g * 1.4, c.spin, 0); c.mesh.visible = g < 1;
+      c.mesh.position.set(c.x + (g ? Math.sign(c.vx) * g * 2 : 0), g ? -g * 1.4 : 0, c.z); c.mesh.rotation.set(g * 1.4, c.spin, 0); c.mesh.visible = g < 1 && !this.podiumUp;
       if (g) c.mesh.scale.setScalar(1 - g * 0.6);
     }
     // the aim: dots to where it would stop, fewer of them in the higher rounds
@@ -291,6 +290,7 @@ export default {
   id: 'curling', name: 'Curling', season: 'Winter', better: 'higher',
   how: [{ g: 'pull', text: '<b>Pull back</b> and let go. Knock the others’ caps away!' }, { g: 'rub', text: '<b>Rub</b> to carry the cap further, on one side to bend it.' }],
   goal: 'Five caps, every one on the target counts',
+  models: ['kitchen', 'home', 'garage'],
   loading: 'Polishing the kitchen table…',
   create: (ctx) => new Curling(ctx),
 };

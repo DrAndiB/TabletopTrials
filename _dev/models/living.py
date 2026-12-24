@@ -26,7 +26,7 @@ FLIPX = np.diag([-1., 1, 1])
 def sofa():      # 264 wide, seat top at y = 42.5, arms (24 wide, flat) at 59, back at 84; from z = -36 to 40
     f = Field((-134, 134), (2, 88), (-38, 42), 1.5); A = P3(np.abs(f.X), f.Y, f.Z); base = boxf(f, (0, 18, 0), (246, 26, 72), 5); arm = boxf(A, (120, 32, 1), (24, 54, 74), 7); back = boxf(P3(f.X, f.Y, f.Z + .12 * (f.Y - 30)), (0, 54, -20), (240, 60, 20), 8); tufts = [(x * 25 + (12.5 if y == 72 else 0), y) for y in (58, 72) for x in range(-4, 5)]
     for x, y in tufts: back = back + 1.5 * np.exp(-((f.X - x) ** 2 + (f.Y - y) ** 2) / 20) * (f.Z > -24)
-    out = [solid(f, smin(smin(base, back, 3), arm, 2.5), 'cloth', 4600, sym=False, longest=30)]; g = Field((-2, 110), (28, 46), (-20, 42), .9)
+    out = [solid(f, smin(smin(base, back, 3), arm, 2.5), 'cloth', 4600, sym=False, longest=30)]; out[0].lit = .16; g = Field((-2, 110), (28, 46), (-20, 42), .9)
     c = boxf(g, (54, 35.5, 10), (106.5, 13, 60), 4.5) - .9 * np.clip(1 - ((g.X - 54) / 54) ** 2, 0, 1) * np.clip(1 - ((g.Z - 10) / 30) ** 2, 0, 1) * (g.Y > 36); seat = solid(g, c, 'cloth', 900, sym=False, longest=20); out += [seat, seat.moved(FLIPX)]
     edge = lambda y: ring([(54 + 51.6 * np.sign(math.cos(t)) * abs(math.cos(t)) ** .2, y, 10 + 28.6 * np.sign(math.sin(t)) * abs(math.sin(t)) ** .2) for t in np.arange(40) / 40 * TAU], .55, 'piping', 5); e = [edge(39.6), edge(31.4)]; out += e + [p.moved(FLIPX) for p in e]
     out += [ball((x, y, -10.6 - .12 * (y - 30)), 1.3, 'piping', 8, 5, (1, 1, .5)) for x, y in tufts if abs(x) < 106]
@@ -40,7 +40,7 @@ def blanket():      # folded wool blanket, 26 x 6 x 40, with fringes at the fron
         out += [q.moved(np.eye(3), (0, k * 2.0, 0)) for q in areas(p, [(band(lambda x, y, z, c=c: z - c, .9), 'cream') for c in (-15, -11.5, 11.5, 15)] + [(band(lambda x, y, z: x - 8.5, .8), 'cream')])]
     return out + [tube([(x, 5.2, 19.6), (x + .1, 4.6, 20.4), (x + .2 * math.sin(x), 3.0, 20.9)], [.16, .2, .28], 'cream', 5) for x in np.arange(-12, 12.5, 1.2)]
 def coffeetable():      # 112 x 22 x 40, rounded top
-    f = Field((-58, 58), (17, 23), (-22, 22), .55); d = smax(((np.abs(f.X) / 56) ** 5 + (np.abs(f.Z) / 20) ** 5) ** .2 * 20 - 20, np.abs(f.Y - 20.2) - 1.75, 1.6); out = [solid(f, d, 'oak', 900, longest=12), rbox((0, 17.2, 0), (92, 3.4, 27), .5, 'oak')]
+    f = Field((-58, 58), (17, 23), (-22, 22), .55); d = smax(((np.abs(f.X) / 56) ** 5 + (np.abs(f.Z) / 20) ** 5) ** .2 * 20 - 20, np.abs(f.Y - 20.2) - 1.75, 1.6); out = [solid(f, d, 'oak', 900, longest=12), rbox((0, 17.2, 0), (92, 3.4, 27), .5, 'oak')]; out[1].lit = .3
     return out + [lathe([(0, 1.1), (.3, 1.3), (17.5, 2.4), (18.6, 2.4)], 'oaky', 14, 'y').moved(rot('z', sx * .10) @ rot('x', -sz * .10), (sx * 47, 0, sz * 14.5)) for sx in (-1, 1) for sz in (-1, 1)]
 def fireplace():      # 110 wide, 91 high with the mantel, 20 deep, its back at z = 0; opening 55 x 47
     w, h, ow, oh = 110, 86, 55, 47.3; rows = 14; bh = h / rows; c = [(.66, .33, .24), (.72, .38, .28), (.60, .29, .21), (.70, .42, .31)]

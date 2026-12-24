@@ -6,6 +6,7 @@ import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
 import { Particles } from '../fx.js';
 import { clamp, makeNoise2D } from '../util.js';
+import { S, rugGeometry } from '../dressing.js';
 import { Play, closeRoom } from '../play.js';
 import { paneWindow, nightSky, Fireplace, ChristmasTree } from '../venues.js';
 
@@ -143,32 +144,28 @@ export class LoungeStage extends Play {
       fig.root.rotation.y = Math.PI / 2;
       K.group.add(holder);
       // a cork gun, on the back or at the shoulder
-      const gun = new THREE.Mesh(K.merge([
-        { geo: new THREE.CylinderGeometry(0.22, 0.22, 4.6, 10).rotateZ(Math.PI / 2), color: 0x4a4e55, pos: [2.2, 0, 0] },
-        { geo: new K.RoundedBoxGeometry(3, 0.75, 0.5, 2, 0.2), color: 0xb5723a, pos: [-0.8, -0.15, 0] },
-        { geo: new THREE.CylinderGeometry(0.3, 0.26, 0.6, 10).rotateZ(Math.PI / 2), color: 0xe0b98a, pos: [4.6, 0, 0] },
-      ]), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, clearcoat: 0.4 }));
-      gun.castShadow = true; holder.add(gun);
+      const gun = K.M.place('gear/corkgun', 0, 0, 0, { parent: holder });
       const sk = { c, i, me: c.human, fig, holder, gun, lane: ORDER[i], mat: matAt(i), idle: this.r() * 10, anim: this.r() };
       this.skiers.push(sk);
       this.stand(sk);
     });
     this.me = this.skiers.find((k) => k.me);
-    closeRoom(K, [{ x: 0, z: 290, ry: Math.PI, w: 1000 }, { x: -340, z: 0, ry: Math.PI / 2, w: 700 }, { x: 340, z: 0, ry: -Math.PI / 2, w: 700 }], { h: 300, color: 0xbf5f52, trim: 0xf2efe8, skirt: 14 });
+    closeRoom(K, [{ x: 0, z: 290, ry: Math.PI, w: 1000 }, { x: -340, z: 0, ry: Math.PI / 2, w: 700 }, { x: 340, z: 0, ry: -Math.PI / 2, w: 700 }], { h: 300, paper: this.paper, trim: 0xf2efe8, skirt: 10 });
     this.furnish(K);
   }
   // the rest of the living room: a sofa, a bookcase, the Christmas tree
   furnish(K) {
-    const g = K.group, box = (m, w, h, d, x, y, z, r = 4) => { const o = new THREE.Mesh(new K.RoundedBoxGeometry(w, h, d, 3, r), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
-    const cloth = new THREE.MeshPhysicalMaterial({ color: 0x2f7f86, roughness: 0.9, sheen: 0.8, sheenRoughness: 0.5, sheenColor: 0xbdeef0 }), pil = [0xf2c230, 0xf7f2e8, 0xe36a55].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.9, sheen: 0.6, sheenColor: 0xffffff }));
-    box(cloth, 270, 34, 78, -40, 25, 238, 9); box(cloth, 270, 84, 26, -40, 50, 272, 10); for (const s of [-1, 1]) box(cloth, 30, 58, 84, -40 + s * 140, 33, 238, 11);
-    [-120, -84, 60].forEach((x, k) => { const c = box(pil[k], 40, 36, 12, x, 60, 250, 6); c.rotation.set(-0.25, 0, (k - 1) * 0.15); });
-    const wood = K.std({ color: 0x9a6b45, roughness: 0.6 });
-    for (const z of [-60, 60, 180]) box(wood, 34, 190, 5, -322, 95, z, 1); for (let k = 0; k < 5; k++) box(wood, 34, 5, 245, -322, 6 + k * 45, 60, 1);
-    const books = [], cols = [0xb5473a, 0x2f4f7a, 0x2fae5a, 0xf2c230, 0x8a55c9, 0xef7d2c, 0xf7f2e8, 0x3d7bd9];
-    for (let k = 0; k < 4; k++) for (let z = -54; z < 174;) { const w = 5 + this.r() * 6, h = 26 + this.r() * 10; if (Math.abs(z - 60) > 7 && this.r() > 0.08) books.push({ x: -318, y: 8.5 + k * 45 + h / 2, z: z + w / 2, sx: 24, sy: h, sz: w * 0.94, color: cols[Math.floor(this.r() * cols.length)] }); z += w; }
-    K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.05), K.std({ roughness: 0.7 }), books, { colors: true });
+    const g = K.group, M = K.M;
+    M.place('living/sofa', -40, 0, 246, { ry: Math.PI, color: 0x2f7f86 }); K.contact(-40, 246, 128, 42, 0.45);
+    M.many('living/cushion40', [[-128, 0xe0ab3c], [-86, 0xefe2cc], [52, 0xc4655a]].map(([x, color], k) => ({ x, y: 62, z: 257, rx: -1.2, ry: (k - 1) * 0.2, rz: (k - 1) * 0.1, s: 0.92, color })));
+    // the bookcase along the left wall
+    const wood = { color: 0x8a5c38, rough: 0.5 }, parts = [{ geo: new THREE.BoxGeometry(1, 184, 240), pos: [-338, 94, 60], color: 0x6b452a, rough: 0.8, code: S.woodUp }], rows = [];
+    for (const z of [-62, 60, 182]) parts.push({ geo: M.box(32, 192, 4, 0.6), pos: [-322, 96, z], ...wood, code: S.woodUp }); for (let k = 0; k < 5; k++) parts.push({ geo: M.box(32, 4, 246, 0.6), pos: [-322, 4 + k * 46, 60], ...wood, code: S.wood });
+    M.build(parts);
+    for (let k = 0; k < 4; k++) for (const s of [-1, 1]) { const zc = 60 + s * 61, cutOff = (k + (s > 0 ? 1 : 0)) % 3 === 0 ? 34 : 0; rows.push(...M.bookRow({ x0: -321 - 57 + cutOff, x1: -321 + 57, y: 6 + k * 46, z: zc, ry: Math.PI / 2, hmin: 24, hmax: 36, tmin: 3, tmax: 7, d: 23, seed: 20 + k * 2 + (s > 0), gaps: 0.05 })); }
+    M.many('gear/bookup', rows, { cast: 'box' });
     this.tree = new ChristmasTree(K.M, g, { x: 268, z: -138, h: 170, seed: 6 });
+    for (const z of [-20, 130]) M.curtains({ x: 333, z, ry: -Math.PI / 2, top: 182, bottom: 12, gap: 54, color: 0xe6d3ae });
     for (const z of [-20, 130]) paneWindow(g, { x: 339, y: 120, z, w: 90, h: 100, ry: -Math.PI / 2, sky: nightSky(5 + z), frame: 0xf2efe8, depth: 3.4 });
   }
   // lined up behind the start
@@ -176,7 +173,7 @@ export class LoungeStage extends Play {
   stand(sk) { this.put(sk, trackAt(this.startS(sk), sk.lane)); }
   // a skier at a point of the way: on the snow, along the slope, facing where it goes
   put(sk, p, ry = null) {
-    sk.holder.position.set(p.x, 1.3 + (p.y || 0), p.z);
+    sk.holder.position.set(p.x, 1.42 + (p.y || 0), p.z);
     sk.holder.rotation.set(0, ry ?? Math.atan2(-p.dz, p.dx), Math.atan(p.slope || 0));
   }
   // the gun at the shoulder, or slung over the back
@@ -184,35 +181,25 @@ export class LoungeStage extends Play {
 
   buildRoom(K) {
     const g = K.group;
-    const T = K.TX.woodTextures({ size: 1024, planks: 4, base: 0x9a7356, dark: 0x5f4532, light: 0xbf9a78, seed: 35, ringFreq: 12, roughBase: 0.55, lacquer: 0.35, grainContrast: 0.8 });
-    const geo = new THREE.PlaneGeometry(1000, 700).rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position, uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getZ(i) / 58, pos.getX(i) / 150);
-    const floor = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ ...T, roughness: 0.66, envMapIntensity: 0.35 }));
-    floor.receiveShadow = true; g.add(floor);
-    // a pale blue rug under the whole course
-    const rc = K.TX.makeCanvas(256), rg = rc.getContext('2d');
-    rg.fillStyle = '#b9cfe0'; rg.fillRect(0, 0, 256, 256);
-    const img = rg.getImageData(0, 0, 256, 256), d = img.data;
-    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const k = (y * 256 + x) * 4, v = 0.86 + 0.14 * this.noise.noise(x * 0.5, y * 0.5); d[k] *= v; d[k + 1] *= v; d[k + 2] *= v; }
-    rg.putImageData(img, 0, 0);
-    const rug = new THREE.Mesh(new K.RoundedBoxGeometry(400, 1, 250, 2, 0.4), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(rc, { repeat: [6, 4] }), roughness: 1 }));
-    rug.position.set(0, 0.5, 0); rug.receiveShadow = true; g.add(rug);
+    const M = K.M;
+    M.boards({ x0: -340, x1: 340, z0: -200, z1: 290, w: 11, len: 170, colors: [0x8f6646, 0x83593a, 0x9c7250, 0x785034, 0x956a48], seed: 35 });
+    // a pale blue rug under the whole course, with a border and tassels
+    const wool = { code: S.fur, rough: 1 };
+    M.build([{ geo: rugGeometry(400, 250, 0.667, 4), color: 0x86a9c6, ...wool }, { geo: M.box(386, 0.2, 236, 0.08), pos: [0, 0.94, 0], color: 0xf0ece0, ...wool }, { geo: M.box(378, 0.2, 228, 0.08), pos: [0, 0.96, 0], color: 0xa9c4da, ...wool },
+      ...[-1, 1].flatMap((s) => Array.from({ length: 62 }, (_, k) => ({ geo: M.box(6, 0.5, 1.5, 0.2), color: 0xf0ece0, pos: [s * 203, 0.35, -122 + k * 4], rot: [0, Math.sin(k * 5) * 0.2, 0], ...wool })))], { cast: false });
     // a deep red wall, the fireplace in the middle of it, a window on the snowy night
-    const wc = K.TX.makeCanvas(256), w2 = wc.getContext('2d');
-    w2.fillStyle = '#8a3b33'; w2.fillRect(0, 0, 256, 256);
-    w2.fillStyle = 'rgba(255,220,180,0.08)'; for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) { w2.beginPath(); w2.moveTo(x + 32, y + 8); w2.lineTo(x + 48, y + 32); w2.lineTo(x + 32, y + 56); w2.lineTo(x + 16, y + 32); w2.fill(); }
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(1000, 300), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(wc, { repeat: [16, 5] }), roughness: 0.95 }));
+    const red = { bg: '#8a3a32', ink: '#984a40', dot: '#d1a05c' }; this.paper = K.TX.toTexture(M.leafPaper(red));
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(680, 300), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(M.leafPaper(red), { repeat: [680 / 62, 300 / 62] }), roughness: 0.95 }));
     wall.position.set(0, 150, -200); wall.receiveShadow = true; g.add(wall);
+    M.skirting({ x0: -340, x1: -34, z: -200, h: 10, color: 0xf2efe8 }); M.skirting({ x0: 94, x1: 340, z: -200, h: 10, color: 0xf2efe8 });
+    M.curtains({ x: -170, z: -193, top: 166, bottom: 12, gap: 56, color: 0xe6d3ae });
+    M.picture({ x: 30, y: 134, z: -200, w: 74, h: 46, color: 0xc9a04c, bar: 3, draw: (c, w2, h2) => { const s = c.createLinearGradient(0, 0, 0, h2); s.addColorStop(0, '#27406e'); s.addColorStop(0.7, '#e9a778'); c.fillStyle = s; c.fillRect(0, 0, w2, h2); [['#6f86ae', 0.5, 0.13, 6], ['#b9cbe2', 0.66, 0.08, 5], ['#f6f9fd', 0.8, 0.05, 7]].forEach(([col, y0, a, f], k) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, h2); for (let x = 0; x <= w2; x += 6) c.lineTo(x, h2 * (y0 + a * Math.sin(x / w2 * f + k * 2))); c.lineTo(w2, h2); c.fill(); }); c.fillStyle = '#1f4a3c'; for (let k = 0; k < 9; k++) { const x = w2 * (0.06 + k * 0.11), y = h2 * (0.84 + 0.05 * Math.sin(k * 3)), q = h2 * 0.08; c.beginPath(); c.moveTo(x, y - q * 2.4); c.lineTo(x + q, y); c.lineTo(x - q, y); c.fill(); } } });
     this.fire = new Fireplace(K.M, g, { x: 30, z: -200, w: 110, h: 86, light: 22000 });
     this.pane = paneWindow(g, { x: -170, y: 110, z: -199.6, w: 90, h: 80, sky: nightSky(21), frame: 0xf2efe8, snow: K.quality.grass > 0.5 ? 60 : 0, depth: 3.4 });
     // the coffee table in the middle, plush fans on top
-    const wood = new THREE.MeshPhysicalMaterial({ color: 0x8a5a36, roughness: 0.35, clearcoat: 0.6 });
-    const top = new THREE.Mesh(new K.RoundedBoxGeometry(112, 4, 40, 3, 1.4), wood);
-    top.position.set(-20, 20, -18); top.castShadow = true; top.receiveShadow = true; g.add(top);
-    for (const x of [-69, 29]) for (const z of [-33, -3]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 1.6, 18, 10), wood); leg.position.set(x, 9, z); leg.castShadow = true; g.add(leg); }
+    M.place('living/coffeetable', -20, 1, -18);
     K.contact(-20, -18, 60, 24, 0.4);
-    this.tableTop = { x: -20, y: 22, z: -18 };
+    this.tableTop = { x: -20, y: 23.1, z: -18 };
   }
 
   ribbon(K, mat, from, to, offAt, W, Y) {
@@ -257,8 +244,7 @@ export class LoungeStage extends Play {
     const ramp = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: true, bevelThickness: 1.2, bevelSize: 0.05, bevelSegments: 3 }), snowM);
     ramp.rotation.y = Math.PI; ramp.position.set(0, 0, -HZ + W / 2);
     ramp.castShadow = true; ramp.receiveShadow = true; g.add(ramp);
-    const cushion = new THREE.Mesh(new K.RoundedBoxGeometry(26, PEAK - 1, 32, 4, 4), new THREE.MeshPhysicalMaterial({ color: 0xc4655a, roughness: 0.85, sheen: 0.7, sheenColor: 0xffd6c8 }));
-    cushion.position.set(1, (PEAK - 1) / 2, -HZ); cushion.castShadow = true; g.add(cushion);
+    K.M.many('living/cushion40', [{ x: 1, y: 1 + (PEAK - 1) / 2, z: -HZ, sx: 0.66, sy: (PEAK - 1.5) / 13.4, sz: 0.82, color: 0xc4655a }]);
     // cotton-wool balls along the edges, round the penalty loop, and a soft drift at the bottom curve
     const balls = [];
     for (let s = 0; s < LAP; s += 4.2) for (const side of [-1, 1]) {
@@ -269,7 +255,7 @@ export class LoungeStage extends Play {
     for (let s = RANGE_IN; s < RANGE_OUT; s += 4.2) { const p = trackAt(s, rangeOffset(s) + 8); if (rangeOffset(s) > 12) balls.push({ x: p.x, y: Y + 0.6, z: p.z, s: 1.1 + this.r(), sy: 0.75 }); }
     for (let k = 0; k < 30; k++) { const a = (k / 30) * Math.PI * 2; for (const rr of [PEN.r - 4, PEN.r + 4]) if (rr < PEN.r || Math.sin(a) < 0.25) balls.push({ x: PEN.x + Math.cos(a) * rr, y: 1.6, z: PEN.z + Math.sin(a) * rr, s: 1.1 + this.r(), sy: 0.75 }); }
     for (let k = 0; k < 16; k++) balls.push({ x: -HX - 14 + this.r() * 10, y: 2, z: -HZ - 14 + this.r() * 12, s: 3 + this.r() * 3, sy: 0.8 });
-    K.instances(new THREE.IcosahedronGeometry(1, 2), K.felt(0xfbfbfd, { sheenColor: 0xffffff }), balls);
+    K.M.many('gear/cottonball', balls.map((o, k) => ({ ...o, ry: k * 1.3, s: o.s * 1.06, sy: o.s * o.sy * 1.2 })), { cast: false });
     for (const [f, L] of [[(u) => bend(...penIn(0), u), L_IN], [(u) => bend(...penOut(0), u), L_OUT]]) {
       const v = [], uv = [], ix = [], N = 16;
       for (let k = 0; k <= N; k++) { const a = f(k / N), b = f(Math.min(1, k / N + 0.02)), c = f(Math.max(0, k / N - 0.02)), l = Math.hypot(b[0] - c[0], b[1] - c[1]) || 1, nx = -(b[1] - c[1]) / l, nz = (b[0] - c[0]) / l; for (const o of [-6, 6]) { v.push(a[0] + nx * o, 1.22, a[1] + nz * o); uv.push((k / N) * (L / 20), o > 0 ? 1 : 0); } if (k < N) ix.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 2, k * 2 + 1, k * 2 + 3); }
@@ -305,44 +291,31 @@ export class LoungeStage extends Play {
 
   buildTrees(K) {
     // felt fir trees on little wooden stands, round the outside of the loop and in the corners
-    const felt = K.felt(0x3f8a4f, { sheenColor: 0xb8f0c4 });
-    const trunk = K.std({ color: 0x7a5236, roughness: 0.8 });
     const spots = [[-185, -60], [-178, 20], [-190, 70], [-120, -118], [-40, -122], [70, -120], [140, -118], [188, -40], [190, 40], [175, 110], [100, 118], [-90, 118], [-160, 112], [80, -44], [120, -20], [-110, 10]];
-    const cones = [], trunks = [];
-    for (const [x, z] of spots) {
-      const s = 0.8 + this.r() * 0.5;
-      trunks.push({ x, y: 3 * s, z, s, sy: s });
-      for (let k = 0; k < 3; k++) cones.push({ x, y: (6 + k * 6.5) * s, z, s: s * (1 - k * 0.22), ry: this.r() * 3 });
-    }
-    K.instances(new THREE.ConeGeometry(9, 12, 10), felt, cones);
-    K.instances(new THREE.CylinderGeometry(1.6, 1.8, 6, 8), trunk, trunks);
+    K.M.many('gear/fir', spots.map(([x, z]) => ({ x, y: Math.abs(x) < 199 && Math.abs(z) < 124 ? 1 : 0, z, ry: this.r() * 6, s: 0.8 + this.r() * 0.5 })));
   }
 
   buildRange(K) {
     const g = K.group;
     // shooting mats on the range lane, and a shoebox with five caps per lane facing them
     this.mats = [];
-    const matM = new THREE.MeshStandardMaterial({ color: 0x2fae5a, roughness: 0.9 });
-    const card = K.std({ color: 0xc69a62, roughness: 0.9 });
+    const M = K.M, card = { code: S.card, rough: 0.9 };
     const x0 = trackAt(RANGE_IN + 26).x, x1 = trackAt(RANGE_OUT - 26).x;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0) + 26, 8.4, 16), [card, card, K.std({ color: 0xd8b07c, roughness: 0.9 }), card, card, card]);
-    box.position.set((x0 + x1) / 2, 5, TARGET_Z - 6); box.castShadow = true; box.receiveShadow = true; g.add(box);
-    const capGeo = new THREE.CylinderGeometry(CAP.r * 0.94, CAP.r, 0.7, 28).rotateX(Math.PI / 2);
-    const capM = [new THREE.MeshPhysicalMaterial({ color: 0xb9bcc2, roughness: 0.3, metalness: 0.6 }), new THREE.MeshPhysicalMaterial({ color: 0x1f1a17, roughness: 0.35, clearcoat: 0.5 }), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })];
+    const BL = Math.abs(x1 - x0) + 26;
+    M.build([{ geo: M.box(BL - 1, 6.4, 15.2, 0.3), pos: [0, 4.2, 0], color: 0xb98a52, ...card }, { geo: M.box(BL, 3, 16.2, 0.35), pos: [0, 7.7, 0], color: 0xd2a86e, ...card }], { x: (x0 + x1) / 2, z: TARGET_Z - 6 });
     this.targets = [];
-    const boardM = K.std({ color: 0xf3e3c2, roughness: 0.9 });
     for (let i = 0; i < 4; i++) {
       const s = matAt(i), p = trackAt(s, 21);
-      const mat = new THREE.Mesh(new THREE.PlaneGeometry(8, 9).rotateX(-Math.PI / 2), matM);
-      mat.position.set(p.x, 1.35, p.z); mat.receiveShadow = true; g.add(mat);
+      const mat = M.dress(new THREE.PlaneGeometry(8, 9, 1, 1).rotateX(-Math.PI / 2), { color: 0x2f9e58, rough: 1, code: S.fur });
+      mat.castShadow = false; mat.position.set(p.x, 1.315, p.z); g.add(mat);
       this.mats.push({ s, x: p.x, z: p.z });
       // a strip of card with the five caps, standing on the shoebox
-      const board = new THREE.Mesh(new K.RoundedBoxGeometry(CAP.gap * 5 - 0.5, 4.6, 0.6, 2, 0.25), boardM); board.position.set(p.x, CAP.y + 0.7, TARGET_Z - 0.75); board.castShadow = true; board.receiveShadow = true; g.add(board);
+      M.build([{ geo: M.box(CAP.gap * 5 - 0.5, 4.6, 0.6, 0.2), color: 0xf3e3c2, ...card }], { x: p.x, y: CAP.y + 0.7, z: TARGET_Z - 0.75 });
       const row = [];
       for (let k = 0; k < SHOTS; k++) {
-        const cap = new THREE.Mesh(capGeo, capM);
+        const cap = new THREE.Group(); M.place('gear/cap', 0, 0, -0.3, { parent: cap, rx: Math.PI / 2, scale: 1.04, color: 0x1c1917 });
         cap.position.set(p.x + (k - 2) * CAP.gap, CAP.y + 0.7, TARGET_Z);
-        cap.castShadow = true; g.add(cap);
+        g.add(cap);
         row.push({ cap, flip: -1, x: cap.position.x, y: cap.position.y, z: TARGET_Z });
       }
       this.targets.push(row);

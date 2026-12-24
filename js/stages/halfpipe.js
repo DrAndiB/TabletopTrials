@@ -5,7 +5,8 @@ import { robotCrowd } from '../crowds.js';
 import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
 import { Particles } from '../fx.js';
-import { clamp, makeNoise2D, TAU } from '../util.js';
+import { clamp, makeNoise2D, rng, TAU } from '../util.js';
+import { S } from '../dressing.js';
 import { Play, closeRoom } from '../play.js';
 import { glowTexture, FairyLights, paneWindow, nightSky } from '../venues.js';
 
@@ -41,21 +42,12 @@ export class GarageStage extends Play {
     this.buildCrowd(K, competitors);
     this.particles = new Particles(K.group, 700);
     this.particles.setScale(R.renderer.domElement.height * 0.9);
-    const boardGeo = K.merge([
-      { geo: new K.RoundedBoxGeometry(9.5, 0.45, 2.3, 2, 0.2), color: 0xe9d3a0 },
-      { geo: new THREE.BoxGeometry(0.6, 0.5, 1.6), color: 0x1f1a17, pos: [-2.2, 0.3, 0] },
-      { geo: new THREE.BoxGeometry(0.6, 0.5, 1.6), color: 0x1f1a17, pos: [2.2, 0.3, 0] },
-    ]);
     competitors.forEach((c, i) => {
       const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number, hat: c.hat });
       fig.setGear('helmet');
       const rig = new THREE.Group(), spin = new THREE.Group();
       spin.position.y = COM; rig.add(spin); spin.add(fig.root);
-      const board = new THREE.Mesh(boardGeo, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.5 }));
-      board.castShadow = true;
-      // a stripe in the team colour along the board
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(7, 0.05, 0.7), K.paint(c.paint.shirt));
-      stripe.position.y = 0.25; board.add(stripe);
+      const board = new THREE.Group(); K.M.place('gear/snowboard', 0, -0.22, 0, { parent: board, color: c.paint.shirt });
       spin.add(board);
       K.group.add(rig);
       const home = { x: 5 + i * 9, z: -(ZL + 12), y: H + 0.6 }, me = c.human;
@@ -90,26 +82,28 @@ export class GarageStage extends Play {
     wall.position.set(LEN / 2, 130, -160); wall.receiveShadow = true; g.add(wall);
     const wall2 = new THREE.Mesh(new THREE.PlaneGeometry(600, 260), K.std({ color: 0x5c7389, roughness: 0.95 }));
     wall2.position.set(-60, 130, 0); wall2.rotation.y = Math.PI / 2; g.add(wall2);
-    const tool = (x, y, parts) => { const m = new THREE.Mesh(K.merge(parts), K.std({ vertexColors: true, roughness: 0.45, metalness: 0.4 })); m.position.set(x, y, -158); m.castShadow = true; g.add(m); };
-    const steel = 0xc8ccd2;
-    // hammer, spanners, saw, screwdrivers
-    tool(30, 120, [{ geo: new THREE.BoxGeometry(3, 30, 2), color: 0xb5473a }, { geo: new THREE.BoxGeometry(14, 5, 3), color: steel, pos: [0, 16, 0] }]);
-    for (let k = 0; k < 4; k++) tool(56 + k * 8, 112 + k * 2, [{ geo: new THREE.BoxGeometry(2.4, 22 + k * 4, 1), color: steel }, { geo: new THREE.TorusGeometry(2.4 + k * 0.3, 0.8, 6, 12), color: steel, pos: [0, 12 + k * 2, 0] }]);
-    tool(130, 116, [{ geo: new THREE.BoxGeometry(40, 12, 0.6), color: steel }, { geo: new THREE.BoxGeometry(10, 10, 2.4), color: 0x2f6fe0, pos: [24, 1, 0] }]);
-    for (let k = 0; k < 5; k++) tool(176 + k * 7, 118, [{ geo: new THREE.CylinderGeometry(1.4, 1.4, 9, 10), color: [0xd9472b, 0xf2c230, 0x2fae5a, 0x2f6fe0, 0x2b2622][k], pos: [0, 4, 0] }, { geo: new THREE.CylinderGeometry(0.4, 0.4, 12, 6), color: steel, pos: [0, -6, 0] }]);
-    // a workbench along the back with paint tins and a vice
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(180, 4, 36), K.std({ color: 0xa47b5a, roughness: 0.7 })); bench.position.set(110, 50, -140); bench.castShadow = true; bench.receiveShadow = true; g.add(bench);
-    for (const x of [26, 194]) for (const z of [-154, -126]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(4, 48, 4), K.std({ color: 0x7a5a3e })); leg.position.set(x, 24, z); g.add(leg); }
-    [[0xd9472b, 60], [0x2f6fe0, 74], [0xf2c230, 88], [0xf7f2e8, 160]].forEach(([col, x], k) => {
-      const tin = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 9, 20), K.metal(0xc8ccd2, 0.35)); tin.position.set(x, 56.5, -136 + (k % 2) * 6); tin.castShadow = true; g.add(tin);
-      const lab = new THREE.Mesh(new THREE.CylinderGeometry(5.05, 5.05, 5, 20, 1, true), K.paint(col)); lab.position.copy(tin.position); g.add(lab);
-      const drip = new THREE.Mesh(new THREE.SphereGeometry(5.05, 16, 6, 0, TAU, 0, 0.5), K.paint(col)); drip.position.set(x, 61, tin.position.z); g.add(drip);
-    });
+    const M = K.M, hang = (path, x, y, o = {}) => M.place(`garage/${path}`, x, y, -157.6, o);
+    hang('hammer_h', 24, 134); hang('hammer_h', 48, 131, { scale: 0.8, ry: Math.PI });
+    for (let k = 0; k < 5; k++) hang('wrench_h', 68 + k * 8, 118 + k * 1.2, { scale: 0.75 + k * 0.12 });
+    hang('pliers_h', 118, 122); hang('pliers_h', 130, 121, { scale: 0.85, color: 0x3d7bd9 }); hang('pbrush_h', 146, 120); hang('pbrush_h', 156, 119, { scale: 0.8 });
+    M.many('garage/driver_v', [0xd9472b, 0xf2c230, 0x2fae5a, 0x2f6fe0, 0x2b2622].map((color, k) => ({ x: 172 + k * 6.4, y: 130, z: -157, s: 0.8 + (k % 3) * 0.12, color })));
+    hang('cord', 222, 128); hang('muffs', 250, 124); hang('level', 118, 146);
+    // a workbench along the back; the middle stays free, for the podium
+    const top = { color: 0xb08254, rough: 0.6, code: S.wood }, leg = { color: 0x8a6240, rough: 0.7, code: S.woodUp };
+    M.build([...[-1, 0, 1].map((k) => ({ geo: M.box(182, 4, 11.8, 0.5), pos: [0, 50, k * 12.1], ...top, color: [0xa97b4e, 0xb58a5c, 0xb08254][k + 1] })), { geo: M.box(172, 7, 2.4, 0.4), pos: [0, 44.6, 16], ...top }, { geo: M.box(168, 2.4, 30, 0.4), pos: [0, 14, 0], ...top },
+      ...[-84, 84].flatMap((x) => [-14, 14].map((z) => ({ geo: M.box(5, 48, 5, 0.6), pos: [x, 24, z], ...leg })))], { x: 110, z: -140 });
+    K.contact(110, -138, 96, 24, 0.4);
+    M.place('garage/vise', 36, 52, -137); M.place('garage/canshut', 62, 52, -142, { scale: 0.66 }); M.place('garage/canshut', 76, 52, -148, { scale: 0.5, ry: 2 }); M.place('garage/radio', 176, 52, -148, { ry: -0.1, scale: 0.86 }); M.place('garage/oilcan', 150, 52, -131, { ry: 0.6, scale: 0.7 });
+    M.place('garage/sockets', 50, 15.2, -139, { ry: 1.5 }); M.place('garage/drill', 104, 15.2, -139, { ry: 0.3 }); M.place('garage/crate', 158, 15.2, -139, { color: 0x3d7bd9, scale: 0.8 });
     // the garage door on the right, open a crack, snow blowing in under it and the evening outside
-    const dc = K.TX.makeCanvas(256), d2 = dc.getContext('2d');
-    d2.fillStyle = '#e9ebee'; d2.fillRect(0, 0, 256, 256); d2.fillStyle = 'rgba(0,0,0,0.12)'; for (let y = 0; y < 256; y += 32) d2.fillRect(0, y, 256, 4);
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(300, 150), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(dc, { repeat: [1, 1] }), roughness: 0.6, metalness: 0.3 }));
-    door.position.set(LEN + 120, 102, 0); door.rotation.y = -Math.PI / 2; g.add(door);
+    const slat = { color: 0xe4e7ea, rough: 0.5 }, inner = { color: 0xd3d8dd, rough: 0.55 }, dp = [];
+    for (let k = 0; k < 6; k++) { dp.push({ geo: M.box(2, 24.6, 300, 0.6), pos: [0, 39.5 + k * 25, 0], ...slat }); for (let j = 0; j < 6; j++) dp.push({ geo: M.box(0.8, 14, 40, 0.35), pos: [-1.1, 39.5 + k * 25, -125 + j * 50], ...inner }); }
+    for (const s of [-1, 1]) dp.push({ geo: M.box(5, 190, 7, 0.6), pos: [0.5, 95, s * 154], color: 0x8f979f, rough: 0.4, metal: 0.8 });
+    dp.push({ geo: M.box(2.6, 2.4, 300, 0.8), pos: [0, 26.4, 0], color: 0x2b2f34, rough: 0.8 });
+    M.build(dp, { x: LEN + 119, cast: false });
+    // the wall round the door
+    const plaster = { color: 0x5c7389, rough: 0.95 };
+    M.build([{ geo: new THREE.BoxGeometry(4, 80, 330), pos: [0, 229, 0], ...plaster }, ...[-1, 1].map((s) => ({ geo: new THREE.BoxGeometry(4, 189, 10), pos: [0, 94.5, s * 162], ...plaster }))], { x: LEN + 122, cast: false });
     const gap = new THREE.Mesh(new THREE.PlaneGeometry(300, 27), new THREE.MeshBasicMaterial({ color: 0x24305a }));
     gap.position.set(LEN + 120.2, 13.5, 0); gap.rotation.y = -Math.PI / 2; g.add(gap);
     this.doorX = LEN + 116;
@@ -122,33 +116,43 @@ export class GarageStage extends Play {
       for (const sx of [-30, 30]) { const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 40, 4), K.metal(0x8a8e94, 0.4)); ch.position.set(x + sx, 136, 0); g.add(ch); }
       this.strips.push({ tube, glow });
     }
-    // mountains cut out of cardboard and painted, standing behind the start; a window with the night outside over them
-    const peaks = (x, w, h, sky, rock, snow, pts) => {
-      const c = K.TX.makeCanvas(1024, 512), p = c.getContext('2d'), X = (u) => u * 1024, Y = (v) => 512 - v * 500;
-      const line = (d) => { p.beginPath(); p.moveTo(0, 512); pts.forEach(([u, v]) => p.lineTo(X(u), Y(v) + d)); p.lineTo(1024, 512); p.closePath(); };
-      line(0); p.fillStyle = '#c69a62'; p.fill(); line(9); p.fillStyle = rock; p.fill(); p.save(); p.clip();
-      // snow on every top, with a jagged edge
-      p.fillStyle = snow;
-      pts.forEach(([u, v], k) => { if (k % 2 === 0) return; p.beginPath(); p.moveTo(X(u), Y(v) + 9); const s = 150 * v; for (let j = 0; j <= 6; j++) p.lineTo(X(u) + s * (1 - j / 3), Y(v) + 9 + s * (0.85 + (j % 2) * 0.35)); p.closePath(); p.fill(); });
-      p.fillStyle = sky; for (let k = 0; k < 26; k++) p.fillRect(((k * 197) % 1024), 512 - ((k * 83) % 150), 60 + (k % 5) * 22, 5);
-      p.restore();
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(c, { wrap: false }), roughness: 0.9, alphaTest: 0.5, side: THREE.DoubleSide }));
-      m.position.set(x, h / 2, 0); m.rotation.y = Math.PI / 2; m.castShadow = true; m.receiveShadow = true; g.add(m);
+    // mountains cut out of cardboard and painted, one behind the other; a window with the night outside over them
+    const peaks = (x, w, h, pts, { rock, shade, mist, pines = 0, seed = 1 }) => {
+      const C = 1024, R0 = 512, c = K.TX.makeCanvas(C, R0), p = c.getContext('2d'), X = (u) => u * C, Y = (v) => R0 - v * R0, r = rng(seed);
+      const gr = p.createLinearGradient(0, 0, 0, R0); gr.addColorStop(0, rock); gr.addColorStop(0.75, rock); gr.addColorStop(1, mist); p.fillStyle = gr; p.fillRect(0, 0, C, R0);
+      const jag = (a, b, n, amp) => { const out = []; for (let k = 0; k <= n; k++) { const t = k / n; out.push([a[0] + (b[0] - a[0]) * t + (k && k < n ? (r() - 0.5) * amp : 0), a[1] + (b[1] - a[1]) * t + (k && k < n ? (r() - 0.5) * amp * 0.5 : 0)]); } return out; };
+      const fill = (list, col) => { p.fillStyle = col; p.beginPath(); list.forEach(([a, b], k) => (k ? p.lineTo(a, b) : p.moveTo(a, b))); p.closePath(); p.fill(); };
+      pts.forEach(([u, v], k) => {
+        if (k % 2 === 0) return;
+        const T = [X(u), Y(v)], L = pts[k - 1], N = pts[k + 1] || [u + 0.12, v - 0.2], foot = [X(u) + (r() - 0.4) * 90, R0], ridge = jag(T, foot, 9, 46), gs = p.createLinearGradient(0, T[1], 0, R0);
+        gs.addColorStop(0, shade); gs.addColorStop(1, mist);
+        fill([...ridge, [X(N[0]) + 30, R0], [X(N[0]), Y(N[1]) - 6], [T[0] + 4, T[1] - 14]], gs);
+        // snow: white in the light, blue in the shade, the edge running down the gullies
+        const cut = 0.34 + r() * 0.12, along = (P, t) => [T[0] + (X(P[0]) - T[0]) * t, T[1] + (Y(P[1]) - T[1]) * t], deep = (R0 - T[1]) * cut, mid = [T[0] + (foot[0] - T[0]) * cut * 1.1, T[1] + deep * 1.15];
+        const zig = (a, b) => { const out = []; for (let j = 0; j <= 8; j++) { const t = j / 8; out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + (j % 2 ? 1 : -0.3) * (14 + r() * 26)]); } return out; };
+        fill([[T[0], T[1] - 16], ...zig(along(L, 0.72), mid)], '#ffffff'); fill([[T[0], T[1] - 16], ...ridge.filter((q) => q[1] < mid[1]), ...zig(mid, along(N, 0.72))], '#bcd0ea');
+        p.lineCap = 'round'; for (let j = 0; j < 16; j++) { const s = r() < 0.5 ? -1 : 1, a = T[0] + s * r() * 120, b = T[1] + 60 + r() * (R0 - T[1] - 70); p.strokeStyle = s < 0 ? 'rgba(255,255,255,0.16)' : 'rgba(20,40,80,0.16)'; p.lineWidth = 3 + r() * 5; p.beginPath(); p.moveTo(a, b); p.lineTo(a + s * (14 + r() * 26), b + 24 + r() * 34); p.stroke(); }
+      });
+      // a wood along the foot
+      for (let k = 0; k < pines; k++) { const a = (k + r() * 0.8) * (C / pines), s = 20 + r() * 26, b = R0 - r() * 34 + 6; for (let j = 0; j < 3; j++) { const y = b - j * s * 0.62, q = s * (0.62 - j * 0.14); fill([[a, y - s], [a + q, y], [a - q, y]], ['#1f5a4c', '#256a58', '#2d7a64'][j]); fill([[a, y - s], [a + q * 0.42, y - s * 0.52], [a, y - s * 0.62], [a - q * 0.42, y - s * 0.52]], '#eef5fb'); } }
+      p.strokeStyle = 'rgba(255,255,255,0.05)'; for (let k = 0; k < 160; k++) { p.lineWidth = 1 + r() * 2; const b = r() * R0; p.beginPath(); p.moveTo(r() * C, b); p.lineTo(r() * C, b + (r() - 0.5) * 20); p.stroke(); }
+      // the sheet itself: 1.4 thick, its cut edge showing the brown card
+      const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); pts.forEach(([u, v]) => sh.lineTo((u - 0.5) * w, v * h)); sh.lineTo(w / 2, 0); sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 1.4, bevelEnabled: false }), uv = geo.attributes.uv, q = geo.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, q.getX(i) / w + 0.5, q.getY(i) / h);
+      const m = new THREE.Mesh(geo, [new THREE.MeshStandardMaterial({ map: K.TX.toTexture(c, { wrap: false }), roughness: 0.9 }), K.std({ color: 0xc69a62, roughness: 0.95 })]);
+      m.position.set(x, 0, 0); m.rotation.y = Math.PI / 2; m.castShadow = true; m.receiveShadow = true; g.add(m);
     };
-    peaks(-40, 290, 128, 'rgba(255,255,255,0.12)', '#3f6ea8', '#dcebfa', [[0, 0.5], [0.1, 0.72], [0.22, 0.48], [0.36, 0.98], [0.52, 0.55], [0.66, 0.86], [0.8, 0.5], [0.92, 0.7], [1, 0.45]]);
-    peaks(-20, 220, 74, 'rgba(255,255,255,0.16)', '#5f93c9', '#ffffff', [[0, 0.3], [0.13, 0.75], [0.27, 0.42], [0.42, 0.68], [0.55, 0.4], [0.74, 0.97], [0.88, 0.45], [1, 0.62]]);
+    peaks(-48, 306, 140, [[0, 0.52], [0.09, 0.74], [0.2, 0.5], [0.34, 0.98], [0.5, 0.56], [0.64, 0.86], [0.79, 0.5], [0.91, 0.76], [1, 0.46]], { rock: '#6f8fc0', shade: '#5272a6', mist: '#a9c0de', seed: 3 });
+    peaks(-36, 270, 96, [[0, 0.4], [0.15, 0.8], [0.3, 0.44], [0.47, 0.7], [0.6, 0.42], [0.78, 0.96], [0.92, 0.5], [1, 0.62]], { rock: '#4f78b4', shade: '#375c94', mist: '#86a8d2', seed: 8 });
+    peaks(-22, 236, 50, [[0, 0.5], [0.12, 0.86], [0.27, 0.56], [0.42, 0.78], [0.56, 0.52], [0.73, 0.98], [0.88, 0.56], [1, 0.74]], { rock: '#3f6a9e', shade: '#2d5180', mist: '#5f8cba', pines: 34, seed: 5 });
+    // clouds of white card on threads
+    M.build([[-84, 158, 1], [30, 168, 1.25], [96, 150, 0.8]].flatMap(([z, y, s]) => [[0, 0, 9], [-9, -2.5, 6.5], [9, -2, 7], [17, -4, 4.5], [-16, -4, 4]].map(([a, b, r]) => ({ geo: new THREE.CylinderGeometry(r * s, r * s, 1.2, 28).rotateZ(Math.PI / 2), pos: [-30 + a * 0.02, y + b * s, z + a * s], color: 0xf4f8fd, rough: 0.9, code: S.card })).concat([-8, 8].map((a) => ({ geo: new THREE.CylinderGeometry(0.12, 0.12, 100, 5), pos: [-30, y + 52 * s, z + a * s], color: 0xdfe3e8 })))));
     this.win0 = paneWindow(g, { x: -58, y: 172, z: 0, w: 120, h: 70, ry: Math.PI / 2, sky: nightSky(4), snow: 40 });
     // fairy lights across the pipe
     const zig = []; for (let k = 0; k < 9; k++) zig.push([-6 + k * 40, H + 44, (k % 2 ? 1 : -1) * (ZL + 22)]);
     this.fairy = new FairyLights(g, zig, { sag: 7, per: 6, halo: 7, seed: 12 });
-    // a bike leaning on the side wall
-    const bike = new THREE.Group(); bike.position.set(-48, 0, -128); bike.rotation.y = Math.PI / 2 + 0.15; g.add(bike);
-    const red = K.paint(0xd9472b), blk = K.std({ color: 0x1f1a17, roughness: 0.6 });
-    for (const x of [-22, 22]) { const w = new THREE.Mesh(new THREE.TorusGeometry(14, 1.6, 8, 32), blk); w.position.set(x, 15.6, 0); w.castShadow = true; bike.add(w); const hub = new THREE.Mesh(new THREE.TorusGeometry(13, 0.25, 4, 24), K.metal(0xc8ccd2, 0.3)); hub.position.copy(w.position); bike.add(hub); }
-    const bar = (len, x, y, rz) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, len, 8), red); m.position.set(x, y, 0); m.rotation.z = rz; m.castShadow = true; bike.add(m); };
-    bar(30, 0, 28, Math.PI / 2); bar(24, -12, 22, -0.75); bar(26, 10, 22, 0.75); bar(18, -20, 22, 0.25);
-    const saddle = new THREE.Mesh(new K.RoundedBoxGeometry(9, 2, 4, 2, 0.8), blk); saddle.position.set(-16, 32, 0); bike.add(saddle);
-    const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 16, 8).rotateX(Math.PI / 2), blk); hb.position.set(18, 36, 0); bike.add(hb);
+    // the bike on its stand beside the workbench
+    M.place('home/bike', 280, 0, -132, { ry: 0.08, color: 0xd9472b }); K.contact(280, -132, 56, 12, 0.35);
   }
 
   buildPipe(K) {
@@ -184,17 +188,15 @@ export class GarageStage extends Play {
     pipe.receiveShadow = true; pipe.castShadow = true; g.add(pipe);
     // pencils for coping along both lips, walls of books holding the cardboard up, decks on top
     for (const s of [-1, 1]) {
-      const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, LEN, 8).rotateZ(Math.PI / 2), K.paint(s > 0 ? 0x3d7bd9 : 0xf2c230));
-      pen.position.set(LEN / 2, H + 0.6, s * (FB / 2 + RP + 0.9)); pen.castShadow = true; g.add(pen);
-      const deck = new THREE.Mesh(new K.RoundedBoxGeometry(LEN, 2, 22, 2, 0.8), K.std({ color: 0xc8a06a, roughness: 0.8 }));
-      deck.position.set(LEN / 2, H - 0.4, s * (FB / 2 + RP + 12)); deck.castShadow = true; deck.receiveShadow = true; g.add(deck);
+      K.M.place('gear/coping', LEN / 2, H + 0.6, s * (FB / 2 + RP + 0.9), { color: s > 0 ? 0x3d7bd9 : 0xf2c230 });
+      K.M.build([-1, 0, 1].map((k) => ({ geo: K.M.box(LEN, 2, 7.2, 0.35), pos: [0, 0, k * 7.3], color: [0xc8a06a, 0xbd9259, 0xd0aa76][k + 1], rough: 0.7, code: S.wood })), { x: LEN / 2, y: H - 0.4, z: s * (FB / 2 + RP + 12.8) });
     }
-    const books = [], cols = [0xb5473a, 0x2f4f7a, 0x2fae5a, 0xf2c230, 0x8a55c9, 0xef7d2c, 0x3d7bd9, 0x9c6b3f];
+    const books = [], cols = [0xb5473a, 0x2f4f7a, 0x2f8a56, 0xe0aa38, 0x7a4fa8, 0xd9742c, 0x3d7bd9, 0x9c6b3f, 0xe8dcc0, 0x4aa0a0, 0xc9546a];
     for (const s of [-1, 1]) for (let x = 6; x < LEN; x += 24) {
       const n = Math.round((H - 1.4) / 2.6), th = (H - 1.4) / n;
-      for (let k = 0; k < n; k++) books.push({ x: x + (this.r() - 0.5) * 1.5, y: th * k + th / 2, z: s * (FB / 2 + RP + 12), ry: (this.r() - 0.5) * 0.1, sx: 21, sy: th * 0.96, sz: 16, color: cols[(books.length * 3) % cols.length] });
+      for (let k = 0; k < n; k++) books.push({ x: x + (this.r() - 0.5) * 1.5, y: th * k, z: s * (FB / 2 + RP + 12.8), ry: (this.r() - 0.5) * 0.1 + (s > 0 ? 0 : Math.PI), sx: 21 / 23.2, sy: th / 2.7, sz: 16 / 17, color: cols[(books.length * 3) % cols.length] });
     }
-    K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.06), K.std({ roughness: 0.65 }), books, { colors: true });
+    K.M.many('gear/booklie', books, { cast: 'box' });
     K.contact(LEN / 2, 0, LEN / 2 + 10, QL + 20, 0.4);
     // the start: a little platform at the top of the right wall
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(8, 5), new THREE.MeshStandardMaterial({ color: 0xe23b2e, side: THREE.DoubleSide, roughness: 0.8 }));

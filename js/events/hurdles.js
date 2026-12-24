@@ -31,8 +31,8 @@ class Hurdles extends Runner {
       m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
       K.group.add(m); return m;
     };
-    const models = (path, count, color) => { const m = K.M.many(path, Array.from({ length: count }, () => ({ x: 0, z: 0, color }))); m.frustumCulled = false; m.count = 0; return m; };
-    this.dominoes = models('gear/domino', n * 2, null);
+    const models = (path, count, color, cast = true) => { const m = K.M.many(path, Array.from({ length: count }, () => ({ x: 0, z: 0, color })), { cast }); m.frustumCulled = false; for (const c of m.children) c.frustumCulled = false; m.count = 0; return m; };
+    this.dominoes = models('gear/domino', n * 2, null, 'box');
     this.blocks = models('gear/woodblock', n * 2, 0xe0342b);
     this.pencilMesh = models(model('gear/pencil7').clone().rotateY(Math.PI / 2), n, 0xf2c230);      // across the lane
     // the take-off strips in the player's lane: green where a jump works, gold at the last moment

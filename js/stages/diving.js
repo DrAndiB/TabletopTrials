@@ -107,12 +107,12 @@ export class BowlStage extends Play {
     M.build(parts, { x: X0 + W / 2, z: -115.6 });
     const rows = [];
     for (let k = 0; k < 4; k++) { const a = X0 + 2.4 + k * (W - 2.2) / 4, b = a + (W - 2.2) / 4 - 2.4, end = k === 1 ? b - 15 : k === 3 ? b - 9 : b; rows.push(...M.bookRow({ x0: a + 0.3, x1: end, y: 4.4, z: -114, hmin: 15, hmax: 22.5, d: 16, seed: 31 + k, gaps: 0.05 })); }
-    M.many('gear/bookup', rows);
+    M.many('gear/bookup', rows, { cast: 'box' });
     M.place('toys/spintop', X0 + 91, 4.4, -110, { scale: 0.95 });
     // on top: a globe, a row of books held by a drum, a dinosaur on parade
     const T = 30.4;
     M.place('toys/globe', -48, T, -114, { ry: 0.5 });
-    M.many('gear/bookup', M.bookRow({ x0: -34, x1: -10, y: T, z: -115, hmin: 14, hmax: 20, d: 14, seed: 44, gaps: 0 }));
+    M.many('gear/bookup', M.bookRow({ x0: -34, x1: -10, y: T, z: -115, hmin: 14, hmax: 20, d: 14, seed: 44, gaps: 0 }), { cast: 'box' });
     M.place('toys/drum', -1, T, -114, { ry: 0.3, scale: 0.9 });
     M.place('toys/longneck', 32, T, -115, { ry: 0.12, scale: 0.95 });
     // the dolls' house by the bookcase, the teddy and the marble run on the other side
@@ -133,7 +133,7 @@ export class BowlStage extends Play {
       const w = 23 + this.r() * 3, d = 16 + this.r() * 3;
       books.push({ x: -10 + (this.r() - 0.5) * 1.2, y: th * k, z: (this.r() - 0.5) * 1.2, ry: (this.r() - 0.5) * 0.2 + (this.r() < 0.3 ? Math.PI : 0), sx: w / 23.2, sy: th / 2.7, sz: d / 17, color: cols[((k + 12) * 4) % cols.length] });
     }
-    K.M.many('gear/booklie', books, { parent: g });
+    K.M.many('gear/booklie', books, { parent: g, cast: 'box' });
     // the ruler springboard, held down by a heavy book
     const rc = K.TX.makeCanvas(1024, 64), c = rc.getContext('2d');
     c.fillStyle = '#e9d3a0'; c.fillRect(0, 0, 1024, 64);

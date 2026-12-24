@@ -6,6 +6,7 @@ import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
 import { flagCanvas } from '../flags.js';
 import { Particles } from '../fx.js';
+import { S } from '../dressing.js';
 import { Play, closeRoom } from '../play.js';
 import { paneWindow, sunriseSky } from '../venues.js';
 import { makeNoise2D } from '../util.js';
@@ -31,121 +32,85 @@ export class TableStage extends Play {
     this.buildCrowd(K, competitors);
     this.particles = new Particles(K.group, 400);
     this.particles.setScale(RR.renderer.domElement.height * 0.9);
-    this.capGeo = this.capGeometry(K);
-    const toothbrush = this.toothbrushGeometry(K);
+    this.capTop = this.flagDisc();
     competitors.forEach((c, i) => {
       const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number, hat: c.hat });
       fig.setGear('none');
       fig.root.rotation.y = Math.PI / 2;
       K.group.add(fig.root);
-      const brush = new THREE.Mesh(toothbrush, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, clearcoat: 0.5 }));
-      brush.castShadow = true;
-      K.group.add(brush);
+      const brush = K.M.place('gear/toothbrush', 0, 0, 0, { color: c.paint.shirt });
       // the team's caps: painted in the shirt colour, the flag on top
-      const top = new THREE.MeshStandardMaterial({ map: K.TX.toTexture(flagCanvas(c.code, 128), { wrap: false }), roughness: 0.5 });
-      const body = new THREE.MeshPhysicalMaterial({ color: c.paint.shirt, roughness: 0.3, metalness: 0.5, clearcoat: 0.6 });
+      const top = new THREE.MeshPhysicalMaterial({ map: K.TX.toTexture(flagCanvas(c.code, 128), { wrap: false }), roughness: 0.35, clearcoat: 0.6 });
       const home = { x: 40 + i * 9, z: -21 - (i % 2) * 3 };
       fig.root.position.set(home.x, 0, home.z);
-      this.players.push({ c, fig, brush, i, me: c.human, mats: [body, top], home, idle: this.r() * 10 });
+      this.players.push({ c, fig, brush, i, me: c.human, top, home, idle: this.r() * 10 });
     });
     this.me = this.players.find((p) => p.me);
-    closeRoom(K, [{ x: 420, z: 60, ry: -Math.PI / 2, w: 460, y: -76 }, { x: -300, z: 60, ry: Math.PI / 2, w: 460, y: -76 }], { h: 280, color: 0xf1e6cf });
+    closeRoom(K, [{ x: 420, z: 60, ry: -Math.PI / 2, w: 460, y: -76, window: [150, 96, 142], view: sunriseSky(8) }, { x: -300, z: 60, ry: Math.PI / 2, w: 460, y: -76 }], { h: 280, paper: this.paper });
   }
 
-  capGeometry() {
-    // a crown cap: a fluted skirt and a flat top (group 0 = body, group 1 = top disc)
-    const side = new THREE.CylinderGeometry(R * 0.93, R, 0.62, 42, 2, true);
-    const p = side.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i), y = p.getY(i);
-      const a = Math.atan2(z, x), k = 1 + 0.055 * Math.cos(a * 21) * (y < 0 ? 1 : 0.4);
-      p.setX(i, x * k); p.setZ(i, z * k);
-    }
-    side.translate(0, 0.31, 0);
-    const disc = new THREE.CircleGeometry(R * 0.93, 32).rotateX(-Math.PI / 2).translate(0, 0.62, 0);
-    // flag UVs: the disc shows the middle of the flag
-    const uv = disc.attributes.uv;
+  // a crown cap in the team's colour, the flag on its top; stands on y = 0
+  capMesh(p) {
+    const cap = this.ctx.kit.M.place('gear/cap', 0, 0, 0, { color: p.c.paint.shirt }), top = new THREE.Mesh(this.capTop, p.top);
+    top.receiveShadow = true; cap.add(top);
+    return cap;
+  }
+  flagDisc() {
+    // the disc shows the middle of the flag
+    const disc = new THREE.CircleGeometry(1.37, 32).rotateX(-Math.PI / 2).translate(0, 0.63, 0), uv = disc.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * 0.9, 0.5 + (uv.getY(i) - 0.5) * 0.9);
-    const g = new THREE.BufferGeometry();
-    const merged = [side.toNonIndexed(), disc.toNonIndexed()];
-    const pos = [], nor = [], uvs = [];
-    for (const m of merged) { pos.push(...m.attributes.position.array); nor.push(...m.attributes.normal.array); uvs.push(...m.attributes.uv.array); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    const n0 = merged[0].attributes.position.count;
-    g.addGroup(0, n0, 0); g.addGroup(n0, merged[1].attributes.position.count, 1);
-    return g;
-  }
-
-  toothbrushGeometry(K) {
-    // along +y: handle, neck, head with bristles at the end
-    return K.merge([
-      { geo: new K.RoundedBoxGeometry(0.42, 5.2, 0.32, 2, 0.12), color: 0x5bc0de, pos: [0, 2.6, 0] },
-      { geo: new K.RoundedBoxGeometry(0.42, 1.1, 0.3, 2, 0.1), color: 0x5bc0de, pos: [0, 5.6, 0] },
-      { geo: new THREE.BoxGeometry(0.5, 1.0, 0.45), color: 0xffffff, pos: [0, 5.9, 0.35] },
-    ]);
+    return disc;
   }
 
   buildKitchen(K) {
     const g = K.group;
     // the kitchen floor far below the table, a wall of cupboards behind
-    const fc = K.TX.makeCanvas(256), f = fc.getContext('2d');
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { f.fillStyle = (x + y) % 2 ? '#e9e4da' : '#b8c7c2'; f.fillRect(x * 32, y * 32, 32, 32); }
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(fc, { repeat: [14, 9] }), roughness: 0.6 }));
-    floor.position.set(80, -76, 0); floor.receiveShadow = true; g.add(floor);
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(900, 300), K.std({ color: 0xf1e6cf, roughness: 0.95 }));
-    wall.position.set(80, 40, -150); g.add(wall);
-    const cup = K.std({ color: 0x9cc7a3, roughness: 0.5 });
-    // the window over the sink, between the cupboards
-    this.pane = paneWindow(g, { x: 66, y: 76, z: -149.6, w: 112, h: 72, sky: sunriseSky(3), depth: 3 });
-    for (let k = 0; k < 7; k++) {
-      if (k >= 2 && k <= 4) continue;
-      const m = new THREE.Mesh(new K.RoundedBoxGeometry(58, 70, 4, 2, 1), cup);
-      m.position.set(-120 + k * 62, 70, -146); m.castShadow = true; g.add(m);
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), K.metal(0xd9c08a, 0.3));
-      knob.position.set(-120 + k * 62 + 22, 45, -143); g.add(knob);
-    }
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(900, 4, 60), K.std({ color: 0xe8e2d6, roughness: 0.4 }));
-    counter.position.set(80, 14, -120); counter.receiveShadow = true; g.add(counter);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(900, 88, 58), cup);
-    base.position.set(80, -30, -120); g.add(base);
-    // the table: polished wood, glossy, legs down to the floor
-    const T = K.TX.woodTextures({ size: 1024, planks: 3, base: 0xb07a4f, dark: 0x6e4a2f, light: 0xd7a878, seed: 77, ringFreq: 10, roughBase: 0.32, lacquer: 0.85, grainContrast: 0.9 });
-    const top = new THREE.Mesh(new K.RoundedBoxGeometry(270, 4, 112, 3, 1.5), new THREE.MeshPhysicalMaterial({ ...T, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.4 }));
-    top.position.set(90, -2, 0); top.receiveShadow = true; top.castShadow = true; g.add(top);
+    const M = K.M, FY = -76, ZW = -150;
+    M.tiles({ floor: true, x0: -300, x1: 420, y0: ZW, y1: 290, z: FY, w: 36, h: 36, bond: 0, grout: 0x8b948f, rough: 0.35, vary: 0.08, tilt: 0.0015, colorAt: (u, v, i, j) => ((i + j) % 2 ? 0xe9e3d6 : 0x9fb5ad), seed: 6 });
+    this.paper = K.TX.toTexture(M.leafPaper({ bg: '#efe3c8', ink: '#e2d3ae', dot: '#d9a05a' }));
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(720, 280), K.std({ color: 0xf1e6cf, roughness: 0.95 }));
+    wall.position.set(60, FY + 140, ZW - 0.4); g.add(wall);
+    // cream tiles over the worktop, sage-green cupboards, the window over the sink between them
+    this.pane = paneWindow(g, { x: 66, y: 76, z: ZW + 0.4, w: 112, h: 72, sky: sunriseSky(3), depth: 3 });
+    M.tiles({ x0: -300, x1: 420, y0: 16, y1: 128, z: ZW, w: 15, h: 7.5, color: 0xf0e6d0, grout: 0xcfc3a8, vary: 0.1, seed: 14, skip: (x, y) => Math.abs(x - 66) < 50 && y > 44 && y < 108 });
+    const sage = { color: 0x86ab8e, rough: 0.5 }, sageD = { color: 0x7aa083, rough: 0.55 }, brass = { color: 0xd9b45e, metal: 1, rough: 0.28 };
+    const door = (x, y, z, w, h, knob) => [{ geo: M.box(w, h, 1.6, 0.4), pos: [x, y, z], ...sageD }, ...[-1, 1].flatMap((s) => [{ geo: M.box(w, 6.4, 1.2, 0.35), pos: [x, y + s * (h / 2 - 3.2), z + 1], ...sage }, { geo: M.box(6.4, h - 12, 1.2, 0.35), pos: [x + s * (w / 2 - 3.2), y, z + 1], ...sage }]), { geo: new THREE.SphereGeometry(1.5, 14, 10), pos: [x + knob * (w / 2 - 3.2), y - Math.sign(y) * (h / 2 - 9), z + 2.8], ...brass }];
+    const parts = [];
+    for (const [a, n] of [[-300, 5], [164, 4]]) { parts.push({ geo: M.box(n * 58, 72, 26, 0.6), pos: [a + n * 29, 72, ZW + 13], ...sageD }); for (let k = 0; k < n; k++) parts.push(...door(a + 29 + k * 58, 72, ZW + 26.8, 56, 69, k % 2 ? -1 : 1)); }
+    parts.push({ geo: M.box(720, 86, 54, 0.6), pos: [60, FY + 44, -122], ...sageD }); for (let k = 0; k < 12; k++) parts.push(...door(-270 + k * 60, FY + 44, -94.2, 57, 76, k % 2 ? -1 : 1));
+    parts.push({ geo: M.box(720, 3.4, 62, 0.8), pos: [60, 13.8, -119.6], color: 0xb98552, rough: 0.4, code: S.wood });
+    M.build(parts);
+    M.place('home/taps', 66, 15.5, -134); M.place('kitchen/mixer', -34, 16.4, -118, { ry: 0.5 }); M.place('home/jar', -84, 15.5, -124); M.place('kitchen/cookbook', -120, 15.5, -120, { ry: 0.3 }); M.place('kitchen/bowl', 164, 15.5, -118, { ry: 1 }); M.place('kitchen/flourbag', 214, 15.5, -120, { ry: 0.2 }); M.place('home/candle', 40, this.pane.sillY, ZW + 6, { scale: 0.62 });
+    // the dresser at the far end, under the other window, with the good things on it
+    const dress = [{ geo: M.box(36, 76, 210, 0.8), pos: [0, 38, 0], ...sageD }, { geo: M.box(42, 3.4, 218, 0.9), pos: [-1, 77.7, 0], color: 0xb98552, rough: 0.4, code: S.wood }];
+    for (let k = 0; k < 4; k++) { const z = -78 + k * 52; dress.push({ geo: M.box(1.6, 48, 48, 0.4), pos: [-18.6, 27, z], ...sage }, { geo: M.box(1.6, 18, 48, 0.4), pos: [-18.6, 62.5, z], ...sage }, { geo: new THREE.SphereGeometry(1.7, 14, 10), pos: [-20.6, 62.5, z], ...brass }, { geo: new THREE.SphereGeometry(1.7, 14, 10), pos: [-20.6, 44, z + (k % 2 ? -18 : 18)], ...brass }); }
+    M.build(dress, { x: 401, y: FY, z: 0 });
+    M.place('kitchen/cake', 396, 3.4, 4); M.place('home/jar', 398, 3.4, -46); M.place('home/teapot', 394, 3.4, 52, { ry: 1.2 }); M.place('kitchen/house1', 396, 4.6, -84, { ry: -1.2, scale: 1.8 }); M.place('home/candle', 396, 3.4, 86, { ry: -1.5 });
+    // the table: broad planks of polished wood on four turned legs
+    M.build([{ geo: M.box(271, 3.6, 113, 0.9), pos: [90, -2, 0], color: 0x9a6a44, rough: 0.36, code: S.wood }, { geo: M.box(246, 9, 92, 0.6), pos: [90, -8, 0], color: 0x8a5a36, rough: 0.45, code: S.wood },
+      ...[-32, 212].flatMap((x) => [-44, 44].map((z) => ({ geo: K.lathe([[0.01, 0], [2.6, 0], [3.4, 3], [2.6, 8], [4.2, 40], [4.8, 56], [3.6, 59], [4.8, 62], [4.8, 72], [0.01, 72]], 18), pos: [x, FY, z], color: 0x8a5a36, rough: 0.45, code: S.woodUp })))]);
+    M.boards({ x0: -45, x1: 225, z0: -56, z1: 56, w: 14, len: 300, colors: [0xb5835a, 0xa97850, 0xc08f64, 0xb07c50], rough: 0.36, gap: 0.05, bevel: 0.1, under: 0x3a2414, seed: 77 });
     // polished till it shines: the caps, the egg cups and the breakfast things reflected in it
-    this.ctx.R.addMirror(top, { y: 0, strength: 0.3, blur: 2.5 });
-    for (const x of [-38, 218]) for (const z of [-48, 48]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(6, 72, 6), K.std({ color: 0x8a5a36, roughness: 0.4 })); leg.position.set(x, -40, z); g.add(leg); }
-    // things on the table: a fruit bowl, mugs, salt and pepper
-    const bowl = new THREE.Mesh(K.lathe([[0.01, 0], [8, 0.4], [14, 6], [15, 9], [14.4, 9.2], [13, 6.4], [7.5, 1.2], [0.01, 1]], 32), K.std({ color: 0xf4efe6, roughness: 0.3 }));
-    bowl.position.set(210, 0, -40); bowl.castShadow = true; g.add(bowl);
-    const fruit = [[0xe23b2e, 4.2, -3, 0], [0xf2c230, 4, 3, 2], [0x7bbf3a, 3.8, 0, -4], [0xef7d2c, 4.1, 5, -3]];
-    for (const [c, r, dx, dz] of fruit) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), K.std({ color: c, roughness: 0.45 })); m.position.set(210 + dx, 6.5, -40 + dz); m.castShadow = true; g.add(m); }
-    const mug = (x, z, col) => { const m = new THREE.Mesh(K.lathe([[0.01, 0], [4, 0], [4.2, 9], [3.7, 9], [3.6, 0.6], [0.01, 0.6]], 24), K.std({ color: col, roughness: 0.35 })); m.position.set(x, 0, z); m.castShadow = true; g.add(m); const h = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.55, 8, 16, Math.PI), K.std({ color: col, roughness: 0.35 })); h.rotation.z = -Math.PI / 2; h.position.set(x + 4, 4.5, z); g.add(h); };
-    mug(-20, 40, 0xe23b2e); mug(-8, 46, 0x2f6fe0);
-    // breakfast: a teapot in a knitted cosy, a toast rack, jam, the cereal box and the milk
-    const cc = K.TX.makeCanvas(64, 64), c2 = cc.getContext('2d');
-    for (let y = 0; y < 64; y += 8) { c2.fillStyle = ['#d9472b', '#f7f2e8', '#2fae5a', '#f7f2e8'][(y / 8) % 4]; c2.fillRect(0, y, 64, 8); }
-    const cosy = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.15, 1), K.felt(0xffffff, { map: K.TX.toTexture(cc, { repeat: [1, 1] }) }));
-    cosy.position.set(238, 0, 34); cosy.castShadow = true; g.add(cosy);
-    const pom = new THREE.Mesh(new THREE.SphereGeometry(2.6, 12, 10), K.felt(0xf2c230)); pom.position.set(238, 12.3, 34); pom.castShadow = true; g.add(pom);
-    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.6, 9, 10), K.std({ color: 0xf4efe6, roughness: 0.3 })); spout.position.set(230, 5, 34); spout.rotation.z = 0.9; g.add(spout);
-    const toast = [];
-    for (let k = 0; k < 4; k++) toast.push({ x: 26 + k * 3.4, y: 6, z: 46, sx: 1, sy: 1, sz: 1, rz: (k % 2 ? 0.06 : -0.06) });
-    K.instances(new K.RoundedBoxGeometry(1.4, 11, 10, 2, 0.6), K.std({ color: 0xd9a066, roughness: 0.9 }), toast);
-    const rack = new THREE.Mesh(new THREE.TorusGeometry(7, 0.3, 4, 16, Math.PI), K.metal(0xd0d4da, 0.3)); rack.position.set(31, 0, 46); g.add(rack);
-    const jam = new THREE.Mesh(K.lathe([[0.01, 0], [3.4, 0], [3.6, 6.5], [3, 7.4], [0.01, 7.4]], 20), K.glass(0xc0262b, 0.75)); jam.position.set(52, 0, 44); jam.castShadow = true; g.add(jam);
-    const jl = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 1.4, 20), K.std({ color: 0xf7f2e8, roughness: 0.9 })); jl.position.set(52, 8, 44); g.add(jl);
-    const bc = K.TX.makeCanvas(128, 192), b2 = bc.getContext('2d');
-    b2.fillStyle = '#f2c230'; b2.fillRect(0, 0, 128, 192); b2.fillStyle = '#d9472b'; b2.fillRect(0, 0, 128, 44);
-    b2.fillStyle = '#fff'; b2.font = '34px "Lilita One", Impact, sans-serif'; b2.textAlign = 'center'; b2.fillText('CRUNCH', 64, 34);
-    b2.fillStyle = '#c98a4b'; for (let k = 0; k < 12; k++) { b2.beginPath(); b2.arc(30 + (k % 4) * 22, 90 + Math.floor(k / 4) * 26, 9, 0, Math.PI * 2); b2.fill(); }
-    const box = new THREE.Mesh(new THREE.BoxGeometry(14, 22, 5), [0, 1, 2, 3, 4, 5].map((k) => k === 4 ? K.std({ map: K.TX.toTexture(bc, { wrap: false }), roughness: 0.7 }) : K.std({ color: 0xf2c230, roughness: 0.7 })));
-    box.position.set(-24, 11, -44); box.rotation.y = 0.25; box.castShadow = true; g.add(box);
-    const milk = new THREE.Mesh(K.lathe([[0.01, 0], [3.4, 0], [3.6, 10], [2, 13], [1.8, 15], [0.01, 15]], 20), K.std({ color: 0xf7f7f2, roughness: 0.3 })); milk.position.set(-6, 0, -42); milk.castShadow = true; g.add(milk);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 1, 14), K.std({ color: 0x2f6fe0 })); cap.position.set(-6, 15.4, -42); g.add(cap);
-    for (const [x, col] of [[180, 0xffffff], [186, 0x3a3634]]) { const m = new THREE.Mesh(K.lathe([[0.01, 0], [1.8, 0], [2, 4], [1.4, 6.5], [0.01, 6.8]], 16), K.std({ color: col, roughness: 0.4 })); m.position.set(x, 0, 42); m.castShadow = true; g.add(m); }
+    const gloss = new THREE.Mesh(new THREE.PlaneGeometry(270, 112).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
+    gloss.position.set(90, 0.013, 0); gloss.userData.live = true; g.add(gloss);
+    this.ctx.R.addMirror(gloss, { y: 0, strength: 0.28, blur: 3, over: true });
+    // breakfast: fruit, mugs, a pot of tea in its cosy, toast in the rack, jam, the cereal and the milk
+    M.place('home/fruitbowl', 211, 0, -42, { scale: 0.9 }); K.contact(211, -42, 9, 9, 0.4);
+    M.place('kitchen/mug', -25, 0, 38, { ry: 0.7 }); K.contact(-25, 38, 6, 6, 0.4); M.place('garage/wmug', -6, 0, 47, { ry: 2.2 }); K.contact(-6, 47, 6, 6, 0.4);
+    M.place('home/teapot', 208, 0, 43, { ry: 0.25 }); K.contact(208, 43, 12, 10, 0.4);
+    M.place('home/toastrack', 28, 0, 46, { ry: 0.1 }); K.contact(28, 46, 10, 5, 0.3);
+    M.many('kitchen/toast', [-6, -2, 2].map((x) => ({ x: 28 + x * Math.cos(0.1), y: 7.6, z: 46 - x * Math.sin(0.1), order: 'YXZ', ry: 0.1, rz: Math.PI / 2, rx: 0, sx: 0.88, sy: 0.9, sz: 0.62 })));
+    M.place('home/jam', 52, 0, 45, { ry: 0.4 }); K.contact(52, 45, 4.5, 4.5, 0.35);
+    M.place('home/milk', -5, 0, -43, { ry: 0.4 }); K.contact(-5, -43, 5, 5, 0.4);
+    M.many('kitchen/salt', [{ x: 142, z: 48, s: 0.9 }]); M.many('kitchen/pepper', [{ x: 149, z: 46, s: 0.9 }]);
+    M.place('kitchen/eggbox', 88, 0, 44, { ry: 1.5 }); K.contact(88, 44, 16, 12, 0.35);
+    const bc = K.TX.makeCanvas(256, 384), b2 = bc.getContext('2d');
+    b2.fillStyle = '#f2c230'; b2.fillRect(0, 0, 256, 384); b2.fillStyle = '#d9472b'; b2.beginPath(); b2.moveTo(0, 0); b2.lineTo(256, 0); b2.lineTo(256, 78); b2.quadraticCurveTo(128, 120, 0, 78); b2.fill();
+    b2.fillStyle = '#fff'; b2.font = '58px "Lilita One", Impact, sans-serif'; b2.textAlign = 'center'; b2.fillText('CRUNCH', 128, 66);
+    b2.fillStyle = '#f7f4ec'; b2.beginPath(); b2.ellipse(128, 292, 104, 60, 0, 0, Math.PI * 2); b2.fill(); b2.fillStyle = '#3d7bd9'; b2.beginPath(); b2.moveTo(24, 292); b2.quadraticCurveTo(34, 372, 128, 376); b2.quadraticCurveTo(222, 372, 232, 292); b2.fill();
+    for (let k = 0; k < 26; k++) { b2.strokeStyle = k % 3 ? '#c98a4b' : '#a86a30'; b2.lineWidth = 8; b2.beginPath(); b2.arc(48 + (k * 61) % 160, 250 + (k * 37) % 42, 9, 0, Math.PI * 2); b2.stroke(); }
+    const side = K.std({ color: 0xf2c230, roughness: 0.7 }), box = new THREE.Mesh(new THREE.BoxGeometry(15, 23, 5.4), [side, side, side, side, K.std({ map: K.TX.toTexture(bc, { wrap: false }), roughness: 0.6 }), side]);
+    box.position.set(-25, 11.5, -45); box.rotation.y = 0.25; box.castShadow = true; g.add(box); K.contact(-25, -45, 9, 4, 0.4, 0.25);
   }
 
   buildSheet(K) {
@@ -171,8 +136,7 @@ export class TableStage extends Play {
     const paper = new THREE.Mesh(new THREE.PlaneGeometry(25, 25).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(cc, { wrap: false }), roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1 }));
     paper.position.set(TEE, Y, 0); paper.receiveShadow = true; g.add(paper);
     // the hack: an eraser to push off from
-    const hack = new THREE.Mesh(new K.RoundedBoxGeometry(2.4, 1.6, 5, 2, 0.4), K.paint(0xf08aa3, { roughness: 0.8 }));
-    hack.position.set(REL_X - 11, 0.8, 0); hack.castShadow = true; g.add(hack);   // behind the thrower's back foot
+    K.M.place('gear/eraser', REL_X - 11, 0, 0);   // behind the thrower's back foot
     // the aim path: dots along where the cap would slide, a ring where it would stop
     const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false });
     this.dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.62, 12).rotateX(-Math.PI / 2), dotMat, 60);
@@ -188,9 +152,9 @@ export class TableStage extends Play {
   buildCrowd(K, competitors) {
     const spots = [];
     // facing the sheet, turned a little towards the target
-    for (let k = 0; k < 5; k++) spots.push({ x: 166 + k * 9, y: 0, z: -34 + (k % 2) * 3, ry: -0.4, size: 9 + this.r() * 2 });
+    for (let k = 0; k < 5; k++) spots.push({ x: 160 + k * 8.6, y: 0, z: -34 + (k % 2) * 3, ry: -0.4, size: 9 + this.r() * 2 });
     for (let k = 0; k < 4; k++) spots.push({ x: 60 + k * 26, y: 0, z: -40 - (k % 2) * 4, ry: -0.15, size: 10 });
-    for (let k = 0; k < 3; k++) spots.push({ x: 170 + k * 11, y: 0, z: 34 + (k % 2) * 3, ry: Math.PI + 0.4, size: 9 });
+    for (let k = 0; k < 3; k++) spots.push({ x: 162 + k * 10, y: 0, z: 34 + (k % 2) * 3, ry: Math.PI + 0.4, size: 9 });
     // the crowd: boiled eggs in egg cups, some in knitted cosies
     this.crowd = eggCrowd(K.group, spots, 47);
     [[100, -48], [40, -50], [216, 10]].forEach(([x, z], k) => {
@@ -209,7 +173,7 @@ export class TableStage extends Play {
 
   // on a saucer of sugar cubes, right on the target
   ceremonySpot() {
-    for (const st of this.caps || []) st.mesh.visible = false;
+    this.podiumUp = true; for (const st of this.caps || []) st.mesh.visible = false;
     this.dots.visible = this.stopRing.visible = false;
     return { x: TEE, y: 0, z: 0, style: 'sugar', gear: 'none', yaw: 0.35, pitch: 0.22, width: 44 };
   }

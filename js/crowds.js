@@ -17,13 +17,14 @@ class HopCrowd {
     this.meshes = [];   // [{ mesh, who: index of the spot for every instance }]
   }
   // one model for some of the spots (all of them if `who` is left out), each in its own colour
-  add(path, who = null, color = null, opts = {}) {
+  // cast: a plain shape throws the shadow, see models.js
+  add(path, who = null, color = null, { arms = false, cast = 'round' } = {}) {
     who ||= this.spots.map((_, i) => i);
     if (!who.length) return null;
-    const mesh = this.models.many('crowd/' + path, who.map((i) => ({ x: 0, y: 0, z: 0, color: color ? color(i) : null })), opts);
-    mesh.frustumCulled = false;
+    const mesh = this.models.many('crowd/' + path, who.map((i) => ({ x: 0, y: 0, z: 0, color: color ? color(i) : null })), { cast });
+    mesh.frustumCulled = false; for (const c of mesh.children) c.frustumCulled = false;
     mesh.userData.crowd = this;
-    this.meshes.push({ mesh, who, arms: !!opts.arms });
+    this.meshes.push({ mesh, who, arms });
     return mesh;
   }
   update(t, level = 0) {
@@ -71,8 +72,8 @@ export function crowd(parent, spots, seed = 1) {
     c.add(kind, list, fur);
   }
   const wings = spots.map((_, i) => i).filter((i) => who[i].k === 'duckling'), arms = spots.map((_, i) => i).filter((i) => who[i].k !== 'duckling');
-  c.add('arms_fur', arms, (i) => who[i].fur, { arms: true });
-  c.add('arms_wing', wings, (i) => who[i].fur, { arms: true });
+  c.add('arms_fur', arms, (i) => who[i].fur, { arms: true, cast: false });
+  c.add('arms_wing', wings, (i) => who[i].fur, { arms: true, cast: false });
   c.update(0, 0);
   return c;
 }
@@ -87,7 +88,7 @@ export function duckCrowd(parent, spots, seed = 3) {
 
 export function gingerCrowd(parent, spots, seed = 5) {
   const c = new HopCrowd(parent, spots, seed);
-  c.add('ginger', null, () => pick(c.r, [0xc07a3c, 0xb26c32, 0xcc8a4a]));
+  c.add('ginger', null, () => pick(c.r, [0xc07a3c, 0xb26c32, 0xcc8a4a]), { cast: 'box' });
   c.update(0, 0);
   return c;
 }
@@ -95,7 +96,7 @@ export function gingerCrowd(parent, spots, seed = 5) {
 export function snowCrowd(parent, spots, seed = 9) {
   const c = new HopCrowd(parent, spots, seed);
   c.add('snowman');
-  c.add('snowman_scarf', null, (i) => spots[i].color ?? pick(c.r, [0xd9472b, 0x2f6fe0, 0x2fae5a, 0xf2c230, 0x8a55c9, 0xef7d2c]));
+  c.add('snowman_scarf', null, (i) => spots[i].color ?? pick(c.r, [0xd9472b, 0x2f6fe0, 0x2fae5a, 0xf2c230, 0x8a55c9, 0xef7d2c]), { cast: false });
   c.update(0, 0);
   return c;
 }
@@ -105,7 +106,7 @@ export function eggCrowd(parent, spots, seed = 11) {
   const c = new HopCrowd(parent, spots, seed), all = spots.map((_, i) => i);
   c.add('eggcup', null, () => pick(c.r, [0xffffff, 0xf2c230, 0x3f7fe4, 0xe0553a, 0x3cb868]));
   c.add('egg_face', null, (i) => [0xfaf4ea, 0xe6bf92, 0xf7f1e6][i % 3]);
-  c.add('egg_cosy', all.filter(() => c.r() < 0.45), (i) => [0xd9472b, 0x8a55c9, 0x2f6fe0, 0xef7d2c][i % 4]);
+  c.add('egg_cosy', all.filter(() => c.r() < 0.45), (i) => [0xd9472b, 0x8a55c9, 0x2f6fe0, 0xef7d2c][i % 4], { cast: false });
   c.update(0, 0);
   return c;
 }
@@ -113,7 +114,7 @@ export function eggCrowd(parent, spots, seed = 11) {
 // tin robots; the lamp on top blinks
 export function robotCrowd(parent, spots, seed = 13) {
   const c = new HopCrowd(parent, spots, seed), on = new THREE.Color(4.5, 0.75, 0.5), off = new THREE.Color(0.35, 0.05, 0.04);
-  c.add('robot', null, () => pick(c.r, [0xe0523a, 0x3f7fe4, 0xf2c230, 0x3cb868, 0xc8ccd2, 0xef7d2c]));
+  c.add('robot', null, () => pick(c.r, [0xe0523a, 0x3f7fe4, 0xf2c230, 0x3cb868, 0xc8ccd2, 0xef7d2c]), { cast: 'box' });
   const lamp = c.add('robot_lamp', null, () => 0xffffff, { cast: false }), base = c.update.bind(c);
   lamp.material = new THREE.MeshBasicMaterial({ color: 0xffffff });
   c.update = (t, level) => {
@@ -128,7 +129,7 @@ export function robotCrowd(parent, spots, seed = 13) {
 export function penguinCrowd(parent, spots, seed = 17) {
   const c = new HopCrowd(parent, spots, seed);
   c.add('penguin');
-  c.add('penguin_hat', spots.map((_, i) => i).filter(() => c.r() < 0.5), (i) => [0xd9472b, 0x2f6fe0, 0xf2c230, 0x2fae5a, 0x8a55c9][i % 5]);
+  c.add('penguin_hat', spots.map((_, i) => i).filter(() => c.r() < 0.5), (i) => [0xd9472b, 0x2f6fe0, 0xf2c230, 0x2fae5a, 0x8a55c9][i % 5], { cast: false });
   c.update(0, 0);
   return c;
 }

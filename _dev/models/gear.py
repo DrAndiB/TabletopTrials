@@ -82,7 +82,7 @@ def pillow():      # the landing pillow, 36 x 8 x 32 with its top at y = 8, stri
     f = Field((-19, 19), (-4.6, 4.6), (-17, 17), .34); q = cushion(f, 18, 16, 4.0) + .12 * wob(f.X, 0 * f.Y, f.Z, .35) * (np.abs(f.Y) > .6); p = solid(f, q, 'clothw', 900, sym=False, longest=5)
     p = areas(p, [(band(lambda x, y, z, k=k: z - k * 4.3, .85), 'clothm') for k in range(-3, 4)]); return [q.moved(np.eye(3), (0, 4.0, 0)) for q in p + [piping(18, 16, .32, 'clothm')]]
 def matchbox():      # the tray half pushed out along x: 4 x 1.2 x 3 on the floor
-    return [q.moved(np.eye(3), (0, 0, 0)) for q in [rbox((-.2, 1.15, 0), (3.6, .1, 3.0), .03, 'blue'), rbox((-.2, .05, 0), (3.6, .1, 3.0), .03, 'blue')] + [rbox((-.2, .6, s * 1.46), (3.6, 1.2, .08), .03, 'blackm') for s in (-1, 1)] + [rbox((.5, .12, 0), (3.9, .1, 2.76), .03, 'card'), rbox((2.42, .58, 0), (.1, 1.0, 2.76), .03, 'card')] + [rbox((.5, .58, s * 1.34), (3.9, 1.0, .09), .03, 'card') for s in (-1, 1)] + [rbox((-.2, 1.21, 0), (2.6, .02, 2.1), .008, 'gold'), ball((-.2, 1.2, 0), .72, 'red', 14, 4, (1, .05, 1))]]
+    return [q.moved(np.eye(3), (0, 0, 0)) for q in [rbox((-.2, 1.15, 0), (3.6, .1, 3.0), .03, 'blue'), rbox((-.2, .05, 0), (3.6, .1, 3.0), .03, 'blue')] + [rbox((-.2, .6, s * 1.46), (3.6, 1.2, .08), .03, 'striker') for s in (-1, 1)] + [rbox((.5, .12, 0), (3.9, .1, 2.76), .03, 'card'), rbox((2.42, .58, 0), (.1, 1.0, 2.76), .03, 'card')] + [rbox((.5, .58, s * 1.34), (3.9, 1.0, .09), .03, 'card') for s in (-1, 1)] + [rbox((-.2, 1.21, 0), (2.6, .02, 2.1), .008, 'gold'), ball((-.2, 1.2, 0), .72, 'red', 14, 4, (1, .05, 1))]]
 def eraser():      # 2.4 x 1.6 x 5, two colours on a slant, on the floor
     p = areas(rbox((0, .8, 0), (2.4, 1.6, 5), .28, 'rubber', 2), [(lambda x, y, z: z - .9 - .5 * (y - .8), 'rubberb')]); return p + [col(rbox((0, 1.6, -.6), (1.3, .03, 1.5), .012, 'whitem'), (.86, .42, .50))]
 
@@ -94,6 +94,7 @@ def cap():      # crown cap, radius 1.6, 0.62 high: paint from the instance, the
     p = grid_part(rows, 'capm', 40); f = np.cross(p.V[p.F[:, 1]] - p.V[p.F[:, 0]], p.V[p.F[:, 2]] - p.V[p.F[:, 0]]); m = p.V[p.F].mean(1)
     if (f * (m - np.array([0, .1, 0]))).sum() < 0: p = grid_part(rows, 'capm', 40, True)
     return [p, lathe([(.02, 1.50), (.40, 1.36), (.40, 0)], 'tin', 28, 'y', angle=30).moved(np.diag([1., -1, 1]), (0, .44, 0))]
+MAT.update(striker=((.40, .22, .18), .9, 0, 0, 0))
 MAT.update(capm=(W, .28, .45, .8, 1))
 def toothbrush():      # along +y for sweeping: the handle at the bottom, bristles at the far end towards +z
     f = Field((-.6, .6), (-.2, 7.0), (-.6, .6), .035); d = chain(f, [(0, .25, 0, .25), (0, 1.6, .04, .31), (0, 2.9, -.05, .24), (0, 4.4, .06, .15), (0, 5.3, 0, .17)], .1); d = smin(d, smax(egg(f, (0, 5.9, 0), (.36, .85, .5)), np.abs(f.Z) - .15, .08), .12); b = []

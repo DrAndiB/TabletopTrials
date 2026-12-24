@@ -265,6 +265,7 @@ export default {
   id: 'halfpipe', name: 'Halfpipe', season: 'Winter', better: 'higher',
   how: [{ g: 'release', text: '<b>Hold</b> on the way down, <b>let go</b> on the gold.' }, { g: 'swipe', text: 'In the air, <b>swipe</b> where the arrow points. Land before the last trick is done and you fall.' }],
   goal: 'Seven jumps, more tricks each time',
+  models: ['garage', 'home'],
   loading: 'Dusting the cardboard with icing sugar…',
   create: (ctx) => new Halfpipe(ctx),
 };

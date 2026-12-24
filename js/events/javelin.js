@@ -59,7 +59,7 @@ class Javelin extends RugStage {
     const { hud } = this.ctx;
     this.to('run');
     hud.num('', '');
-    hud.tries(Array.from({ length: THROWS }, (_, k) => ({ s: k < this.n ? 'done' : k === this.n ? 'now' : '', text: k < this.n ? (this.marks[k] == null ? '✕' : this.marks[k].toFixed(0)) : '' })));
+    hud.tries(Array.from({ length: THROWS }, (_, k) => ({ s: k < this.n ? (this.marks[k] == null ? 'miss' : 'done') : k === this.n ? 'now' : '', text: k < this.n ? (this.marks[k] == null ? '✕' : this.marks[k].toFixed(0)) : '' })));
     hud.hint('slidev', 'Hold, slide up and down to aim');
   }
 
@@ -141,7 +141,7 @@ class Javelin extends RugStage {
       hud.num(`${m.toFixed(1)} m`, better ? 'your best' : `best ${this.best.toFixed(1)} m`); hud.bump();
       const was = this.place, place = this.chase(this.best);
       if (place === 0 && was !== 0) hud.say('In the lead!', 'gold', { big: true, dur: 1.1 }); else if (better) hud.say(['Super!', 'Far!', 'Lovely!'][this.n % 3], 'green', { dur: 0.9 });
-      hud.tries(Array.from({ length: THROWS }, (_, i) => ({ s: i <= this.n ? 'done' : '', text: i <= this.n ? (this.marks[i] == null ? '✕' : this.marks[i].toFixed(0)) : '' })));
+      hud.tries(Array.from({ length: THROWS }, (_, i) => ({ s: i <= this.n ? (this.marks[i] == null ? 'miss' : 'done') : '', text: i <= this.n ? (this.marks[i] == null ? '✕' : this.marks[i].toFixed(0)) : '' })));
       if (better) { this.me.flag.visible = true; this.me.flag.position.set(m / M_PER_UNIT, RUG_Y, 0.8); }
     }
   }

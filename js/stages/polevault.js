@@ -74,7 +74,7 @@ export class PlayroomStage extends Play {
     M.skirting({ x0: -260, x1: 330, z: -110 });
     const wc = K.TX.makeCanvas(256), w = wc.getContext('2d');
     w.fillStyle = '#fbf3df'; w.fillRect(0, 0, 256, 256);
-    w.fillStyle = 'rgba(240,190,120,0.18)'; for (let y = 0; y < 256; y += 32) for (let x = (y / 32) % 2 ? 16 : 0; x < 256; x += 32) { w.beginPath(); w.arc(x, y, 4, 0, TAU); w.fill(); }
+    for (let y = 0; y <= 256; y += 32) for (let x = (y / 32) % 2 ? 32 : 0; x <= 256; x += 64) { w.fillStyle = ['rgba(236,150,110,0.5)', 'rgba(110,180,190,0.5)', 'rgba(240,196,90,0.6)'][((x + y * 3) / 32 | 0) % 8 % 3]; w.beginPath(); w.arc(x, y, 6.5, 0, TAU); w.fill(); }
     this.paper = K.TX.toTexture(wc, { repeat: [2, 2] });
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(800, 260), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(wc, { repeat: [26, 8] }), roughness: 0.95 }));
     wall.position.set(-20, 130, -110); wall.receiveShadow = true; g.add(wall);

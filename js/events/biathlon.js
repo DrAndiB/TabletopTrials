@@ -270,6 +270,7 @@ export default {
   id: 'biathlon', name: 'Biathlon', season: 'Winter', better: 'lower',
   how: [{ g: 'hold', text: '<b>Hold</b> and let go to keep the pulse in the green.' }, { g: 'tap', text: 'At the range, <b>tap</b> as the sight crosses the cap. A calm pulse helps.' }],
   goal: 'Two laps, ten caps to hit',
+  models: ['living', 'xmas'],
   loading: 'Fluffing up the cotton wool…',
   create: (ctx) => new Biathlon(ctx),
 };

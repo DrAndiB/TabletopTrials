@@ -225,7 +225,7 @@ class SkiJump extends LivingRoomStage {
       fig.setExpression(P0 === 'inrun' ? 'focus' : 'happy');
       if (P0 === 'inrun' && dt > 0 && r.v > 16) this.particles.emit(x - 2, y + 0.3, (Math.random() - 0.5) * 2, { vx: -4, spread: 3, up: 2, color: 0xffffff, size: 0.8, life: 0.4, alpha: 0.4, grav: 4, n: 1 });
     }
-    H.position.set(x, y, 0); H.rotation.set(0, 0, ang);
+    H.position.set(x, y + 0.14, 0); H.rotation.set(0, 0, ang);      // the skis are 0.16 thick, under the soles
     fig.ground = ground; fig.root.rotation.y = Math.PI / 2;
     fig.setPose(pose);
   }
@@ -252,6 +252,7 @@ export default {
   id: 'skijump', name: 'Ski jump', season: 'Winter', better: 'higher',
   how: [{ g: 'release', text: '<b>Hold</b> to crouch, <b>let go</b> on the gold tape. Let go again to land.' }, { g: 'slidev', text: 'In the air, <b>slide</b> up and down to ride the wind.' }],
   goal: 'Two jumps, the longer one counts',
+  models: ['living', 'home', 'xmas'],
   loading: 'Shaking out the duvet…',
   create: (ctx) => new SkiJump(ctx),
 };

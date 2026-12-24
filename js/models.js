@@ -210,6 +210,21 @@ function lacquered(geo) {
 }
 
 // The models of one room, sharing two or three materials.
+// Throws the shadow for a detailed instanced mesh: a plain box or ball in every copy, itself not seen
+const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const plainShapes = {};
+function standIn(im, kind) {
+  const b = im.geometry.boundingBox || (im.geometry.computeBoundingBox(), im.geometry.boundingBox), key = kind + im.geometry.uuid;
+  const geo = plainShapes[key] ||= (() => {
+    const c = b.getCenter(new THREE.Vector3()), h = b.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+    return kind === 'box' ? new THREE.BoxGeometry(h.x * 1.9, h.y * 1.96, h.z * 1.9).translate(c.x, c.y, c.z) : new THREE.SphereGeometry(1, 10, 7).scale(h.x * 0.88, h.y * 0.95, h.z * 0.88).translate(c.x, c.y, c.z);
+  })();
+  const s = new THREE.InstancedMesh(geo, unseen, im.count);
+  s.instanceMatrix = im.instanceMatrix; s.castShadow = true; s.receiveShadow = false; s.frustumCulled = im.frustumCulled; s.userData.standIn = true;
+  Object.defineProperty(s, 'count', { get: () => im.count, set() {} });
+  return s;
+}
+
 export function roomModels(group) {
   const mat = new ModelMaterial(), matte = new ModelMaterial({ matte: true }), thin = new ModelMaterial();
   thin.side = THREE.DoubleSide;
@@ -230,7 +245,8 @@ export function roomModels(group) {
       parent.add(m);
       return m;
     },
-    // many copies as one instanced mesh. list: { x, y, z, rx, ry, rz, s or sx sy sz, color }
+    // many copies as one instanced mesh. list: { x, y, z, rx, ry, rz, s or sx sy sz, color }. cast: 'box' or 'round' lets a
+    // plain shape throw the shadow, which saves drawing every detail twice
     many(path, list, { mat: wish = mat, cast = true, parent = group } = {}) {   // path: also a geometry
       const geo = path.isBufferGeometry ? path : model(path), own = fit(wish, geo), im = new THREE.InstancedMesh(own.wear(geo), own, list.length);
       list.forEach((o, i) => {
@@ -239,9 +255,10 @@ export function roomModels(group) {
         im.setMatrixAt(i, m4.compose(p.set(o.x, o.y || 0, o.z), q, s.set(o.sx ?? k, o.sy ?? k, o.sz ?? k)));
         if (list[0].color != null) im.setColorAt(i, c.set(o.color ?? 0xffffff));
       });
-      im.castShadow = cast; im.receiveShadow = true;
+      im.castShadow = cast === true; im.receiveShadow = true;
       im.computeBoundingSphere();
       parent.add(im);
+      if (cast === 'box' || cast === 'round') im.add(standIn(im, cast));
       return im;
     },
     // a mesh built in code, in one of the surfaces above. color: sRGB hex

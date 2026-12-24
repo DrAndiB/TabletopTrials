@@ -241,7 +241,7 @@ export class GameRenderer {
       // glows, lights and see-through things cast no shade
       this.ao._overrideVisibility = () => {
         const cache = this.ao._visibilityCache;
-        this.scene.traverse((o) => { const m = o.material; if (o.visible && (o.isPoints || o.isLine || o.isSprite || (o.isMesh && m && m.transparent && m.depthWrite === false))) { o.visible = false; cache.push(o); } });
+        this.scene.traverse((o) => { const m = o.material; if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.userData.standIn || (o.isMesh && m && m.transparent && m.depthWrite === false))) { o.visible = false; cache.push(o); } });
       };
       this.composer.addPass(this.ao);
     }
@@ -444,14 +444,14 @@ const _q = new THREE.Vector4(), _plane = new THREE.Plane(), _clip = new THREE.Ve
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _n = new THREE.Vector3(0, 1, 0), _sphere = new THREE.Sphere(), _fr = new THREE.Frustum(), _pv = new THREE.Matrix4();
 class Mirror {
   // y: the surface height; strength: how much it reflects at most; blur: in texels; alpha: how far the
-  // reflection makes a see-through surface (water) opaque
-  constructor(R, mesh, { y = 0, strength = 0.45, blur = 1.5, alpha = 0 } = {}) {
+  // reflection makes a see-through surface (water) opaque; over: the mesh is an invisible sheet lying on the real surface
+  constructor(R, mesh, { y = 0, strength = 0.45, blur = 1.5, alpha = 0, over = false } = {}) {
     this.R = R; this.mesh = mesh; this.y = y;
     this.rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType });
     this.cam = new THREE.PerspectiveCamera();
     this.uniforms = {
       tMirror: { value: this.rt.texture }, mirrorMatrix: { value: new THREE.Matrix4() },
-      mirrorStrength: { value: 0 }, mirrorTexel: { value: new THREE.Vector2(0.002, 0.002) }, mirrorBlur: { value: blur }, mirrorAlpha: { value: alpha },
+      mirrorStrength: { value: 0 }, mirrorTexel: { value: new THREE.Vector2(0.002, 0.002) }, mirrorBlur: { value: blur }, mirrorAlpha: { value: over ? 1 : alpha }, mirrorOver: { value: over ? 1 : 0 },
     };
     this.strength = strength;
     const mat = mesh.material, u = this.uniforms;
@@ -461,7 +461,7 @@ class Mirror {
         .replace('#include <common>', '#include <common>\nuniform mat4 mirrorMatrix; varying vec4 vMirror; varying float vMirUp;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvMirror = mirrorMatrix * (modelMatrix * vec4(transformed, 1.0));\nvMirUp = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz).y;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D tMirror; uniform float mirrorStrength, mirrorBlur, mirrorAlpha; uniform vec2 mirrorTexel; varying vec4 vMirror; varying float vMirUp;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D tMirror; uniform float mirrorStrength, mirrorBlur, mirrorAlpha, mirrorOver; uniform vec2 mirrorTexel; varying vec4 vMirror; varying float vMirUp;')
         .replace('#include <opaque_fragment>', `{
           vec2 muv = vMirror.xy / vMirror.w, px = mirrorTexel * mirrorBlur;
           vec3 refl = texture2D(tMirror, muv).rgb * 0.36
@@ -469,7 +469,7 @@ class Mirror {
             + texture2D(tMirror, muv + vec2(0.0, px.y)).rgb + texture2D(tMirror, muv - vec2(0.0, px.y)).rgb) * 0.16;
           float NdotV = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
           float k = mirrorStrength * smoothstep(0.85, 0.98, vMirUp) * (0.3 + 0.7 * pow(1.0 - NdotV, 3.0));
-          outgoingLight = mix(outgoingLight, refl, k);
+          outgoingLight = mix(outgoingLight, refl, max(k, mirrorOver));
           diffuseColor.a = mix(diffuseColor.a, 1.0, k * mirrorAlpha);
         }
         #include <opaque_fragment>`);

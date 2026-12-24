@@ -1,11 +1,13 @@
 // The attic on a snowy day: a bobsled run of poster tubes cut in half, from the top of the toy chest down to the floor on
 // stacks of books, moving boxes all round, light falling through the skylight.
 import * as THREE from '../../vendor/three.bundle.js';
+import { BufferGeometryUtils } from '../../vendor/three.bundle.js';
 import { crowd } from '../crowds.js';
 import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
 import { Particles } from '../fx.js';
 import { rng, makeNoise2D } from '../util.js';
+import { S } from '../dressing.js';
 import { Play, closeRoom } from '../play.js';
 import { buildTrack, RT, PUSH } from '../events/bobsled-track.js';
 import { sunPatch, sunbeams, FairyLights } from '../venues.js';
@@ -62,7 +64,36 @@ export class AtticStage extends Play {
     });
     this.me = this.crews.find((c) => c.me);
     const b = this.bounds(), W = b.w + 400, D = b.d + 400;
-    closeRoom(K, [{ x: b.cx, z: b.cz - D / 2, w: W }, { x: b.cx, z: b.cz + D / 2, ry: Math.PI, w: W }, { x: b.cx - W / 2, z: b.cz, ry: Math.PI / 2, w: D }, { x: b.cx + W / 2, z: b.cz, ry: -Math.PI / 2, w: D }], { h: 300, color: 0xb9a88f, trim: 0x8a6a4c });
+    closeRoom(K, [{ x: b.cx, z: b.cz - D / 2, w: W }, { x: b.cx, z: b.cz + D / 2, ry: Math.PI, w: W }, { x: b.cx - W / 2, z: b.cz, ry: Math.PI / 2, w: D }, { x: b.cx + W / 2, z: b.cz, ry: -Math.PI / 2, w: D }], { h: 300, paper: this.planks, tile: 84, trim: 0x7d5f43 });
+    this.beamsUp(K, b, W, D);
+  }
+  // the roof's timber: posts along the walls, a rail between them, braces up into the slope
+  beamsUp(K, b, W, D) {
+    const M = K.M, parts = [], old = { color: 0x7a5a3e, rough: 0.8 }, run = (len, at, ry) => {
+      const n = Math.max(2, Math.round(len / 96)), put = (o, x, y) => { const p = new THREE.Vector3(x, y, 5).applyAxisAngle(UP, ry); return { ...o, pos: [at[0] + p.x, p.y, at[1] + p.z], rot: [0, ry, o.lean || 0] }; };
+      parts.push(put({ geo: M.box(len, 9, 9, 0.8), code: S.wood, ...old }, 0, 168), put({ geo: M.box(len, 7, 3, 0.6), code: S.wood, ...old }, 0, 60));
+      for (let k = 0; k <= n; k++) { const x = -len / 2 + (k * len) / n; parts.push(put({ geo: M.box(9, 300, 9, 0.8), code: S.woodUp, ...old }, x, 150)); if (k < n) parts.push(put({ geo: M.box(6, 62, 6, 0.6), code: S.woodUp, lean: -0.75, ...old }, x + 23, 146)); }
+    };
+    run(W, [b.cx, b.cz - D / 2], 0); run(W, [b.cx, b.cz + D / 2], Math.PI); run(D, [b.cx - W / 2, b.cz], Math.PI / 2); run(D, [b.cx + W / 2, b.cz], -Math.PI / 2);
+    M.build(parts, { cast: false });
+    const roof = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ map: this.planks.clone(), color: 0x9a8a78, roughness: 0.95 })); roof.material.map.repeat.set(W / 84, D / 200); roof.position.set(b.cx, 299, b.cz); K.group.add(roof);
+  }
+  // moving boxes of card, taped and labelled: list of { x, y, z, w, h, d, ry, label }
+  cartons(K, list) {
+    const M = K.M, labels = ['XMAS', 'TOYS', 'BOOKS', 'WINTER', 'BABY CLOTHES', 'BRICKS', 'PHOTOS', 'SKIS?'], cc = K.TX.makeCanvas(512, 1024), c = cc.getContext('2d'), parts = [], planes = [], card = { code: S.card, rough: 0.92 }, tape = { color: 0xd8b888, rough: 0.45 };
+    c.fillStyle = '#2b2622'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    labels.forEach((l, k) => { c.save(); c.translate(256, k * 128 + 64); c.rotate((k % 3 - 1) * 0.04); c.font = `${l.length > 8 ? 58 : 84}px "Lilita One", Impact, sans-serif`; c.fillText(l, 0, 0); c.restore(); });
+    for (const o of list) {
+      const m = new THREE.Matrix4().makeRotationY(o.ry).setPosition(o.x, o.y + o.h / 2, o.z), at = (geo, x, y, z, st) => parts.push({ geo: geo.applyMatrix4(new THREE.Matrix4().makeTranslation(x, y, z)).applyMatrix4(m), ...st });
+      at(M.box(o.w, o.h, o.d, 0.35), 0, 0, 0, { color: [0xc0935a, 0xb98a52, 0xc79c66][list.indexOf(o) % 3], ...card });
+      at(M.box(4.6, 0.12, o.d - 0.2, 0.05), 0, o.h / 2 + 0.05, 0, tape);
+      for (const s of [-1, 1]) at(M.box(4.6, o.h * 0.3, 0.12, 0.05), 0, o.h * 0.35, s * (o.d / 2 + 0.05), tape);
+      for (const s of [-1, 1]) at(M.box(8, 2.4, 0.3, 0.1), s * o.w * 0, o.h * 0.5, 0, { color: 0x8a6438, rough: 1 });
+      const p = new THREE.PlaneGeometry(Math.min(o.w * 0.9, o.h * 3), Math.min(o.w * 0.9, o.h * 3) / 4), uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (o.label + 1 - uv.getY(i)) / 8);
+      planes.push(p.applyMatrix4(new THREE.Matrix4().makeTranslation(0, -o.h * 0.1, o.d / 2 + 0.12)).applyMatrix4(m));
+    }
+    M.build(parts);
+    const text = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(planes, false), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(cc, { wrap: false }), transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 })); text.receiveShadow = true; K.group.add(text);
   }
   // a sled standing on the floor, its nose along `ry`
   park(cr, x, z, ry) { cr.sled.matrix.makeRotationY(ry).setPosition(x, 0, z); cr.sled.matrixWorldNeedsUpdate = true; }
@@ -71,43 +102,30 @@ export class AtticStage extends Play {
     const g = K.group;
     const b = this.bounds();
     // wide old attic boards, a braided rag rug, moving boxes round the edges, light from the skylight
-    const T = K.TX.woodTextures({ size: 1024, planks: 3, base: 0x9a8268, dark: 0x5e4a38, light: 0xb9a184, seed: 55, ringFreq: 8, roughBase: 0.7, lacquer: 0.05, grainContrast: 0.9 });
-    for (const k of ['map', 'normalMap', 'roughnessMap']) if (T[k]) T[k].repeat.set((b.w + 400) / 150, (b.d + 400) / 150);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(b.w + 400, b.d + 400).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ ...T }));
-    floor.position.set(b.cx, 0, b.cz); floor.receiveShadow = true; g.add(floor);
-    const rc = K.TX.makeCanvas(512), r2 = rc.getContext('2d');
-    const bands = ['#a65a45', '#e6d6bc', '#7f9a78', '#c99a5e', '#5d6b8a', '#e6d6bc', '#b07a62', '#8a7f6e', '#d8c7a6'];
-    for (let k = 0; k < 22; k++) { r2.fillStyle = bands[k % bands.length]; r2.beginPath(); r2.ellipse(256, 256, 254 - k * 11.5, 254 - k * 11.5, 0, 0, Math.PI * 2); r2.fill(); }
-    r2.strokeStyle = 'rgba(0,0,0,0.12)'; r2.lineWidth = 2; for (let k = 0; k < 44; k++) { r2.beginPath(); r2.ellipse(256, 256, 254 - k * 5.75, 254 - k * 5.75, 0, 0, Math.PI * 2); r2.stroke(); }
-    const rug = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(rc, { wrap: false }), roughness: 1 }));
-    rug.scale.set(b.w * 0.42, 1, b.d * 0.42); rug.position.set(b.cx, 0.2, b.cz); rug.receiveShadow = true; g.add(rug);
-    // moving boxes, taped and labelled, round the edges of the run
-    const labels = ['XMAS', 'TOYS', 'BOOKS', 'WINTER', 'BABY CLOTHES', 'LEGO', 'PHOTOS', 'SKIS?'];
-    const boxMats = labels.map((l, i) => {
-      const c = K.TX.makeCanvas(256, 128), x = c.getContext('2d');
-      x.fillStyle = '#c69a62'; x.fillRect(0, 0, 256, 128);
-      x.fillStyle = 'rgba(214,170,104,0.85)'; x.fillRect(110, 0, 36, 128);
-      x.fillStyle = '#2b2622'; x.font = `${l.length > 8 ? 26 : 38}px "Lilita One", Impact, sans-serif`; x.textAlign = 'center'; x.fillText(l, 128, 84);
-      void i;
-      return new THREE.MeshStandardMaterial({ map: K.TX.toTexture(c, { wrap: false }), roughness: 0.9 });
-    });
-    const plain = new THREE.MeshStandardMaterial({ color: 0xbf9259, roughness: 0.92 });
-    const tapeTop = new THREE.MeshStandardMaterial({ color: 0xc9a46c, roughness: 0.8 });
-    const placed = [];
+    const M = K.M, W = b.w + 400, D = b.d + 400;
+    M.boards({ x0: b.cx - W / 2, x1: b.cx + W / 2, z0: b.cz - D / 2, z1: b.cz + D / 2, w: 17, len: 190, colors: [0x9c8468, 0x8b745a, 0xab9276, 0x7f694f, 0x94795a], rough: 0.7, gap: 0.3, bevel: 0.25, seed: 55 });
+    this.planks = K.TX.toTexture(K.TX.makeCanvas(4)); { const T = K.TX.woodTextures({ size: 512, planks: 5, base: 0x8d7252, dark: 0x57432f, light: 0xa88b67, seed: 12, ringFreq: 8, roughBase: 0.8, lacquer: 0, grainContrast: 0.8 }); this.planks = T.map; }
+    // a braided rag rug
+    const bands = [0xa65a45, 0xe6d6bc, 0x7f9a78, 0xc99a5e, 0x5d6b8a, 0xe6d6bc, 0xb07a62, 0x8a7f6e, 0xd8c7a6];
+    const rug = M.roundRug({ x: b.cx, z: b.cz, y: 0.25, rings: Array.from({ length: 16 }, (_, k) => [50 - k * 3.1, bands[k % bands.length]]) });
+    rug.scale.set((b.w * 0.42) / 50, 1, (b.d * 0.42) / 50);
+    // moving boxes and forgotten things round the edges of the run, clear of the tube and of the podium's place
+    const f = this.frameAt(this.track.finishS + 30), placed = [[f.c.x + f.r.x * (RT + 52), f.c.z + f.r.z * (RT + 52), 34], [f.c.x + f.r.x * (RT + 100), f.c.z + f.r.z * (RT + 100), 20]];
     const clear = (x, z, r) => { for (const p of this.track.pts) if (Math.hypot(p.x - x, p.z - z) < r + RT + 8) return false; for (const q of placed) if (Math.hypot(q[0] - x, q[1] - z) < r + q[2]) return false; return true; };
-    const rr = rng(77);
-    for (let k = 0, tries = 0; k < 18 && tries < 400; tries++) {
+    const rr = rng(77), cart = [], old = [['attic/trunk', 25], ['toys/horse', 22], ['attic/dummy', 9], ['attic/recbag', 25], ['attic/clock', 20], ['toys/dollhouse', 28], ['attic/hatboxes', 8], ['attic/lampold', 6], ['toys/drum', 9], ['toys/teddy', 17]];
+    for (let k = 0, tries = 0; k < 26 && tries < 900; tries++) {
       const a = rr() * Math.PI * 2, d = 0.55 + rr() * 0.25;
-      const x = b.cx + Math.cos(a) * (b.w * d), z = b.cz + Math.sin(a) * (b.d * d);
-      const w = 26 + rr() * 16, h = 18 + rr() * 14, dd = 22 + rr() * 10;
-      if (!clear(x, z, Math.max(w, dd) * 0.75)) continue;
-      placed.push([x, z, Math.max(w, dd) * 0.75]);
-      const bm = boxMats[k % boxMats.length];
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), [plain, plain, tapeTop, plain, bm, plain]);
-      m.position.set(x, h / 2, z); m.rotation.y = Math.atan2(b.cx - x, b.cz - z) + (rr() - 0.5) * 0.4; m.castShadow = true; m.receiveShadow = true; g.add(m);
-      if (rr() < 0.4) { const m2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.8, h * 0.7, dd * 0.8), [plain, plain, tapeTop, plain, boxMats[(k + 3) % boxMats.length], plain]); m2.position.set(x, h + h * 0.35, z); m2.rotation.y = m.rotation.y + (rr() - 0.5) * 0.5; m2.castShadow = true; g.add(m2); }
+      const x = b.cx + Math.cos(a) * (b.w * d), z = b.cz + Math.sin(a) * (b.d * d), face = Math.atan2(b.cx - x, b.cz - z), thing = k % 3 === 1 ? old[(k - 1) / 3 | 0] : null;
+      if (thing) { if (!clear(x, z, thing[1])) continue; placed.push([x, z, thing[1]]); M.place(thing[0], x, 0, z, { ry: face + (rr() - 0.5) * 0.5 }); K.contact(x, z, thing[1] * 0.8, thing[1] * 0.7, 0.4, face); k++; continue; }
+      const w = 26 + rr() * 16, h = 18 + rr() * 14, dd = 22 + rr() * 10, rad = Math.hypot(w, dd) / 2;
+      if (!clear(x, z, rad)) continue;
+      placed.push([x, z, rad]);
+      const ry = face + (rr() - 0.5) * 0.4; cart.push({ x, y: 0, z, w, h, d: dd, ry, label: k % 8 }); K.contact(x, z, w * 0.6, dd * 0.6, 0.4, ry);
+      if (rr() < 0.4) cart.push({ x, y: h + 0.1, z, w: w * 0.8, h: h * 0.7, d: dd * 0.8, ry: ry + (rr() - 0.5) * 0.5, label: (k + 3) % 8 });
+      else if (rr() < 0.35) { const [path, s] = [['attic/shoe', 0.8], ['attic/hatboxes', 1], ['attic/lampold', 1], ['toys/trex', 0.8]][k % 4]; M.place(path, x, h + 0.1, z, { ry: ry + 0.4, scale: s }); }
       k++;
     }
+    this.cartons(K, cart);
     // the skylight: a patch of light on the boards, a shaft of it with dust in it
     const sx = b.cx + b.w * 0.12, sz = b.cz - b.d * 0.1, SY = 240;
     sunPatch(g, { corners: [[sx - 40, SY, sz + 30], [sx + 40, SY, sz + 30], [sx + 40, SY, sz - 30], [sx - 40, SY, sz - 30]], sun: BSUN, y: 0.35, color: 0xdfe8ff, opacity: 0.28 });
@@ -120,14 +138,17 @@ export class AtticStage extends Play {
     // the toy chest at the top, holding the start
     const s0 = this.frameAt(PUSH / 2);
     const h = s0.c.y - RT - 1;
-    const chest = new THREE.Mesh(new K.RoundedBoxGeometry(PUSH + 34, h, 34, 3, 1.5), K.paint(0xe23b2e));
-    chest.position.set(s0.c.x - 4, h / 2, s0.c.z); chest.castShadow = true; chest.receiveShadow = true; g.add(chest);
-    const lid = new THREE.Mesh(new K.RoundedBoxGeometry(PUSH + 36, 2.4, 36, 2, 1), K.paint(0xf2c230));
-    lid.position.set(s0.c.x - 4, h - 1.2, s0.c.z); lid.castShadow = true; g.add(lid);
+    const CW = PUSH + 34, red = { color: 0xc93a2c, rough: 0.45, code: S.woodUp }, gold = { color: 0xe6b23c, rough: 0.4, code: S.wood }, tin = { color: 0xc9ced4, metal: 1, rough: 0.35 }, parts = [{ geo: M.box(CW - 1.4, h - 2, 32.6, 0.6), pos: [0, h / 2 - 1, 0], ...red }];
+    const n = Math.round(CW / 10); for (const s of [-1, 1]) for (let k = 0; k < n; k++) parts.push({ geo: M.box(CW / n - 0.25, h - 9, 0.9, 0.3), pos: [-CW / 2 + ((k + 0.5) * CW) / n, (h - 2) / 2 + 1.5, s * 16.5], ...red });
+    for (const [y, t] of [[3, 6], [h - 6, 5]]) parts.push({ geo: M.box(CW + 0.6, t, 34.6, 0.6), pos: [0, y, 0], ...gold });
+    parts.push({ geo: M.box(PUSH + 37, 2.4, 37, 0.8), pos: [0, h - 1.2, 0], ...gold });
+    for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [4, h - 6]) parts.push({ geo: M.box(5, 5, 5, 0.8), pos: [x * (CW / 2 - 1.6), y, z * 15.6], ...tin });
+    for (const s of [-1, 1]) parts.push({ geo: new THREE.TorusGeometry(4.4, 0.8, 8, 18, Math.PI), pos: [s * (CW / 2 + 0.6), h * 0.55, 0], rot: [0, Math.PI / 2, Math.PI], ...tin });
+    M.build(parts, { x: s0.c.x - 4, z: s0.c.z });
     const sc = K.TX.makeCanvas(256, 128), s2 = sc.getContext('2d');
     s2.fillStyle = '#fffdf6'; s2.fillRect(0, 0, 256, 128); s2.fillStyle = '#e23b2e'; s2.font = '72px "Lilita One", Impact, sans-serif'; s2.textAlign = 'center'; s2.textBaseline = 'middle'; s2.fillText('START', 128, 68);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(sc, { wrap: false }), roughness: 0.9 }));
-    sign.position.set(s0.c.x - 4, h * 0.55, s0.c.z + 17.1); g.add(sign);
+    sign.position.set(s0.c.x - 4, h * 0.55, s0.c.z + 17.3); g.add(sign);
     this.wallZ = b.cz - b.d / 2 - 60;
   }
 
@@ -199,27 +220,24 @@ export class AtticStage extends Play {
   }
 
   buildSupports(K) {
-    const tr = this.track, list = [], cols = [0xb5473a, 0x2f4f7a, 0x2fae5a, 0xf2c230, 0x8a55c9, 0xef7d2c, 0x3d7bd9];
+    const tr = this.track, list = [], cols = [0xb5473a, 0x2f4f7a, 0x2f8a56, 0xe0aa38, 0x7a4fa8, 0xd9742c, 0x3d7bd9, 0xe8dcc0, 0x4aa0a0];
     const f = {};
     for (let s = PUSH + 14; s < tr.len - 4; s += 22) {
       this.frameAt(s, f);
       const top = f.c.y - RT - 1.9, ry = Math.atan2(-f.t.z, f.t.x);
       if (top < 1.5) continue;
       const n = Math.max(1, Math.round(top / 2.6)), th = top / n;
-      for (let k = 0; k < n; k++) list.push({ x: f.c.x + (this.r() - 0.5) * 0.8, y: th * k + th / 2, z: f.c.z + (this.r() - 0.5) * 0.8, ry: ry + Math.PI / 2 + (this.r() - 0.5) * 0.2, sx: 15 + this.r() * 3, sy: th * 0.96, sz: 11 + this.r() * 2, color: cols[(list.length * 3) % cols.length] });
+      for (let k = 0; k < n; k++) list.push({ x: f.c.x + (this.r() - 0.5) * 0.8, y: th * k, z: f.c.z + (this.r() - 0.5) * 0.8, ry: ry + Math.PI / 2 + (this.r() - 0.5) * 0.2 + (this.r() < 0.3 ? Math.PI : 0), sx: (15 + this.r() * 3) / 23.2, sy: th / 2.7, sz: (11 + this.r() * 2) / 17, color: cols[(list.length * 3) % cols.length] });
       K.contact(f.c.x, f.c.z, 10, 8, 0.35);
     }
-    K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.06), K.std({ roughness: 0.65 }), list, { colors: true });
+    K.M.many('gear/booklie', list, { cast: 'box' });
   }
 
   buildFinish(K, competitors) {
     const g = K.group, f = this.frameAt(this.track.finishS);
     // two crayons and a paper banner over the finish
     const ry = Math.atan2(-f.t.z, f.t.x);
-    for (const sd of [-1, 1]) {
-      const cr = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 30, 10), K.paint([0xe23b2e, 0x2fae5a][(sd + 1) / 2]));
-      cr.position.set(f.c.x + f.r.x * sd * (RT + 3), 15, f.c.z + f.r.z * sd * (RT + 3)); cr.castShadow = true; g.add(cr);
-    }
+    for (const sd of [-1, 1]) K.M.place('gear/crayon', f.c.x + f.r.x * sd * (RT + 3.4), 15, f.c.z + f.r.z * sd * (RT + 3.4), { rz: Math.PI / 2, scale: 30 / 9, color: [0xd93a2b, 0x2ba150][(sd + 1) / 2] });
     const bc = K.TX.makeCanvas(512, 96), b2 = bc.getContext('2d');
     for (let x = 0; x < 512; x += 32) for (let y = 0; y < 96; y += 32) { b2.fillStyle = ((x + y) / 32) % 2 ? '#1f1a17' : '#fffdf6'; b2.fillRect(x, y, 32, 32); }
     b2.fillStyle = '#ffc93c'; b2.fillRect(130, 18, 252, 60); b2.fillStyle = '#1f1a17'; b2.font = '52px "Lilita One", Impact, sans-serif'; b2.textAlign = 'center'; b2.textBaseline = 'middle'; b2.fillText('FINISH', 256, 50);
@@ -239,18 +257,9 @@ export class AtticStage extends Play {
   }
 
   buildSled(K, c) {
-    // a little bobsled along +x: a painted shell, a rounded nose, two metal runners
-    const geo = K.merge([
-      { geo: new K.RoundedBoxGeometry(9, 2.4, 3.6, 3, 0.9), color: c.paint.shirt, pos: [0, 1.6, 0] },
-      { geo: new THREE.SphereGeometry(1.8, 16, 10, 0, Math.PI), color: c.paint.shirt, pos: [4.4, 1.7, 0], rot: [0, Math.PI / 2, 0], scale: [1, 0.75, 1] },
-      { geo: new K.RoundedBoxGeometry(5, 0.5, 3.0, 2, 0.2), color: c.paint.trim, pos: [-1.2, 2.85, 0] },
-      { geo: new THREE.BoxGeometry(9.6, 0.25, 0.3), color: 0xc8ccd2, pos: [0.2, 0.15, 1.35] },
-      { geo: new THREE.BoxGeometry(9.6, 0.25, 0.3), color: 0xc8ccd2, pos: [0.2, 0.15, -1.35] },
-    ]);
-    const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, clearcoat: 0.7 }));
-    m.castShadow = true;
+    // a little bobsled along +x, in the crew's colour
     const grp = new THREE.Group();
-    grp.add(m);
+    K.M.place('gear/sled', 0, 0, 0, { parent: grp, color: c.paint.shirt });
     grp.matrixAutoUpdate = false;
     return grp;
   }
