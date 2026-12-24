@@ -66,15 +66,16 @@ class Halfpipe extends GarageStage {
   }
 
   ride(dt, down) {
-    const s = this.s, { hud, sound } = this.ctx, p = surf(s.q), last = this.n >= AIRS;
+    const s = this.s, { sound } = this.ctx, p = surf(s.q), last = this.n >= AIRS;
     if (s.crash > 0) {
       // sliding down to the bottom in a heap
       s.crash -= dt; s.q = damp(s.q, Math.sign(s.q) * 4, 3.2, dt); s.v = 6;
       if (s.crash <= 0) { s.dir = s.q > 0 ? -1 : 1; s.E = 5; s.held = 0; s.let = null; if (last) this.finish(); }
       return;
     }
+    if (this.phase === 'over') { s.q = damp(s.q, s.dir * 8, 3.5, dt); s.v = Math.abs(s.dir * 8 - s.q) * 3.5; s.crouch = 0; return; }
     s.v = Math.sqrt(Math.max(60, 2 * G * (s.E + H - p.y)));
-    if (last) { s.v *= Math.max(0, 1 - Math.max(0, this.t - 0.3) * 0.9); if (Math.abs(s.q) < FB / 2 || s.v < 5) { if (this.phase === 'ride') this.finish(); } }
+    if (last && Math.abs(s.q) < FB / 2) return this.finish();
     s.q += s.dir * s.v * dt;
     s.held = down ? s.held + dt : s.held > 0 && s.let ? s.held : 0;
     s.crouch = damp(s.crouch, down ? 1 : 0, 12, dt);
@@ -85,7 +86,6 @@ class Halfpipe extends GarageStage {
       this.near = near;
       if (left <= 0) this.takeoff(down);
     }
-    void hud;
   }
   // off the edge: how high depends on when the finger let go
   takeoff(down) {

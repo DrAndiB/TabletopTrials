@@ -238,6 +238,11 @@ export class GameRenderer {
       this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       this.ao.blendIntensity = this.aoCfg ?? 0.85;
       this.ao.normalMaterial.side = THREE.DoubleSide;      // or what lies behind an open tube shades its inside
+      // glows, lights and see-through things cast no shade
+      this.ao._overrideVisibility = () => {
+        const cache = this.ao._visibilityCache;
+        this.scene.traverse((o) => { const m = o.material; if (o.visible && (o.isPoints || o.isLine || o.isSprite || (o.isMesh && m && m.transparent && m.depthWrite === false))) { o.visible = false; cache.push(o); } });
+      };
       this.composer.addPass(this.ao);
     }
     if (this.quality.bloom) {

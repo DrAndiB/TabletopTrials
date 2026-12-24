@@ -10,9 +10,9 @@ import speedskating from './speedskating.js';
 import curling from './curling.js';
 import bobsled from './bobsled.js';
 import halfpipe from './halfpipe.js';
-//import biathlon from './biathlon.js';
+import biathlon from './biathlon.js';
 
-export const EVENTS = [sprint, hurdles, swimming, diving, javelin, polevault, skijump, speedskating, curling, bobsled, halfpipe];
+export const EVENTS = [sprint, hurdles, swimming, diving, javelin, polevault, skijump, speedskating, curling, bobsled, halfpipe, biathlon];
 
 export function eventById(id) { return EVENTS.find((e) => e.id === id) || EVENTS[0]; }
 

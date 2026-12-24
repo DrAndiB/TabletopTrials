@@ -33,7 +33,7 @@ export class Hud {
   clear() {
     this._num = this._sub = this._hint = this._gauge = this._tries = this._combo = null; this._rush = -1;
     this.numEl.textContent = ''; this.subEl.textContent = ''; this.sayEl.innerHTML = ''; this.ladEl.innerHTML = '';
-    this.hintEl.classList.remove('on'); this.gaugeEl.classList.remove('on'); this.triesEl.innerHTML = ''; this.eventEl.innerHTML = '';
+    this.hintEl.classList.remove('on'); this.gaugeEl.classList.remove('on', 'needle'); this.triesEl.innerHTML = ''; this.eventEl.innerHTML = '';
     this.comboEl.classList.remove('on');
     this.rushEl.style.opacity = 0;
     this.rows = new Map();
@@ -88,12 +88,13 @@ export class Hud {
     if (kind) this.hintEl.innerHTML = `<span class="ph-g g-${kind}"><i></i><i></i></span><b>${text}</b>`;
   }
   // a bar under the hint: value 0..1, zone [a, b] is the good part
-  gauge(value, { zone = null, tone = 'gold', label = '' } = {}) {
+  // needle: a mark that wanders along the bar instead of a filling one, up under the big number
+  gauge(value, { zone = null, tone = 'gold', label = '', needle = false } = {}) {
     if (value == null) { this.gaugeEl.classList.remove('on'); this._gauge = null; return; }
     if (this._gauge == null) this.gaugeEl.innerHTML = '<span></span><div><u></u><i></i></div>';
-    this.gaugeEl.classList.add('on');
+    this.gaugeEl.classList.add('on'); this.gaugeEl.classList.toggle('needle', needle);
     const i = this.gaugeEl.querySelector('i'), u = this.gaugeEl.querySelector('u');
-    i.style.width = `${(clamp(value, 0, 1) * 100).toFixed(1)}%`; i.style.background = TONE[tone] || tone;
+    const at = `${(clamp(value, 0, 1) * 100).toFixed(1)}%`; i.style.width = needle ? '' : at; i.style.left = needle ? at : ''; i.style.background = TONE[tone] || tone;
     u.style.display = zone ? '' : 'none';
     if (zone) { u.style.left = `${zone[0] * 100}%`; u.style.width = `${(zone[1] - zone[0]) * 100}%`; }
     const l = this.gaugeEl.querySelector('span');

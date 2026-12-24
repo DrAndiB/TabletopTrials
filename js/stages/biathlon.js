@@ -1,32 +1,25 @@
-// Biathlon: a mass start on one cotton-wool loop round the coffee table, up and over a sofa cushion,
-// through a forest of felt fir trees. Three laps. In the stadium the track forks: after laps 1 and 2 you
-// turn off to the shooting range, after lap 3 you go straight on to the finish.
-// Flats: an easy skating rhythm. The climb: a faster, harder beat (and your heart rate goes up).
-// The descent: hold ACTION to tuck (faster, and your heart calms down), but come out of the tuck before
-// the curve at the bottom or you tumble into the cotton wool. At the range: LEFT/RIGHT bring the drifting
-// sight onto each cap, ACTION shoots; the sight sways more the faster your heart beats. Every miss is a
-// penalty loop.
+// The living room on a winter evening: a cotton-wool ski track round the coffee table, up and over a sofa cushion and
+// through a forest of felt fir trees, a shoebox of bottle caps to shoot at, and the fire burning.
 import * as THREE from '../../vendor/three.bundle.js';
-import { Figurine, POSES, blendPose, REST } from '../figurine.js';
+import { Figurine } from '../figurine.js';
 import { banner } from '../props.js';
-import { Rhythm, BotTapper } from '../verbs.js';
 import { Particles } from '../fx.js';
-import { fitRhythm, winFor, helped, sizeOf, phone } from '../sizes.js';
-import { PhoneHint } from './common.js';
-import { clamp, damp, rng, makeNoise2D } from '../util.js';
-import { paneWindow, nightSky, penguinCrowd, Fireplace } from '../venues.js';
+import { clamp, makeNoise2D } from '../util.js';
+import { Play, closeRoom } from '../play.js';
+import { paneWindow, nightSky, penguinCrowd, Fireplace, ChristmasTree } from '../venues.js';
 
 // ---------- the course ----------
 // a rounded rectangle round the coffee table; +x along the front (the stadium), clockwise from above
-const HX = 150, HZ = 82, CR = 36;
-const FIN_X = 40;              // start and finish line, on the front straight
+export const HX = 150, HZ = 82, CR = 36;
+const FIN_X = 40;              // where a lap is counted from, on the front straight
+export const LINE = 68;               // the start and finish line, this far into the lap
 const PIECES = [
   ['flat', 'line', [FIN_X, HZ], [HX - CR, HZ]],
   ['flat', 'arc', [HX - CR, HZ - CR], 0.5 * Math.PI, 0],      // centre, from angle, to angle (x = cos, z = sin)
   ['flat', 'line', [HX, HZ - CR], [HX, -HZ + CR]],
   ['flat', 'arc', [HX - CR, -HZ + CR], 0, -0.5 * Math.PI],
-  ['flat', 'line', [HX - CR, -HZ], [40, -HZ]],
-  ['climb', 'line', [40, -HZ], [10, -HZ]],
+  ['flat', 'line', [HX - CR, -HZ], [92, -HZ]],
+  ['climb', 'line', [92, -HZ], [10, -HZ]],
   ['top', 'line', [10, -HZ], [-8, -HZ]],
   ['descent', 'line', [-8, -HZ], [-90, -HZ]],
   ['runout', 'line', [-90, -HZ], [-HX + CR, -HZ]],
@@ -44,25 +37,15 @@ const SEG = (() => {
     return seg;
   });
 })();
-const LAP = SEG[SEG.length - 1].s0 + SEG[SEG.length - 1].len;
+export const LAP = SEG[SEG.length - 1].s0 + SEG[SEG.length - 1].len;
 const STADIUM = SEG[SEG.length - 1];
-const PEAK = 16;               // the cushion's height
-const LAPS = 3, RANGES = 2, SHOTS = 5;
+const PEAK = 21;               // the cushion's height
+export const SHOTS = 5;
 const RANGE_OFF = 18;          // the range lane, this far into the infield
 const TARGET_Z = HZ - 52;      // the shoebox of caps
-const PEN = { x: 26, z: 46, r: 9 };          // the penalty loop, in the infield after the range
-const PEN_LEN = 2 * Math.PI * PEN.r;
-const T_FLAT = 5.5, T_CLIMB = 7.5;
-// Phone mode: a thumb on the glass skis hard, lifting it skis easy (the heart calms down); the tuck looks
-// after itself. At the range, drag the sight onto the cap and lift to shoot. The laps go by a bit quicker.
-const PH_HARD = 0.97, PH_EASY = 0.55, PH_PACE = 1.25, PH_SIGHT = 23;
-const V_FLAT = 34, V_CLIMB = 18, V_TUCK = 48, V_UP = 32;
-const ORD = ['1st', '2nd', '3rd', '4th'];
-const BOT = {
-  easy: { cad: 0.84, push: 0.25, tuck: 0.6, stand: 0.82, aimT: [1.5, 0.6], hit: 0.5 },
-  normal: { cad: 0.95, push: 0.12, tuck: 0.85, stand: 0.93, aimT: [1.15, 0.4], hit: 0.7 },
-  hard: { cad: 1.0, push: 0.05, tuck: 1, stand: 0.98, aimT: [0.9, 0.3], hit: 0.84 },
-};
+export const CAP = { y: 10.4, r: 1.7, gap: 3.8 };
+export const PEN = { x: 26, z: 46, r: 9 };          // the penalty loop, in the infield after the range
+const ORDER = [-6, -2, 2, 6];  // the four lanes
 
 function segAt(s) {
   s = ((s % LAP) + LAP) % LAP;
@@ -71,7 +54,7 @@ function segAt(s) {
   return { seg: SEG[k], u: (s - SEG[k].s0) / SEG[k].len, k };
 }
 // position, direction of travel and height on the loop at distance s; positive off moves into the infield
-function trackAt(s, off = 0) {
+export function trackAt(s, off = 0) {
   const { seg, u } = segAt(s);
   let x, z, dx, dz;
   if (seg.type === 'line') {
@@ -90,7 +73,7 @@ function trackAt(s, off = 0) {
   return { x: x - nx * off, z: z - nz * off, dx, dz, y, slope, kind: seg.kind };
 }
 // the range lane: off the stadium straight into the infield and back
-const RANGE_IN = STADIUM.s0 + 20, RANGE_OUT = STADIUM.s0 + STADIUM.len - 24;
+export const RANGE_IN = STADIUM.s0 + 20, RANGE_OUT = STADIUM.s0 + STADIUM.len - 24;
 function rangeOffset(s) {
   if (s < RANGE_IN || s > RANGE_OUT) return 0;
   const a = clamp((s - RANGE_IN) / 16, 0, 1), b = clamp((RANGE_OUT - s) / 16, 0, 1);
@@ -98,15 +81,40 @@ function rangeOffset(s) {
   return RANGE_OFF * k * k * (3 - 2 * k);
 }
 
-class Biathlon {
-  constructor(ctx) {
-    this.ctx = ctx;
-    this.r = ctx.rand;
-    this.phase = 'pre';
-    this.t = 0;
-    this.cam = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0.9, width: 300 };
-    this.skiers = [];
-  }
+export const EXIT = 22;                // back on the track this far into the lap after a penalty loop
+export const PEN_IN = RANGE_OUT - 16;
+// a curve from a to b, both ends heading along +x
+const bend = (a, b, u) => { const k = (b[0] - a[0]) * 0.9, h = u * u * (3 - 2 * u), m0 = u * (1 - u) * (1 - u) * k, m1 = u * u * (u - 1) * k; return [a[0] + (b[0] - a[0]) * h + m0 + m1, a[1] + (b[1] - a[1]) * h]; };
+const penR = (lane) => PEN.r + lane * 0.35;     // everybody round on a line of their own
+const penIn = (lane) => [[FIN_X - STADIUM.len + PEN_IN - STADIUM.s0, HZ - 12.5 - lane * 0.2], [PEN.x, PEN.z + penR(lane)]];
+const penOut = (lane) => [[PEN.x, PEN.z + penR(lane)], [FIN_X + EXIT, HZ - lane]];
+const L_IN = 32, L_OUT = 46, L_LOOP = 2 * Math.PI * PEN.r;
+export const penLength = (n) => L_IN + n * L_LOOP + L_OUT;
+// on the penalty loop: d along the way from the range lane, n times round, and back to the track
+export function penAt(d, n, lane) {
+  const at = (q) => {
+    if (q < L_IN) return bend(...penIn(lane), clamp(q / L_IN, 0, 1));
+    q -= L_IN;
+    if (q < n * L_LOOP) { const a = Math.PI / 2 - q / PEN.r, r = penR(lane); return [PEN.x + Math.cos(a) * r, PEN.z + Math.sin(a) * r]; }
+    return bend(...penOut(lane), clamp((q - n * L_LOOP) / L_OUT, 0, 1));
+  };
+  const p = at(d), q = at(d + 0.6), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+  return { x: p[0], z: p[1], dx: l < 0.05 ? 1 : (q[0] - p[0]) / l, dz: l < 0.05 ? 0 : (q[1] - p[1]) / l, y: 0, slope: 0, kind: 'pen' };
+}
+// on the track: distance s from the start of the first lap, the skier's lane, and the mat they stop at
+export function skiAt(s, lane, mat) {
+  const at = (d) => {
+    const u = ((d % LAP) + LAP) % LAP, k = rangeOffset(u) / RANGE_OFF, m = clamp(1 - Math.abs(u - mat) / 14, 0, 1), off = lane * (1 - 0.8 * k) + 12.5 * k;
+    return trackAt(u, off + (21 - off) * m * m * (3 - 2 * m));
+  };
+  // it heads where it really goes, lane changes and all
+  const p = at(s), e = at(s + 0.5), dx = e.x - p.x, dz = e.z - p.z, l = Math.hypot(dx, dz) || 1;
+  return { ...p, dx: dx / l, dz: dz / l };
+}
+export const matAt = (i) => RANGE_IN + 26 + (i * (RANGE_OUT - RANGE_IN - 52)) / 3;
+
+export class LoungeStage extends Play {
+  constructor(ctx) { super(ctx); this.skiers = []; }
 
   // ---------------------------------------------------------------- venue
   async build() {
@@ -121,12 +129,10 @@ class Biathlon {
     this.buildRoom(K);
     this.buildTrack(K);
     this.buildTrees(K);
-    this.buildRange(K, competitors.length);
+    this.buildRange(K);
     this.buildCrowd(K, competitors);
-    this.buildBadges(K);
     this.particles = new Particles(K.group, 700);
     this.particles.setScale(R.renderer.domElement.height * 0.9);
-    const offs = [-6, -2, 2, 6];
     competitors.forEach((c, i) => {
       const fig = new Figurine({ paint: c.paint, seed: c.seed, number: c.number, hat: c.hat });
       fig.setGear('ski');
@@ -135,20 +141,45 @@ class Biathlon {
       holder.add(fig.root);
       fig.root.rotation.y = Math.PI / 2;
       K.group.add(holder);
-      const s0 = -6 - (i % 2) * 5;
-      this.skiers.push({
-        c, fig, holder, i, s: s0, dist: s0, lap: 0, v: 0, off: offs[i], pref: offs[i], hr: 0.35, effort: 0,
-        rhythm: fitRhythm(new Rhythm({ target: T_FLAT }), c), little: c.human && helped(c), kid: c.human && helped(c, 1), anim: this.r(), state: 'race', crashT: 0, tuck: false,
-        visit: 0, shots: [], visitShots: [], aim: { x: 0, y: 0, t: 0 }, pen: 0, penS: 0, finished: false, time: null, mat: i,
-        bot: c.human ? null : { tap: new BotTapper(c.pad, rng(c.seed * 11 + 1)), next: 0 },
-        botTuck: this.r(), botStand: this.r(), idle: this.r() * 10, crashes: 0, ph: phone(c) && !helped(c),
-      });
+      // a cork gun, on the back or at the shoulder
+      const gun = new THREE.Mesh(K.merge([
+        { geo: new THREE.CylinderGeometry(0.22, 0.22, 4.6, 10).rotateZ(Math.PI / 2), color: 0x4a4e55, pos: [2.2, 0, 0] },
+        { geo: new K.RoundedBoxGeometry(3, 0.75, 0.5, 2, 0.2), color: 0xb5723a, pos: [-0.8, -0.15, 0] },
+        { geo: new THREE.CylinderGeometry(0.3, 0.26, 0.6, 10).rotateZ(Math.PI / 2), color: 0xe0b98a, pos: [4.6, 0, 0] },
+      ]), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, clearcoat: 0.4 }));
+      gun.castShadow = true; holder.add(gun);
+      const sk = { c, i, me: c.human, fig, holder, gun, lane: ORDER[i], mat: matAt(i), idle: this.r() * 10, anim: this.r() };
+      this.skiers.push(sk);
+      this.stand(sk);
     });
-    this.pace = this.ctx.phone ? PH_PACE : 1;
-    this.buildHud();
-    this.placeAll(true);
-    this.applyCamera(1);
+    this.me = this.skiers.find((k) => k.me);
+    closeRoom(K, [{ x: 0, z: 290, ry: Math.PI, w: 1000 }, { x: -340, z: 0, ry: Math.PI / 2, w: 700 }, { x: 340, z: 0, ry: -Math.PI / 2, w: 700 }], { h: 300, color: 0xbf5f52, trim: 0xf2efe8, skirt: 14 });
+    this.furnish(K);
   }
+  // the rest of the living room: a sofa, a bookcase, the Christmas tree
+  furnish(K) {
+    const g = K.group, box = (m, w, h, d, x, y, z, r = 4) => { const o = new THREE.Mesh(new K.RoundedBoxGeometry(w, h, d, 3, r), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+    const cloth = new THREE.MeshPhysicalMaterial({ color: 0x2f7f86, roughness: 0.9, sheen: 0.8, sheenRoughness: 0.5, sheenColor: 0xbdeef0 }), pil = [0xf2c230, 0xf7f2e8, 0xe36a55].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.9, sheen: 0.6, sheenColor: 0xffffff }));
+    box(cloth, 270, 34, 78, -40, 25, 238, 9); box(cloth, 270, 84, 26, -40, 50, 272, 10); for (const s of [-1, 1]) box(cloth, 30, 58, 84, -40 + s * 140, 33, 238, 11);
+    [-120, -84, 60].forEach((x, k) => { const c = box(pil[k], 40, 36, 12, x, 60, 250, 6); c.rotation.set(-0.25, 0, (k - 1) * 0.15); });
+    const wood = K.std({ color: 0x9a6b45, roughness: 0.6 });
+    for (const z of [-60, 60, 180]) box(wood, 34, 190, 5, -322, 95, z, 1); for (let k = 0; k < 5; k++) box(wood, 34, 5, 245, -322, 6 + k * 45, 60, 1);
+    const books = [], cols = [0xb5473a, 0x2f4f7a, 0x2fae5a, 0xf2c230, 0x8a55c9, 0xef7d2c, 0xf7f2e8, 0x3d7bd9];
+    for (let k = 0; k < 4; k++) for (let z = -54; z < 174;) { const w = 5 + this.r() * 6, h = 26 + this.r() * 10; if (Math.abs(z - 60) > 7 && this.r() > 0.08) books.push({ x: -318, y: 8.5 + k * 45 + h / 2, z: z + w / 2, sx: 24, sy: h, sz: w * 0.94, color: cols[Math.floor(this.r() * cols.length)] }); z += w; }
+    K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.05), K.std({ roughness: 0.7 }), books, { colors: true });
+    this.tree = new ChristmasTree(g, { x: 268, z: -138, h: 170, seed: 6 });
+    for (const z of [-20, 130]) paneWindow(g, { x: 339, y: 120, z, w: 90, h: 100, ry: -Math.PI / 2, sky: nightSky(5 + z), frame: 0xf2efe8, depth: 3.4 });
+  }
+  // lined up behind the start
+  startS(sk) { return LINE - 9 - (sk.i % 2) * 9; }
+  stand(sk) { this.put(sk, trackAt(this.startS(sk), sk.lane)); }
+  // a skier at a point of the way: on the snow, along the slope, facing where it goes
+  put(sk, p, ry = null) {
+    sk.holder.position.set(p.x, 1.3 + (p.y || 0), p.z);
+    sk.holder.rotation.set(0, ry ?? Math.atan2(-p.dz, p.dx), Math.atan(p.slope || 0));
+  }
+  // the gun at the shoulder, or slung over the back
+  sling(sk, aim) { const g = sk.gun; if (aim) { g.position.set(1.6, 6.15, 0.55); g.rotation.set(0, 0, 0.08); } else { g.position.set(-1.35, 5.2, 0); g.rotation.set(0, Math.PI / 2, 0.75); } }
 
   buildRoom(K) {
     const g = K.group;
@@ -202,10 +233,16 @@ class Biathlon {
     const g = K.group;
     const W = 20, Y = 1.05;
     const fluff = K.TX.noiseField(256, { seed: 12, period: 10, oct: 4 });
+    // combed snow, with a pair of grooves for every lane
+    const gc = K.TX.makeCanvas(64, 256), gg = gc.getContext('2d');
+    gg.fillStyle = '#fbfcff'; gg.fillRect(0, 0, 64, 256);
+    for (let y = 2; y < 256; y += 6) { gg.fillStyle = 'rgba(120,150,190,0.13)'; gg.fillRect(0, y, 64, 2); }
+    for (const l of ORDER) for (const o of [-0.75, 0.75]) { gg.fillStyle = 'rgba(96,130,178,0.55)'; gg.fillRect(0, 128 + ((l + o) / 20) * 256 - 2.5, 64, 5); }
+    const groove = new THREE.MeshStandardMaterial({ map: K.TX.toTexture(gc), roughness: 1, side: THREE.DoubleSide });
     const snowM = new THREE.MeshStandardMaterial({ color: 0xfbfbfd, roughness: 1, normalMap: K.TX.toTexture(K.TX.normalFromHeight(fluff, 256, 256, 3), { srgb: false, repeat: [1, 1] }), side: THREE.DoubleSide });
     this.snowM = snowM;
     // the main loop, and the range lane forking off the stadium straight
-    this.ribbon(K, snowM, 0, LAP, () => 0, W, Y);
+    this.ribbon(K, groove, 0, LAP, () => 0, W, Y);
     this.ribbon(K, snowM, RANGE_IN - 2, RANGE_OUT + 2, (s) => rangeOffset(s), 14, Y + 0.05);
     // the snow ramp over the cushion (climb, top, descent)
     const sh = new THREE.Shape();
@@ -216,7 +253,7 @@ class Biathlon {
     xs.forEach((s) => { const p = trackAt(s); sh.lineTo(-p.x, p.y + Y); });
     sh.lineTo(-trackAt(xs[xs.length - 1]).x, 0);
     sh.closePath();
-    const ramp = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: true, bevelThickness: 1.2, bevelSize: 1, bevelSegments: 3 }), snowM);
+    const ramp = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: true, bevelThickness: 1.2, bevelSize: 0.05, bevelSegments: 3 }), snowM);
     ramp.rotation.y = Math.PI; ramp.position.set(0, 0, -HZ + W / 2);
     ramp.castShadow = true; ramp.receiveShadow = true; g.add(ramp);
     const cushion = new THREE.Mesh(new K.RoundedBoxGeometry(26, PEAK - 1, 32, 4, 4), new THREE.MeshPhysicalMaterial({ color: 0xc4655a, roughness: 0.85, sheen: 0.7, sheenColor: 0xffd6c8 }));
@@ -224,28 +261,36 @@ class Biathlon {
     // cotton-wool balls along the edges, round the penalty loop, and a soft drift at the bottom curve
     const balls = [];
     for (let s = 0; s < LAP; s += 4.2) for (const side of [-1, 1]) {
-      if (side > 0 && s > RANGE_IN && s < RANGE_OUT) continue;
+      if (side > 0 && ((s > RANGE_IN && s < RANGE_OUT) || s > LAP - 26 || s < 30)) continue;
       const p = trackAt(s + this.r(), side * (W / 2 + 0.8));
       balls.push({ x: p.x, y: Y + p.y + 0.6, z: p.z, s: 1.2 + this.r() * 1.3, sy: 0.75 });
     }
     for (let s = RANGE_IN; s < RANGE_OUT; s += 4.2) { const p = trackAt(s, rangeOffset(s) + 8); if (rangeOffset(s) > 12) balls.push({ x: p.x, y: Y + 0.6, z: p.z, s: 1.1 + this.r(), sy: 0.75 }); }
-    for (let k = 0; k < 30; k++) { const a = (k / 30) * Math.PI * 2; for (const rr of [PEN.r - 4, PEN.r + 4]) balls.push({ x: PEN.x + Math.cos(a) * rr, y: 1.6, z: PEN.z + Math.sin(a) * rr, s: 1.1 + this.r(), sy: 0.75 }); }
+    for (let k = 0; k < 30; k++) { const a = (k / 30) * Math.PI * 2; for (const rr of [PEN.r - 4, PEN.r + 4]) if (rr < PEN.r || Math.sin(a) < 0.25) balls.push({ x: PEN.x + Math.cos(a) * rr, y: 1.6, z: PEN.z + Math.sin(a) * rr, s: 1.1 + this.r(), sy: 0.75 }); }
     for (let k = 0; k < 16; k++) balls.push({ x: -HX - 14 + this.r() * 10, y: 2, z: -HZ - 14 + this.r() * 12, s: 3 + this.r() * 3, sy: 0.8 });
     K.instances(new THREE.IcosahedronGeometry(1, 2), K.felt(0xfbfbfd, { sheenColor: 0xffffff }), balls);
+    for (const [f, L] of [[(u) => bend(...penIn(0), u), L_IN], [(u) => bend(...penOut(0), u), L_OUT]]) {
+      const v = [], uv = [], ix = [], N = 16;
+      for (let k = 0; k <= N; k++) { const a = f(k / N), b = f(Math.min(1, k / N + 0.02)), c = f(Math.max(0, k / N - 0.02)), l = Math.hypot(b[0] - c[0], b[1] - c[1]) || 1, nx = -(b[1] - c[1]) / l, nz = (b[0] - c[0]) / l; for (const o of [-6, 6]) { v.push(a[0] + nx * o, 1.22, a[1] + nz * o); uv.push((k / N) * (L / 20), o > 0 ? 1 : 0); } if (k < N) ix.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 2, k * 2 + 1, k * 2 + 3); }
+      const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); pg.setIndex(ix); pg.computeVertexNormals();
+      const pm = new THREE.Mesh(pg, snowM); pm.receiveShadow = true; g.add(pm);
+    }
+    // a snowed-in yard round it
+    const yard = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), snowM); yard.scale.set(38, 1, 25); yard.position.set(28, 1.16, 56); yard.receiveShadow = true; g.add(yard);
     const pen = new THREE.Mesh(new THREE.RingGeometry(PEN.r - 4, PEN.r + 4, 40).rotateX(-Math.PI / 2), snowM);
     pen.position.set(PEN.x, 1.2, PEN.z); pen.receiveShadow = true; g.add(pen);
     // start and finish line in red tape, with a finish arch of drinking straws and a paper banner
-    const p0 = trackAt(0);
+    const p0 = trackAt(LINE);
     const line = new THREE.Mesh(new THREE.PlaneGeometry(1.6, W).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe23b2e, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
     line.position.set(p0.x, Y + 0.3, p0.z); g.add(line);
     const straw = new THREE.CylinderGeometry(0.5, 0.5, 22, 8), strawM = K.std({ color: 0xf08aa3, roughness: 0.5 });
-    for (const dz of [-W / 2 - 2, W / 2 + 2]) { const m = new THREE.Mesh(straw, strawM); m.position.set(FIN_X, 11, HZ + dz); m.castShadow = true; g.add(m); }
+    for (const dz of [-W / 2 - 2, W / 2 + 2]) { const m = new THREE.Mesh(straw, strawM); m.position.set(p0.x, 11, HZ + dz); m.castShadow = true; g.add(m); }
     const bc = K.TX.makeCanvas(512, 96), b = bc.getContext('2d');
     b.fillStyle = '#fffdf6'; b.fillRect(0, 0, 512, 96);
     for (let k = 0; k < 16; k++) { b.fillStyle = k % 2 ? '#1f1a17' : '#fffdf6'; b.fillRect(k * 32, 0, 32, 14); b.fillStyle = k % 2 ? '#fffdf6' : '#1f1a17'; b.fillRect(k * 32, 82, 32, 14); }
     b.fillStyle = '#e23b2e'; b.font = '54px "Lilita One", Impact, sans-serif'; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('FINISH', 256, 50);
     const banner2 = new THREE.Mesh(new THREE.PlaneGeometry(W + 4, 4.2), new THREE.MeshStandardMaterial({ map: K.TX.toTexture(bc, { wrap: false }), roughness: 0.9, side: THREE.DoubleSide }));
-    banner2.position.set(FIN_X, 20, HZ); banner2.rotation.y = Math.PI / 2; banner2.castShadow = true; g.add(banner2);
+    banner2.position.set(p0.x, 20, HZ); banner2.rotation.y = -Math.PI / 2; banner2.castShadow = true; g.add(banner2);
     // signs: an arrow to the range at the fork, and a 'stand up!' sign before the bottom curve
     const sign = (draw, x, z, ry) => {
       const sc = K.TX.makeCanvas(128, 96), c = sc.getContext('2d');
@@ -255,7 +300,6 @@ class Biathlon {
       const st = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 8, 6), K.std({ color: 0xe9d3a8 })); st.position.set(x, 4, z); g.add(st);
     };
     sign((c) => { c.fillStyle = '#1f1a17'; c.font = '30px "Lilita One", Impact, sans-serif'; c.textAlign = 'center'; c.fillText('RANGE', 64, 40); c.fillText('↘', 64, 80); }, -HX + CR + 6, HZ + 16, 0.2);
-    sign((c) => { c.fillStyle = '#e23b2e'; c.font = '28px "Lilita One", Impact, sans-serif'; c.textAlign = 'center'; c.fillText('STAND', 64, 42); c.fillText('UP!', 64, 78); }, -94, -HZ - 16, 0.1);
   }
 
   buildTrees(K) {
@@ -273,30 +317,32 @@ class Biathlon {
     K.instances(new THREE.CylinderGeometry(1.6, 1.8, 6, 8), trunk, trunks);
   }
 
-  buildRange(K, n) {
+  buildRange(K) {
     const g = K.group;
     // shooting mats on the range lane, and a shoebox with five caps per lane facing them
     this.mats = [];
     const matM = new THREE.MeshStandardMaterial({ color: 0x2fae5a, roughness: 0.9 });
     const card = K.std({ color: 0xc69a62, roughness: 0.9 });
     const x0 = trackAt(RANGE_IN + 26).x, x1 = trackAt(RANGE_OUT - 26).x;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0) + 30, 10, 16), [card, card, K.std({ color: 0xd8b07c, roughness: 0.9 }), card, card, card]);
-    box.position.set((x0 + x1) / 2, 5, TARGET_Z); box.castShadow = true; box.receiveShadow = true; g.add(box);
-    const capGeo = new THREE.CylinderGeometry(1.5, 1.6, 0.55, 24);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0) + 26, 8.4, 16), [card, card, K.std({ color: 0xd8b07c, roughness: 0.9 }), card, card, card]);
+    box.position.set((x0 + x1) / 2, 5, TARGET_Z - 6); box.castShadow = true; box.receiveShadow = true; g.add(box);
+    const capGeo = new THREE.CylinderGeometry(CAP.r * 0.94, CAP.r, 0.7, 28).rotateX(Math.PI / 2);
     const capM = [new THREE.MeshPhysicalMaterial({ color: 0xb9bcc2, roughness: 0.3, metalness: 0.6 }), new THREE.MeshPhysicalMaterial({ color: 0x1f1a17, roughness: 0.35, clearcoat: 0.5 }), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })];
     this.targets = [];
-    for (let i = 0; i < n; i++) {
-      const s = RANGE_IN + 26 + i * ((RANGE_OUT - 26) - (RANGE_IN + 26)) / Math.max(1, n - 1);
-      const p = trackAt(s, RANGE_OFF);
+    const boardM = K.std({ color: 0xf3e3c2, roughness: 0.9 });
+    for (let i = 0; i < 4; i++) {
+      const s = matAt(i), p = trackAt(s, 21);
       const mat = new THREE.Mesh(new THREE.PlaneGeometry(8, 9).rotateX(-Math.PI / 2), matM);
-      mat.position.set(p.x, 1.25, p.z); mat.receiveShadow = true; g.add(mat);
+      mat.position.set(p.x, 1.35, p.z); mat.receiveShadow = true; g.add(mat);
       this.mats.push({ s, x: p.x, z: p.z });
+      // a strip of card with the five caps, standing on the shoebox
+      const board = new THREE.Mesh(new K.RoundedBoxGeometry(CAP.gap * 5 - 0.5, 4.6, 0.6, 2, 0.25), boardM); board.position.set(p.x, CAP.y + 0.7, TARGET_Z - 0.75); board.castShadow = true; board.receiveShadow = true; g.add(board);
       const row = [];
       for (let k = 0; k < SHOTS; k++) {
         const cap = new THREE.Mesh(capGeo, capM);
-        cap.position.set(p.x + (k - 2) * 3.4, 10.3, TARGET_Z);
+        cap.position.set(p.x + (k - 2) * CAP.gap, CAP.y + 0.7, TARGET_Z);
         cap.castShadow = true; g.add(cap);
-        row.push({ cap, flip: -1 });
+        row.push({ cap, flip: -1, x: cap.position.x, y: cap.position.y, z: TARGET_Z });
       }
       this.targets.push(row);
     }
@@ -317,135 +363,24 @@ class Biathlon {
     });
   }
 
-  // little picture badges that float over a human skier: tuck now, stand up, push uphill
-  buildBadges(K) {
-    const draw = (bg, fn) => {
-      const c = K.TX.makeCanvas(128), g = c.getContext('2d');
-      g.fillStyle = bg; g.strokeStyle = '#1f1a17'; g.lineWidth = 7;
-      g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fill(); g.stroke();
-      g.strokeStyle = '#1f1a17'; g.fillStyle = '#1f1a17'; g.lineWidth = 8; g.lineCap = 'round'; g.lineJoin = 'round';
-      fn(g);
-      return K.TX.toTexture(c, { wrap: false });
-    };
-    const stick = (g, pts, head) => { g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.stroke(); g.beginPath(); g.arc(...head, 9, 0, Math.PI * 2); g.fill(); };
-    this.badgeTex = {
-      tuck: draw('#7be495', (g) => { stick(g, [[34, 92], [58, 78], [46, 66], [72, 58], [84, 64]], [88, 52]); g.beginPath(); g.moveTo(24, 98); g.lineTo(104, 98); g.stroke(); }),
-      stand: draw('#ff8a65', (g) => { stick(g, [[50, 100], [62, 76], [74, 100]], [64, 34]); g.beginPath(); g.moveTo(64, 46); g.lineTo(64, 78); g.moveTo(44, 56); g.lineTo(84, 56); g.stroke(); }),
-      climb: draw('#ffc93c', (g) => { g.beginPath(); g.moveTo(22, 100); g.lineTo(100, 40); g.stroke(); g.font = '46px "Lilita One", Impact, sans-serif'; g.textAlign = 'center'; g.fillText('+', 46, 60); g.fillText('+', 82, 96); }),
-    };
-    this.badges = new Map();
-    const mat = () => new THREE.SpriteMaterial({ map: this.badgeTex.tuck, transparent: true, depthWrite: false, depthTest: false });
-    for (const c of this.ctx.competitors) if (c.human) {
-      const sp = new THREE.Sprite(mat());
-      sp.scale.set(7, 7, 1); sp.visible = false; sp.renderOrder = 6;
-      K.group.add(sp);
-      this.badges.set(c.index ?? this.ctx.competitors.indexOf(c), sp);
+  ambient(dt, tt) {
+    this.particles.update(dt);
+    this.crowd.update(tt, this.excite);
+    this.fire.update(tt); this.pane.update(dt, tt); this.tree.update(tt);
+    // caps that were hit tumble off their card
+    for (const row of this.targets) for (const t of row) if (t.flip >= 0 && t.flip < 1) { t.flip = Math.min(1, t.flip + dt / 0.55); const u = t.flip; t.cap.rotation.x = -u * 7; t.cap.position.set(t.x, t.y + 9 * u - 26 * u * u, t.z - 9 * u); t.cap.visible = u < 1; }
+    // sparks up from the fire, and a little icing-sugar snow over the course
+    this.fx = (this.fx || 0) - dt;
+    if (this.fx <= 0 && this.ctx.kit.quality.grass > 0.5) {
+      this.fx = 0.1;
+      this.particles.emit((Math.random() - 0.5) * 360, 70, (Math.random() - 0.5) * 220, { vy: -4, spread: 0.8, up: 0, color: 0xffffff, size: 1.2, life: 14, alpha: 0.75, grav: 0, grow: 1 });
+      if (Math.random() < 0.4) this.particles.emit(30 + (Math.random() - 0.5) * 30, 12, -190, { vy: 8, spread: 3, up: 4, color: 0xffa040, size: 0.6, life: 1.4, alpha: 0.9, grav: -2, grow: 0.8 });
     }
   }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  placeSkier(sk, dt) {
-    let p, head;
-    if (sk.state === 'pen') {
-      const a = sk.penS / PEN.r;
-      p = { x: PEN.x + Math.cos(a) * PEN.r, z: PEN.z + Math.sin(a) * PEN.r, y: 0, slope: 0 };
-      head = Math.atan2(-Math.cos(a), -Math.sin(a));
-    } else {
-      p = trackAt(sk.s, sk.off);
-      head = Math.atan2(-p.dz, p.dx);
-    }
-    const H = sk.holder;
-    const ty = 1.3 + p.y;
-    if (sk.blend > 0 && dt < 1) {
-      H.position.x = damp(H.position.x, p.x, 8, dt); H.position.z = damp(H.position.z, p.z, 8, dt); H.position.y = damp(H.position.y, ty, 8, dt);
-    } else H.position.set(p.x, ty, p.z);
-    if (sk.state === 'shoot') head = Math.atan2(1, 0);   // facing the shoebox (-z)
-    let dh = head - H.rotation.y;
-    while (dh > Math.PI) dh -= Math.PI * 2;
-    while (dh < -Math.PI) dh += Math.PI * 2;
-    H.rotation.y = dt >= 1 ? head : H.rotation.y + dh * (1 - Math.exp(-10 * dt));
-    H.rotation.z = Math.atan(p.slope || 0);
-  }
-
-  frame(dt, paused) {
-    const ctx = this.ctx, tt = ctx.time();
-    if (!paused) this.particles.update(dt);
-    for (const sk of this.skiers) {
-      if (!paused) this.placeSkier(sk, dt);
-      const fig = sk.fig;
-      fig.ground = true;
-      let pose;
-      const kind = sk.state === 'pen' ? 'flat' : trackAt(sk.s).kind;
-      if (this.phase === 'pre' || this.phase === 'attract' || this.phase === 'countdown') pose = this.phase === 'countdown' ? { ...POSES.tuck(0), lean: 0.6, y: -0.6 } : POSES.stand(tt + sk.idle);
-      else if (sk.finished && sk.v < 3) pose = sk.place === 0 ? POSES.cheer(tt) : POSES.wave(tt + sk.idle);
-      else if (sk.state === 'crash') pose = POSES.heap();
-      else if (sk.state === 'shoot') pose = { ...REST, lean: 0.15, head: 0.1, shL: 1.45, shR: 1.35, abL: 0.05, elL: 0.25, elR: 0.7, hipL: 0.15, kneeL: 0.2, hipR: -0.1 };
-      else if (sk.tuck || (kind === 'descent' && !sk.c.human)) pose = POSES.tuck(0);
-      else if (kind === 'descent') pose = blendPose(POSES.tuck(0), POSES.stand(tt), 0.6);
-      else {
-        if (!paused) sk.anim = (sk.anim + Math.max(sk.rhythm.cadence(tt), sk.v / 8) * 0.5 * dt) % 1;
-        const run = POSES.run(sk.anim, clamp(sk.v / V_FLAT, 0.3, 1));
-        const sw = Math.sin(sk.anim * Math.PI * 2);
-        // skating: legs push out to the sides; uphill bent over and working hard
-        pose = { ...run, lean: kind === 'climb' ? 0.8 : 0.45, spL: 0.25 + 0.2 * Math.max(0, sw), spR: 0.25 + 0.2 * Math.max(0, -sw), hipL: run.hipL * 0.6, hipR: run.hipR * 0.6, vee: 0.25 };
-        if (kind === 'curve') pose = blendPose(pose, { ...pose, roll: -0.5 }, 0.8);
-      }
-      fig.setPose(pose);
-      if (!paused && sk.v > 20 && Math.random() < 0.3) { const hp = sk.holder.position; this.particles.emit(hp.x, hp.y - 0.8, hp.z, { vx: 0, spread: 2, up: 1.5, color: 0xffffff, size: 0.8, life: 0.45, alpha: 0.45, grav: 4, n: 1 }); }
-      // the picture badge over a human skier
-      const badge = this.badges.get(sk.i);
-      if (badge) {
-        let tex = null;
-        if (this.phase === 'race' && (sk.state === 'race' || sk.state === 'pen')) {
-          if (kind === 'descent' && !sk.little) tex = this.badgeTex.tuck;
-          else if (kind === 'runout' && sk.tuck) tex = this.badgeTex.stand;
-          else if (kind === 'climb' || (kind === 'flat' && this.distTo(sk, 'climb') < 30)) tex = this.badgeTex.climb;
-        }
-        badge.visible = !!tex;
-        if (tex) {
-          if (badge.material.map !== tex) { badge.material.map = tex; badge.material.needsUpdate = true; }
-          const hp = sk.holder.position;
-          badge.position.set(hp.x, hp.y + 13, hp.z);
-          const pulse = tex === this.badgeTex.stand ? 1 + 0.18 * Math.sin(tt * 18) : 1;
-          badge.scale.set(7 * pulse, 7 * pulse, 1);
-        }
-      }
-    }
-    // hit caps flip over with a little hop
-    if (!paused) for (const row of this.targets) for (const t of row) if (t.flip >= 0 && t.flip < 1) { t.flip = Math.min(1, t.flip + dt / 0.3); t.cap.rotation.x = Math.PI * t.flip; t.cap.position.y = 10.3 + Math.sin(Math.PI * t.flip) * 2.5; }
-    this.crowd.update(tt, this.phase === 'race' ? 0.5 : this.phase === 'done' ? 0.6 : 0.15);
-    if (!paused) {
-      this.fire.update(tt); this.pane.update(dt, tt);
-      // sparks up from the fire, and a little icing-sugar snow over the course
-      this.fx = (this.fx || 0) - dt;
-      if (this.fx <= 0 && this.ctx.kit.quality.grass > 0.5) {
-        this.fx = 0.1;
-        this.particles.emit((Math.random() - 0.5) * 360, 70, (Math.random() - 0.5) * 220, { vy: -4, spread: 0.8, up: 0, color: 0xffffff, size: 1.2, life: 14, alpha: 0.75, grav: 0, grow: 1 });
-        if (Math.random() < 0.4) this.particles.emit(30 + (Math.random() - 0.5) * 30, 12, -190, { vy: 8, spread: 3, up: 4, color: 0xffa040, size: 0.6, life: 1.4, alpha: 0.9, grav: -2, grow: 0.8 });
-      }
-    }
-    this.updateHud();
-    this.applyCamera(dt);
-  }
-
-
-
+  setCaps() { for (const row of this.targets) for (const t of row) { t.flip = -1; t.cap.visible = true; t.cap.rotation.x = 0; t.cap.position.set(t.x, t.y, t.z); } }
+  dispose() { for (const s of this.skiers) s.fig.dispose(); }
 
   // on a stack of bricks in front of the penguins, the fire behind
   ceremonySpot() { return { x: 40, y: 0, z: -100, style: 'bricks', gear: 'ski', yaw: 0.1, pitch: 0.2, width: 60 }; }
-
 }
-
+
