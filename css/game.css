@@ -245,4 +245,3 @@ html:not(.can-touch) .touch-only, html:not(.in-app) .app-only, .in-app #btn-fs {
 .callout.on { opacity: 1; transform: none; }
 .callout i { position: absolute; inset: 10px; border-radius: 50%; background: #fffaf0; border: 3px solid var(--ink); }
 .callout b { position: absolute; inset: 0; display: grid; place-items: center; transform: rotate(var(--a)); }
-.callout.no { background: conic-gradient(#ff8a65 calc(var(--p) * 360deg), rgba(255, 250, 240, .35) 0); } .callout.no b { opacity: .28; }

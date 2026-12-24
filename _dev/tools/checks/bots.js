@@ -85,7 +85,7 @@ BOT.swimming = (e, c, st, sigma) => {
   if (t < st.nextT) return;
   st.nextT = t + 0.03 + sigma * 0.9;
   const ring = e.rings[e.next];
-  const fly = (first, dur) => { const q = { y: s.y, vy: s.vy }; let d = s.d, h = first, k = 0, best = 9; while (d < (ring ? ring.d : s.d + 14) && k < 400) { if (k * 0.01 > dur) h = !first; window.__dolphin(q, h, 0.01); d += s.v * 0.01; k++; } return Math.abs(q.y - (ring ? ring.y : -7)); };
+  const fly = (first, dur) => { const q = { y: s.y, vy: s.vy }; let d = s.d, h = first, k = 0, best = 9; while (d < (ring ? ring.d : s.d + 14) && k < 400) { if (k * 0.01 > dur) h = !first; window.__dolphin(q, h, 0.01, e.deep); d += s.v * 0.01; k++; } return Math.abs(q.y - (ring ? ring.y : -7)); };
   let bh = 99, bl = 99;
   for (const dur of [0.05, 0.15, 0.25, 0.35, 0.5, 0.7]) { bh = Math.min(bh, fly(true, dur)); bl = Math.min(bl, fly(false, dur)); }
   bh += G() * sigma * 20; bl += G() * sigma * 20;
@@ -218,6 +218,45 @@ BOT.biathlon = (e, c, st, sigma) => {
   const want = !calm && !e.blown && e.p + e.pv * (0.1 + sigma) < 0.68 + G() * sigma * 1.2;
   if (want && !c.down) c.press(); else if (!want && c.down) c.release();
 };
+
+// People, going by the game logs: they act on what they see, a little late. HUMAN(true) puts them in place of the scripts above.
+// Swimming without the dotted line: dives to the ring, lets go when it is there. With it: lets go when the dots turn gold.
+BOT.swimmingH = (e, c, st, sigma) => {
+  startTap(e, c, st, sigma);
+  if (e.phase !== 'race') return;
+  const s = e.me, t = __tt.game.time, late = 0.14 + Math.abs(G()) * sigma * 1.5;
+  if (s.turn > 0) { if (!st.wall) { st.wall = 1; if (Math.random() < 0.4) { c.release(); c.later(0.1 + late, () => c.press()); } } return; }
+  if (st.busy > t) return;
+  if (!c.down) {
+    if (s.y > 0 && s.vy < 0 && !st.air) { st.air = 1; const tw = (-s.vy - Math.sqrt(s.vy * s.vy + 2 * 92 * s.y)) / -92; st.busy = t + tw + 0.02; c.later(Math.max(0.01, tw + 0.03 + G() * sigma * 2.4), () => { if (!c.down) c.press(); }); st.busy = t + tw + 0.4; }
+    else if (s.y < -1 && s.vy < 0 && !st.air) { c.press(); }
+    return;
+  }
+  st.air = 0;
+  const r = e.rings[e.next], gold = e.aimed !== undefined && !window.NOLINE ? e.aimed : r && (r.up ? true : s.y <= r.y);
+  if (gold || s.y <= -20) { st.busy = t + late + 0.3; c.later(late, () => { if (c.down) c.release(); }); }
+};
+// Halfpipe: PUSH = how often they get the push right (0 = never), and they swipe whenever an arrow is there
+BOT.halfpipeH = (e, c, st, sigma) => {
+  const t = __tt.game.time, s = e.s;
+  if (e.phase !== 'ride') { if (c.down) c.release(); return; }
+  if (!e.a) {
+    st.w = null; if (s.crash > 0) return;
+    if (st.n !== e.n) { st.n = e.n; st.try = Math.random() < (window.PUSH ?? 0); st.rel = 6 + G() * 60 * sigma; }
+    const left = 45.56 - s.q * s.dir;
+    if (st.try && !c.down && left > 30 && Math.abs(s.q) < 40) c.press();
+    if (c.down && left <= st.rel) c.release();
+    return;
+  }
+  const a = e.a;
+  if (c.down && !st.sw) c.release();
+  if (a.next || a.wait || st.sw || (e.fits && (e.safe || e.lv < 1.5) && !e.fits())) return;
+  if (st.w !== e.want + a.k + a.tricks.length) { st.w = e.want + a.k + a.tricks.length; st.at = t + 0.38 + Math.abs(G()) * sigma * 2; }
+  if (t < st.at) return;
+  const V = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[e.want], u = innerWidth / 360 * 46, x = innerWidth / 2, y = innerHeight * 0.75; st.sw = 1; c.press(x, y);
+  c.later(0.05, () => c.move(x + V[0] * u, y + V[1] * u)); c.later(0.09, () => { c.release(); st.sw = 0; });
+};
+window.HUMAN = (on = true) => { for (const k of ['swimming', 'halfpipe']) { BOT[k + 'S'] ??= BOT[k]; BOT[k] = on ? BOT[k + 'H'] : BOT[k + 'S']; } };
 
 // plays by itself in real time, whatever event is on: AUTO(sigma) once
 window.AUTO = (sigma = 0.045) => { let ev = null, c, st; const f = () => { requestAnimationFrame(f); const g = __tt.game; if (g.state !== 'running' || g.paused) { ev = null; return; } const key = g.ev.ctx.rand; if (key !== ev) { ev = key; c = CTL(); st = {}; } c.tick(); BOT[g.def.id](g.ev, c, st, sigma); }; f(); };

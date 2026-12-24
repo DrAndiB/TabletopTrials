@@ -9,7 +9,7 @@ import { clamp, damp, lerp } from '../play.js';
 const G = 50, VRUN = [9, 46], BASE = 36;     // gravity; run-up speed, first and last steps; what the arm adds
 const HAND = 8.6;                            // where the pencil leaves the hand
 const THROWS = 3, BALLOONS = 3, POP = 4;     // metres for a balloon
-const PAR = [94, 107, 116, 120, 122];
+const PAR = [97, 114, 120, 123.5, 125.5];
 const START = 34;                            // degrees
 const rad = (a) => (a * Math.PI) / 180;
 const DOTS = 30;
@@ -172,7 +172,7 @@ class Javelin extends RugStage {
     const on = this.phase === 'run' && this.held;
     this.dots.visible = on;
     if (!on) return;
-    const v = this.speed(), a = rad(this.angle), T = (2 * v * Math.sin(a)) / G, part = this.ctx.easy ? 1 : this.at([0.95, 0.8, 0.62, 0.5]);
+    const v = this.speed(), a = rad(this.angle), T = (2 * v * Math.sin(a)) / G, part = this.ctx.easy ? 1 : Math.min(1, this.at([0.95, 0.8, 0.62, 0.5]));
     for (let i = 0; i < DOTS; i++) {
       const t = 0.06 + ((i + 0.5) / DOTS) * T * part, s = 1 - 0.5 * (i / DOTS);
       this.m4.makeScale(s, s, s); this.m4.setPosition(this.x + 1.5 + Math.cos(a) * v * t, RUG_Y + HAND + Math.sin(a) * v * t - (G * t * t) / 2, 0);

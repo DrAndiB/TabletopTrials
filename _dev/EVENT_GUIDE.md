@@ -85,7 +85,10 @@ keep detail in the shared noise texture (`uNoise` in `js/models.js`) instead of 
 ## Balance
 `_dev/tools/checks/bots.js` plays every event with a given error in its timing. Aim for: a casual player wins the
 bronze round about two times in three, a decent one silver about every other time, a good one gold about every other
-time, and the champions' round stays hard for everybody. Real thumbs do worse than the scripts.
+time, and the champions' round stays hard for everybody. Real thumbs do worse than the scripts: `HUMAN()` in
+`bots.js` swaps in players for swimming and the halfpipe that make the mistakes seen in game logs. Trust logs first.
+After two lost goes the level drops step by step, down to -0.4; `at()` goes on below 0, so keep an eye on lists whose
+numbers must not pass a limit.
 
 ## Testing
 From `_dev/tools`, with `python serve.py 8171 ../..` running:

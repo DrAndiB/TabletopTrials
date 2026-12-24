@@ -1,6 +1,6 @@
 // Swimming, dolphin style: two lengths of the tub. Hold and you dive, let go and you shoot up and leap. Curtain
 // rings hang on the best line, one under the water, one above it. Every ring is a push, and so is pressing right
-// as you touch the water again.
+// as you touch the water again. While you hold, a dotted line shows where letting go now would take you.
 import * as THREE from '../../vendor/three.bundle.js';
 import { TubStage, STREAM, SET, L, WY, RIM, FLOOR } from '../stages/swimming.js';
 import { POSES, REST, blendPose } from '../figurine.js';
@@ -8,20 +8,23 @@ import { Pacer, ORD, clamp, damp, lerp } from '../play.js';
 
 const X0 = -1, WALL = L - 5.5, HOME = 5.5;             // the blocks, the far wall, the finish (middle of the body)
 const LEN1 = WALL - X0, D = LEN1 + (WALL - HOME);      // the whole way
-const PAR = [19.8, 17.6, 16.1, 15.3, 14.9];
+const PAR = [19.8, 18.8, 17.6, 16.2, 15.2];
 const CRUISE = 10, VMAX = 26;
 const UP = 72, DOWN = -100, GRAV = -92, DEEP = -(WY - FLOOR) + 4.2;
-const RING_R = 4.6, SLACK = 4.1;                       // a ring, and how far off its middle still counts
+const RING_R = 4.6, SLACK = [5.4, 4.6, 4.1, 4.1];      // a ring, and how far off its middle still counts
+const DEPTH = [-13.5, -16, -19, DEEP];                 // how deep a dive goes at most: holding too long costs less at first
+const DOTS = 22;                                       // the dotted line
 const RINGS = 14;
-const ENTRY = 0.15;                                    // press this close to touching the water: a clean entry
+const ENTRY = [0.24, 0.18, 0.15, 0.15];                // press this close to touching the water: a clean entry
+const KICK = [0.4, 0.3, 0.22, 0.22];                   // press this long before the wall, or any time while turning
 const y0 = WY - 0.4;                                   // the surface, for the middle of a body
 
 // one step of a dolphin: s.y above or below the surface, s.vy; hold = finger down
-export function dolphin(s, hold, dt) {
+export function dolphin(s, hold, dt, deep = DEEP) {
   if (s.y > 0) s.vy += GRAV * (hold ? 1.25 : 1) * dt;
   else { s.vy += (hold ? DOWN : UP) * dt; s.vy *= Math.exp(-1.35 * dt); }
   s.y += s.vy * dt;
-  if (s.y < DEEP) { s.y = DEEP; s.vy = Math.max(0, s.vy); }
+  if (s.y < deep) { s.y = deep; s.vy = Math.max(0, s.vy); }
   // no higher than the bunting
   if (s.vy > 36) s.vy = 36;
 }
@@ -36,11 +39,15 @@ class Swimming extends TubStage {
     this.ringMesh.castShadow = true; this.ringMesh.frustumCulled = false; this.ringMesh.count = 0;
     for (let i = 0; i < RINGS; i++) this.ringMesh.setColorAt(i, new THREE.Color(1, 1, 1));
     K.group.add(this.ringMesh);
+    this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.8, 12, 9), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }), DOTS);
+    this.dots.renderOrder = 9;
+    this.dots.frustumCulled = false; this.dots.visible = false; K.group.add(this.dots);
     this.rings = [];
     this.m4b = new THREE.Matrix4(); this.col = new THREE.Color(); this.qI = new THREE.Quaternion(); this.a3 = new THREE.Vector3(); this.b3 = new THREE.Vector3();
   }
 
   reset() {
+    this.entryW = this.win(this.at(ENTRY)); this.slack = this.win(this.at(SLACK)); this.deep = Math.max(DEEP, this.at(DEPTH));
     this.setMarks(this.at(PAR), 0.55, (v) => `${v.toFixed(2)} s`, { better: 'lower' });
     Object.assign(this, { streak: 0, bestStreak: 0, early: false, nFin: 0, place: null, lastPlace: null });
     for (const s of this.swimmers) {
@@ -68,7 +75,7 @@ class Swimming extends TubStage {
     if (this.phase === 'count') {
       const go = this.countdown(evs);
       if (this.gone != null) this.moveRivals(now - this.gone);
-      if (go) { this.to('race'); this.startT = this.gone; s.off = true; s.v = 15 + go.q * 2; s.vy = 15; this.ctx.hud.hint('hold', 'Hold to dive, let go to leap'); this.ctx.sound.whoosh(0.8); }
+      if (go) { this.to('race'); this.startT = this.gone; s.off = true; s.v = 15 + go.q * 2; s.vy = 15; this.ctx.hud.hint('release', 'Hold to dive, let go when the dots turn gold'); this.ctx.sound.whoosh(0.8); }
       return;
     }
     if (this.phase === 'race') { this.moveRivals(now - this.startT); this.race(dt, now, evs); return; }
@@ -81,23 +88,23 @@ class Swimming extends TubStage {
 
   race(dt, now, evs) {
     const s = this.me, { stick, sound, hud } = this.ctx;
-    for (const e of evs) if (e.k === 'down') { this.pressT = e.t; if (now - this.enterT < this.win(ENTRY) && !s.judged) this.entry(s, Math.abs(e.t - this.enterT)); }
+    for (const e of evs) if (e.k === 'down') { this.pressT = e.t; if (now - this.enterT < this.entryW && !s.judged) this.entry(s, Math.abs(e.t - this.enterT)); }
     const hold = stick.down;
     if (s.turn > 0) {
       // the tumble turn: a press as the feet touch the wall kicks off hard
       s.turn -= dt; s.y = damp(s.y, -7, 9, dt); s.vy = 0;
-      if (!s.kicked && this.pressT > this.wallT - 0.22) { s.kicked = true; this.hit(2, 'Big kick-off!', { dur: 0.8 }); }
-      if (s.turn <= 0) { s.v = s.kicked ? 23 : 15; s.d = LEN1 + 0.01; this.turned = true; this.bubbles(s, 10); sound.play('bubbles') || sound.whoosh(0.6); }
+      if (!s.kicked && this.pressT > this.wallT - this.win(this.at(KICK))) { s.kicked = true; this.hit(2, 'Big kick-off!', { dur: 0.8 }); }
+      if (s.turn <= 0) { s.v = s.kicked ? 23 : hold ? 18 : 15; s.d = LEN1 + 0.01; this.turned = true; this.bubbles(s, 10); sound.play('bubbles') || sound.whoosh(0.6); }
       return;
     }
     const wasUp = s.y > 0;
-    dolphin(s, hold, dt);
+    dolphin(s, hold, dt, this.deep);
     if (wasUp && s.y <= 0) {
       this.enterT = now; s.judged = false; sound.splash(0.8); this.splash(toX(s.d), s.z, 16);
       const dtp = now - this.pressT;
-      if (hold && dtp < this.win(ENTRY)) this.entry(s, dtp);
+      if (hold && dtp < this.entryW) this.entry(s, dtp);
     } else if (!wasUp && s.y > 0) { sound.splash(0.35); this.splash(toX(s.d), s.z, 9); s.judged = true; }
-    if (!s.judged && now - this.enterT > this.win(ENTRY)) { s.judged = true; if (!hold) { this.splats++; s.v *= 0.9; this.streak = 0; hud.combo(0); sound.splash(1); hud.say('Splash!', 'white', { dur: 0.6 }); } }
+    if (!s.judged && now - this.enterT > this.entryW) { s.judged = true; if (!hold) { this.splats++; s.v *= this.lv < 0.8 ? 0.95 : 0.9; this.streak = 0; hud.combo(0); sound.splash(1); hud.say('Splash!', 'white', { dur: 0.6 }); } }
     // the water slows you down to a paddle; the air does not
     s.v = damp(s.v, CRUISE, s.y > 0 ? 0.08 : s.v > CRUISE ? 0.48 : 1.2, dt);
     const d0 = s.d;
@@ -106,7 +113,7 @@ class Swimming extends TubStage {
     const ring = this.rings[this.next];
     if (ring && s.d >= ring.d) {
       const off = Math.abs(s.y - ring.y); this.offs.push((s.y - ring.y).toFixed(1));
-      if (off < this.win(SLACK) && d0 < ring.d + 1) {
+      if (off < this.slack && d0 < ring.d + 1) {
         ring.s = 1; ring.pop = 1; this.got++;
         s.v = Math.min(VMAX, s.v + (off < 1.7 ? 3.7 : 2.6));
         this.hit(off < 1.7 ? 2 : 1, off < 1.7 && this.streak % 3 === 1 ? ['Splendid!', 'Dead centre!', 'Lovely!'][this.next % 3] : null, { dur: 0.6 });
@@ -130,9 +137,31 @@ class Swimming extends TubStage {
   }
   entry(s, off) {
     s.judged = true;
-    const q = off < this.win(ENTRY) * 0.5 ? 2 : 1;
+    const q = off < Math.min(this.entryW * 0.5, this.win(0.09)) ? 2 : 1;
     s.v = Math.min(VMAX, s.v + (q === 2 ? 3.2 : 1.7)); this.clean++;
     this.hit(q, q === 2 ? 'Clean!' : 'Smooth', { dur: 0.55 });
+  }
+  // where letting go now would take you: up to the next leap and back to the water; gold when it goes through a ring.
+  // Shorter in the higher rounds.
+  aimLine() {
+    const s = this.me, on = this.phase === 'race' && this.ctx.stick.down && s.y < 0 && !(s.turn > 0);
+    this.dots.visible = on; let hits = 0, misses = 0;
+    if (!on) return;
+    const q = { y: s.y, vy: s.vy }, end = this.turned ? D : LEN1, dt = 1 / 60, part = this.ctx.easy ? 1 : clamp(this.at([1, 0.85, 0.6, 0.45]), 0, 1);
+    const path = []; let d = s.d, v = s.v, up = false, k = this.next;
+    for (let i = 0; i < 130 && d < end; i++) {
+      dolphin(q, false, dt, this.deep); v = damp(v, CRUISE, q.y > 0 ? 0.08 : v > CRUISE ? 0.48 : 1.2, dt); d += v * dt;
+      const r = this.rings[k]; if (r && d >= r.d) { if (Math.abs(q.y - r.y) > this.slack * 0.85) misses++; else if (r.up) hits++; k++; }
+      if (q.y > 0) up = true; else if (up) break;
+      path.push([d, q.y]);
+    }
+    const n = path.length * part;
+    for (let i = 0; i < DOTS; i++) {
+      const p = path[Math.floor(((i + 0.6) / DOTS) * n)], z = p ? 1 - 0.45 * (i / DOTS) : 0;
+      this.a3.set(p ? toX(p[0]) : 0, p ? y0 + p[1] : 0, s.z); this.b3.set(z, z, z); this.m4b.compose(this.a3, this.qI, this.b3); this.dots.setMatrixAt(i, this.m4b);
+    }
+    this.aimed = hits > 0 && !misses;
+    this.dots.instanceMatrix.needsUpdate = true; this.dots.material.color.set(this.aimed ? 0xffb300 : 0x1d4f9e);
   }
   bubbles(s, n) {
     const x = toX(s.d);
@@ -168,6 +197,7 @@ class Swimming extends TubStage {
     });
     this.ringMesh.count = this.rings.length; this.ringMesh.instanceMatrix.needsUpdate = true; this.ringMesh.instanceColor.needsUpdate = true;
     this.ringMesh.visible = P !== 'over' && P !== 'done';
+    this.aimLine();
     if (P === 'count' || P === 'race' || P === 'over') {
       const s = this.me, t = this.gone == null ? 0 : P === 'over' ? s.time : tt - this.gone;
       hud.num(P === 'count' ? '' : t.toFixed(P === 'race' ? 1 : 2), P === 'race' ? (this.turned ? 'the way home' : 'to the far wall') : '');
@@ -228,7 +258,7 @@ class Swimming extends TubStage {
 
 export default {
   id: 'swimming', name: 'Swimming', season: 'Summer', better: 'lower',
-  how: [{ g: 'hold', text: '<b>Hold</b> to dive, <b>let go</b> to leap. Go through the rings.' }, { g: 'tap', text: 'Press <b>just as you touch the water</b>, and at the wall.' }],
+  how: [{ g: 'hold', text: '<b>Hold</b> to dive, <b>let go</b> to leap: the dots show where to. Go through the rings.' }, { g: 'tap', text: 'Press <b>just as you touch the water</b>, and at the wall.' }],
   goal: 'Two lengths of the tub, dolphin style',
   models: ['bath', 'home'],
   loading: 'Running the bath…',

@@ -6,6 +6,16 @@
   whether any event wants a different thumb movement.
 - Halfpipe: the jump from silver to gold is the steepest of all twelve.
 
+## Done (v30): the first game log from a phone (rules 3)
+- Swimming was lost five times out of five in the bronze round (20.5 to 24.5 s against 19.8 s, always too low at the
+  rings): a dotted line shows where letting go would take you, gold when it goes through a ring; dives are shallower,
+  rings, entries and the wall kick more forgiving in the first rounds; marks for silver and up set for people.
+- Halfpipe, 7 jumps without a push: wider gold that lights up and can be felt, words that say what went wrong, no arrow
+  when no further trick fits (bronze and silver), the log notes why there was no push.
+- The help after lost goes did nothing in the bronze round, because `Play.at()` stopped at level 0. Fixed for all events.
+- Harder silver: javelin, curling, ski jump, speed skating (all won at the first go).
+- Still thin: one go each for most events, nothing yet from sprint and biathlon or from the gold rounds.
+
 ## Done (v29): models and sound
 - Figurines, crowd, hats and gear remodelled in Blender; every room furnished with models (partly from Tabletop Turbo).
 - Recorded effects, loops for skates, skis, sled, board, brush and water, a background recording for every room, and the

@@ -13,7 +13,7 @@ const BOUNCE = 0.92;
 // the rivals' caps at the start, best rival first: the ring each lies in
 const LAID = [
   [[5, 1], [3, 1], [1, 1]],
-  [[5, 3], [3, 3], [3, 1]],
+  [[5, 3, 1], [3, 3], [3, 1]],
   [[5, 3, 1], [3, 3, 1], [3, 3]],
   [[5, 3, 3], [3, 3, 3], [5, 1, 1]],
   [[5, 3, 3, 1], [3, 3, 3], [5, 3, 1]],
@@ -113,7 +113,7 @@ class Curling extends TableStage {
     }
   }
   throw() {
-    const s = this.cur, { hud, sound, buzz } = this.ctx, wob = this.ctx.easy ? 0 : this.at([0, 0.006, 0.012, 0.016]);
+    const s = this.cur, { hud, sound, buzz } = this.ctx, wob = this.ctx.easy ? 0 : Math.max(0, this.at([0, 0.006, 0.012, 0.016]));
     const v = speedFor(lerp(REACH[0], REACH[1], this.pull)) * (1 + (this.r() - 0.5) * 2 * wob), a = (this.aim * Math.PI) / 180;
     Object.assign(s, { held: false, live: true, thrown: true, x: REL_X, z: 0, vx: Math.cos(a) * v, vz: Math.sin(a) * v, w: 2.5 + this.r() * 2 });
     this.hits = 0; this.swept = 0; this.sweepA = 0; this.side = 0; this.lx = null;
@@ -211,7 +211,7 @@ class Curling extends TableStage {
     const aiming = P === 'aim' && this.on && this.ready && this.pull > 0.01;
     this.dots.visible = aiming; this.stopRing.visible = false;
     if (aiming) {
-      const a = (this.aim * Math.PI) / 180, L = lerp(REACH[0], REACH[1], this.pull) - REL_X, part = this.ctx.easy ? 1 : this.at([1, 0.85, 0.6, 0.45]), n = Math.floor((L * part) / 3.2);
+      const a = (this.aim * Math.PI) / 180, L = lerp(REACH[0], REACH[1], this.pull) - REL_X, part = this.ctx.easy ? 1 : Math.min(1, this.at([1, 0.85, 0.6, 0.45])), n = Math.floor((L * part) / 3.2);
       for (let i = 0; i < 60; i++) { const d = 3 + ((i + ((tt * 3) % 1)) * 3.2), k = i < n - 1 ? 1 : 0; this.m4.makeScale(k, k, k); this.m4.setPosition(REL_X + Math.cos(a) * d, 0, Math.sin(a) * d); this.dots.setMatrixAt(i, this.m4); }
       this.dots.instanceMatrix.needsUpdate = true;
       if (part === 1) { this.stopRing.visible = true; this.stopRing.position.x = REL_X + Math.cos(a) * L; this.stopRing.position.z = Math.sin(a) * L; }

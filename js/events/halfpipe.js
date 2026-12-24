@@ -10,9 +10,10 @@ import { ORD, clamp, damp, ease } from '../play.js';
 const TAU = Math.PI * 2;
 const G = 48, GA = 32, AIRS = 7, DRIFT = 8.6; // gravity in toy time, in the pipe and in the air; jumps in a run; how fast it goes down the pipe
 const TRICK = 0.42;                         // seconds for one trick
-const PAR = [60, 110, 160, 230, 290];
+const PAR = [80, 110, 160, 230, 290];
 const worth = (n) => 5 + 5 * n;              // the first trick in a jump 10, then 15, 20 …
-const GOLD = [6, 5, 4.2, 3.6];              // how wide the gold is
+const GOLD = [9, 6, 4.4, 3.6];              // how wide the gold is
+const NEAR = [12, 8, 6, 6], LATE = [0.25, 0.17, 0.12, 0.12];   // before the gold, and seconds past the edge: still half a push
 const TRICKS = { left: { n: '360', a: 180 }, right: { n: '360', a: 0 }, up: { n: 'Backflip', a: 270 }, down: { n: 'Grab', a: 90 } };
 const DIRS = Object.keys(TRICKS);
 const CROUCH = { ...REST, y: -0.4, lean: 0.25, hipL: 0.55, hipR: 0.55, kneeL: 0.9, kneeR: 0.9, abL: 0.6, abR: 0.6, shL: 0.3, shR: 0.3, elL: 0.3, elR: 0.3, head: -0.1, spL: 0.25, spR: 0.25 };
@@ -26,6 +27,7 @@ class Halfpipe extends GarageStage {
     this.setMarks(this.at(PAR), this.at([14, 20, 24, 28]), (v) => `${Math.round(v)} points`, { step: 5 });
     this.total = 0; this.n = 0; this.log = []; this.place = null; this.streak = 0;
     this.s = { x: X0, q: QL, v: 0, dir: -1, E: 9, crouch: 0, held: 0, crash: 0 };
+    this.pushes = 0; this.late = this.win(this.at(LATE)); this.safe = this.lv < 0.8 || !!this.ctx.easy;
     this.a = null; this.stomp = false; this.pre = null; this.landed = 0; this.best = 0; this.want = null;
     if (!this.card) { this.card = document.createElement('div'); this.card.className = 'callout'; this.card.innerHTML = '<i></i><b><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#1f1a17" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 5.5l6.5 6.5-6.5 6.5"/></svg></b>'; }
     this.gold();
@@ -82,7 +84,7 @@ class Halfpipe extends GarageStage {
     const left = QL - s.q * s.dir;
     if (this.phase === 'ride' && !last) {
       const near = down && left < this.goldW;
-      if (near && !this.near) sound.blipAt(1100, 0.05);
+      if (near && !this.near) { sound.blipAt(1100, 0.05); this.ctx.buzz('tap'); }
       this.near = near;
       if (left <= 0) this.takeoff(down);
     }
@@ -90,9 +92,10 @@ class Halfpipe extends GarageStage {
   // off the edge: how high depends on when the finger let go
   takeoff(down) {
     const s = this.s, { sound } = this.ctx, side = s.dir, l = s.let;
-    this.n++;
+    this.n++; this.near = false;
     let q = 0;
-    if (!down && l && l.up && l.held > 0.25) q = l.q <= this.goldW ? 2 : l.q <= this.goldW + 6 ? 1 : 0;
+    if (!down && l && l.up && l.held > 0.25) q = l.q <= this.goldW ? 2 : l.q <= this.goldW + this.at(NEAR) ? 1 : 0;
+    this.why = down ? 'still held' : !l ? 'never held' : l.held <= 0.25 ? 'held too short' : `let go ${(l.up ? l.q : QL * 2 - l.q).toFixed(0)} before the edge`;
     s.E = Math.max(4.5, s.E * 0.6 + 1.6 + (this.stomp ? 1.1 : 0) + (q === 2 ? 7 : q === 1 ? 3.6 : 0));
     const v = Math.sqrt(2 * GA * s.E);
     this.a = { side, t: 0, v, T: (2 * v) / GA, q, wait: down && s.held > 0.25, tricks: [], cur: null, next: null, pts: 0, rot: 0, flip: 0, grab: 0, k: 0 };
@@ -104,7 +107,8 @@ class Halfpipe extends GarageStage {
   }
   pop(q) {
     const { hud, sound, buzz } = this.ctx;
-    if (q === 2) { this.hit(2, 'Up you go!', { dur: 0.6, punch: 0.06 }); sound.clack(0, 'crunch', 1); } else if (q === 1) { sound.clack(0, 'crunch', 0.6); buzz('tick'); hud.say('Higher up!', 'white', { dur: 0.6 }); } else { this.streak = 0; hud.say(this.a.wait ? 'Let go sooner' : 'No push', 'white', { dur: 0.6 }); }
+    if (q === 2) { this.hit(2, 'Up you go!', { dur: 0.6, punch: 0.06 }); sound.clack(0, 'crunch', 1); } else if (q === 1) { sound.clack(0, 'crunch', 0.6); buzz('tick'); hud.say(this.a.wait ? 'A little sooner!' : 'A little later!', 'white', { dur: 0.7 }); } else { this.streak = 0; hud.say(this.a.wait ? 'Let go sooner' : this.why.startsWith('let go') ? 'Let go later' : 'Hold on the way down', 'white', { dur: 0.9 }); }
+    if (q) this.pushes++;
     if (this.n <= 2) hud.hint('swipe', 'Swipe where the arrow points');
   }
   // the next trick the judges want
@@ -113,9 +117,13 @@ class Halfpipe extends GarageStage {
     this.want = d;
   }
 
+  // how many tricks still fit in this jump, after the one being done
+  room() { const a = this.a; return (a.T - a.t - (a.cur ? (1 - a.cur.u) * TRICK : 0)) / TRICK; }
+  fits() { return this.room() > 0.88; }
   swipe(dir) {
     const a = this.a, { sound, buzz } = this.ctx;
     if (!a || a.next) return;
+    if (this.safe && !this.fits()) return;       // the first round and Easy: no trick starts that cannot be landed
     const good = dir === this.want;
     a.next = { dir, good, u: 0 };
     sound.blipAt(good ? 780 + 120 * a.tricks.length : 320, 0.06); buzz('tick');
@@ -127,7 +135,7 @@ class Halfpipe extends GarageStage {
     // still holding as it left the edge: a moment's grace
     if (a.wait) {
       const up = evs.find((e) => e.k === 'up');
-      if (up || a.t > this.win(0.12)) {
+      if (up || a.t > this.late) {
         const q = up ? 1 : 0;
         if (q) { const y = a.v * a.t - 0.5 * GA * a.t * a.t; s.E += 4; const v = Math.sqrt(2 * GA * s.E); a.t = (v - Math.sqrt(Math.max(0, v * v - 2 * GA * y))) / GA; a.v = v; a.T = (2 * v) / GA; }
         a.q2 = q; this.pop(q); a.wait = false;
@@ -152,7 +160,7 @@ class Halfpipe extends GarageStage {
     const a = this.a, s = this.s, { hud, sound, buzz } = this.ctx, now = this.ctx.time();
     s.q = a.side * QL; s.dir = -a.side; s.held = 0; s.let = null; this.a = null; this.landed = now; this.t = 0;
     const u = a.cur ? a.cur.u : 1;
-    this.jot(`jump: ${['no push', 'ok', 'gold'][a.q2 ?? a.q]}, ${a.T.toFixed(1)} s in the air, tricks ${a.tricks.map((x) => (x.good ? 'g' : 'w')).join('') || '-'}${u < 0.82 ? ' and fell' : a.cur ? ' and just landed' : ''}, ${a.pts}`);
+    this.jot(`jump: ${['no push', 'ok', 'gold'][a.q2 ?? a.q]} (${this.why}), ${a.T.toFixed(1)} s in the air, tricks ${a.tricks.map((x) => (x.good ? 'g' : 'w')).join('') || '-'}${u < 0.82 ? ' and fell' : a.cur ? ' and just landed' : ''}, ${a.pts}`);
     if (u < 0.82) {
       s.crash = 1; s.spin = 0; this.log.push(0);
       this.miss('Wipe-out!', { big: true, dur: 0.9, shake: 1.6, sub: a.pts ? `${a.pts} points gone` : '' }); sound.land('crunch', 1.2); sound.clack(0);
@@ -166,7 +174,7 @@ class Halfpipe extends GarageStage {
       sound.clack(0, 'crunch', 0.9); buzz('good'); hud.bump(); this.burst(10, 9);
       this.chase(this.total);
     }
-    if (this.n > 2) hud.hint(''); else hud.hint('release', '<b>Hold</b>, then let go on the gold');
+    if (this.n > 2 && this.pushes) hud.hint(''); else hud.hint('release', '<b>Hold</b>, then let go on the gold');
     this.dots();
   }
   burst(n, v) { const p = surf(this.s.q); this.particles.emit(this.s.x, p.y + 1, p.z * 0.97, { n, spread: v, up: v * 0.7, color: 0xffffff, size: 0.8, life: 0.55, alpha: 0.8, grav: 26 }); }
@@ -189,19 +197,20 @@ class Halfpipe extends GarageStage {
     if (P !== 'attract' && s) this.poseMe(tt, dt);
     if (P !== 'attract' && P !== 'ready' && P !== 'done') hud.num(String(this.total + 0), a && a.pts ? `+${a.pts}` : P === 'over' ? '' : `jump ${Math.min(AIRS, this.n + (a ? 0 : 1))} of ${AIRS}`);
     if (P === 'over' && this.t > 1.6) this.done(this.total, this.best ? `Best jump: ${this.best}` : 'No trick landed');
-    // the arrow: turns with the trick wanted, the ring round it is the air left
+    // the arrow: turns with the trick wanted, the ring round it is the air left. In the first two rounds it goes away when
+    // no other trick fits; later that is for the player to judge
     if (this.card) {
-      const c = this.card, on = !!a && !(a.next) && P === 'ride', left = a ? (a.T - a.t - (a.cur ? (1 - a.cur.u) * TRICK : 0)) / TRICK : 0;
+      const c = this.card, tells = this.safe || this.lv < 1.5, on = !!a && !(a.next) && P === 'ride' && (!tells || this.fits());
       this.flash = Math.max(0, (this.flash || 0) - dt * 5);
       c.classList.toggle('on', on);
       if (on) {
         c.style.setProperty('--a', `${TRICKS[this.want].a}deg`); c.style.setProperty('--p', clamp((a.T - a.t) / a.T, 0, 1).toFixed(3));
-        // does another one still fit? For the first rounds the colour tells
-        c.classList.toggle('no', (this.lv < 1.5 || this.ctx.easy) && left < 1.02);
       }
     }
     if (a?.pop) { a.pop.t += dt; const y = H + a.v * a.t - 0.5 * GA * a.t * a.t; hud.tag('pt', a.pop.t < 0.55 ? a.pop.text : null, s.x, y + 13 + a.pop.t * 6, a.side * (ZL - 5), a.pop.good ? 'gold' : ''); } else hud.tag('pt', null);
     sound.setLoop('hiss', !a && P === 'ride' && s.crash <= 0 ? clamp(s.v / 220, 0, 0.35) : 0, 900 + (s?.v || 0) * 30); sound.setLoop('wind', a ? 0.3 : 0, 800);
+    // the gold lights up while you are on it with the finger down
+    this.glow = damp(this.glow ?? 0.35, P === 'ride' && !a && this.near ? 2.2 : 0.35, 22, Math.max(real, 1e-3)); this.goldM.material.emissiveIntensity = this.glow;
     hud.rush(0);
     this.camera(real, tt);
   }

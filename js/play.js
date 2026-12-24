@@ -15,8 +15,9 @@ export class Play {
   }
 
   get lv() { return this.ctx.lv; }
-  // a number that goes with the difficulty, from a list for lv 0, 1, 2, 3 …
-  at(P) { const k = clamp(this.lv, 0, P.length - 1), i = Math.floor(k); return lerp(P[i], P[Math.min(P.length - 1, i + 1)], k - i); }
+  // a number that goes with the difficulty, from a list for lv 0, 1, 2, 3 …; after lost goes lv drops below 0, and the
+  // number goes on in the same direction
+  at(P) { const k = Math.min(this.lv, P.length - 1), i = Math.max(0, Math.floor(k)); return lerp(P[i], P[Math.min(P.length - 1, i + 1)], k - i); }
   // a timing window: wider with the Easy helper on
   win(w) { return this.ctx.easy ? w * 1.7 : w; }
   to(phase) { this.phase = phase; this.t = 0; }

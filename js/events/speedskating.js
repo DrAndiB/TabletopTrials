@@ -7,7 +7,7 @@ import { POSES, REST, blendPose } from '../figurine.js';
 import { ORD, clamp, damp, lerp } from '../play.js';
 
 const LAPS = 3, V = 36, RIN = R0 + 1.9, ROUT = R0 + 4 * LANE - 1.6;
-const PAR = [27.8, 26.5, 25.7, 25.1, 24.8];
+const PAR = [27.8, 26.1, 25.5, 25.1, 24.8];
 const LONG = 4.6, WIDE = 3.5;               // how much room a skater takes, along and across
 const DRAFT = [3.8, 17], SIDE = 2.9;        // behind somebody: how close, how far off their line
 const GRID = [[23.4, 5], [31.8, 4], [35, -1.5]], MY_GRID = [27.6, -3];
