@@ -152,6 +152,7 @@ html:not(.can-touch) .touch-only, html:not(.in-app) .app-only, .in-app #btn-fs {
 .lad img { width: 26px; height: 17px; object-fit: cover; border-radius: 3px; border: 1px solid var(--ink); }
 .lad b { font: 800 13px/1 var(--body); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lad.me { background: var(--yellow); z-index: 1; }
+.lad.turn::before { content: ''; position: absolute; left: -15px; top: 4px; border: 7px solid transparent; border-left: 10px solid var(--yellow); border-right: 0; filter: drop-shadow(0 0 1.5px var(--ink)) drop-shadow(0 0 1px var(--ink)); }
 .lad.me.up { animation: up .5s; }
 @keyframes up { 30% { background: #7be495; box-shadow: 0 0 0 5px rgba(123, 228, 149, .7); } }
 #say { position: absolute; left: 0; right: 0; top: 25%; height: 0; }

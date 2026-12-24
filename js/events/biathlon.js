@@ -1,14 +1,14 @@
-// Biathlon: two laps round the coffee table, five shots at the end of each. Holding drives the pulse up, letting go
+// Biathlon: three laps round the coffee table, five shots at the end of the first two, then a last lap to the finish. Holding drives the pulse up, letting go
 // brings it down; with the pulse in the green you fly, over the top you run out of breath. The sight sways with the
 // pulse, so ease off before the range, and tap as it crosses the cap. Every miss is a turn on the penalty loop.
 import * as THREE from '../../vendor/three.bundle.js';
-import { LoungeStage, LAP, LINE, CAP, SHOTS, PEN, PEN_IN, EXIT, trackAt, skiAt, penAt, penLength } from '../stages/biathlon.js';
+import { LoungeStage, LAP, RANGES, LINE, CAP, SHOTS, PEN, PEN_IN, EXIT, trackAt, skiAt, penAt, penLength } from '../stages/biathlon.js';
 import { POSES, REST, blendPose } from '../figurine.js';
 import { ORD, clamp, damp, lerp } from '../play.js';
 import { rng } from '../util.js';
 
-const PAR = [43, 40, 38.4, 37.2, 36.4];
-const FIN = 2 * LAP + LINE;                       // where the race ends
+const PAR = [56.5, 53.4, 52.2, 50.9, 49.9];
+const LAPS = RANGES + 1, FIN = LAPS * LAP + LINE;  // where the race ends
 const MID = 0.68, ZONE = [0.32, 0.27, 0.23, 0.2]; // the good part of the pulse: its middle, how wide
 const KIND = { flat: 1, stadium: 1, runout: 1, curve: 1, top: 0.95, climb: 0.7, descent: 1.35, pen: 0.9 };
 const TAU = Math.PI * 2;
@@ -37,7 +37,7 @@ class Biathlon extends LoungeStage {
       sk.s = this.startS(sk); sk.st = 'ski'; sk.v = 0; sk.d = 0; sk.n = 0; sk.lap = 0; sk.time = null; sk.shots = [];
       if (!sk.me) this.plan(sk); this.stand(sk);
     }
-    this.p = 0.3; this.pv = 0; this.flow = 0; this.blown = false; this.hits = 0; this.k = 0; this.push = 0; this.owe = 0; this.lastPlace = null; this.early = false; this.said = 0; this.beat = 0; this.aim = null; this.visits = 0; this.streak = 0; this.blows = 0; this.greenT = 0; this.skiT = 0;
+    this.p = 0.3; this.pv = 0; this.flow = 0; this.blown = false; this.hits = 0; this.k = 0; this.push = 0; this.owe = 0; this.lastPlace = null; this.early = false; this.said = 0; this.beat = 0; this.aim = null; this.visits = 0; this.streak = 0; this.blows = 0; this.greenT = 0; this.skiT = 0; this.bell = false;
     this.cut();
   }
   start() { this.beginCount(); }
@@ -48,7 +48,7 @@ class Biathlon extends LoungeStage {
     // how long the way takes at an even effort, a point every 4 units
     const s0 = sk.s, N = Math.ceil((FIN + 40 - s0) / 4), tab = new Float32Array(N + 1);
     for (let k = 1; k <= N; k++) {
-      const s = s0 + k * 4 - 2, u = s % LAP, near = Math.abs(u - sk.mat), off = Math.min(1, (0.25 + (s - s0) / 60));
+      const s = s0 + k * 4 - 2, u = s % LAP, near = s < RANGES * LAP ? Math.abs(u - sk.mat) : 99, off = Math.min(1, (0.25 + (s - s0) / 60));
       tab[k] = tab[k - 1] + 4 / (50 * KIND[trackAt(u).kind] * clamp(near / 26, 0.3, 1) * off);
     }
     sk.nom = (s) => { const q = clamp((s - s0) / 4, 0, N - 0.001), i = Math.floor(q); return lerp(tab[i], tab[i + 1], q - i); };
@@ -94,7 +94,7 @@ class Biathlon extends LoungeStage {
     if (this.phase === 'over') {
       me.v = damp(me.v, 0, 1.6, dt); me.s = Math.min(FIN + 60, me.s + me.v * dt); this.push = 0;
       if (this.t > 1.8) this.jot(`in the green ${Math.round((100 * this.greenT) / Math.max(0.1, this.skiT))}%, out of breath ${this.blows} times, ranges ${this.visits}`);
-      if (this.t > 1.8) this.done(this.time, `${this.hits} of ${2 * SHOTS} caps`);
+      if (this.t > 1.8) this.done(this.time, `${this.hits} of ${RANGES * SHOTS} caps`);
       return;
     }
     if (me.st === 'shoot') return this.shoot(dt, evs, now);
@@ -110,13 +110,14 @@ class Biathlon extends LoungeStage {
       me.d += me.v * dt;
       if (me.d >= penLength(me.n)) { me.st = 'ski'; me.lap++; me.s = me.lap * LAP + EXIT; this.owe = 0; }
     } else {
-      const mat = me.lap * LAP + me.mat, left = this.visits === me.lap + 1 ? 1e9 : mat - me.s;
+      const mat = me.lap * LAP + me.mat, left = me.lap >= RANGES || this.visits === me.lap + 1 ? 1e9 : mat - me.s;
       if (left < 30) me.v = Math.min(me.v, Math.sqrt(2 * 95 * Math.max(0, left)) + 3);
       if (left < 125 && left > 20 && this.said !== me.lap + 1) { this.said = me.lap + 1; hud.say('Range ahead', 'white', { dur: 1 }); if (this.p > 0.4) hud.hint('release', '<b>Let go</b>: a calm pulse shoots better'); }
       me.s += me.v * dt;
       if (left <= 0.4) { me.s = mat; this.range(now); return; }
       if (this.owe && me.s >= me.lap * LAP + PEN_IN) { me.st = 'pen'; me.d = 0; me.n = this.owe; }
       else if (Math.floor(me.s / LAP) > me.lap) me.lap = Math.floor(me.s / LAP);
+      if (!this.bell && me.s >= RANGES * LAP + LINE - 12) { this.bell = true; hud.say('Last lap!', 'gold', { big: true, dur: 1.2, sub: ORD[this.lastPlace ?? 0] }); sound.bell(); buzz('go'); hud.hint(''); }
       if (me.s >= FIN) this.finish(now);
     }
     void buzz; void sound;
@@ -206,7 +207,7 @@ class Biathlon extends LoungeStage {
     }
     if (live) {
       const t = tt - this.gone;
-      hud.num(P === 'over' ? this.time.toFixed(1) : t.toFixed(1), P === 'over' ? '' : me.st === 'pen' ? 'penalty loop' : me.st === 'shoot' ? '' : me.s > LAP + EXIT && this.visits === 2 ? 'to the finish!' : `lap ${Math.min(2, me.lap + 1)} of 2`);
+      hud.num(P === 'over' ? this.time.toFixed(1) : t.toFixed(1), P === 'over' ? '' : me.st === 'pen' ? 'penalty loop' : me.st === 'shoot' ? '' : this.bell ? 'last lap' : `lap ${Math.min(LAPS, me.lap + 1)} of ${LAPS}`);
       const prog = (sk) => (sk.st === 'pen' && sk.me ? sk.lap * LAP + PEN_IN + (sk.d / penLength(sk.n)) * 62 : sk.s);
       const rows = this.skiers.map((sk) => { const end = sk.me ? this.time : t >= sk.c.value ? sk.c.value : null, fin = sk.me ? P === 'over' : end != null; return { c: sk.c, me: sk.me, s: fin ? 1e6 - end : prog(sk), text: fin ? end.toFixed(1) : null }; }).sort((a, b) => b.s - a.s);
       hud.ladder(rows.map((r, k) => ({ c: r.c, text: r.text || ORD[k] })));
@@ -270,7 +271,7 @@ class Biathlon extends LoungeStage {
 export default {
   id: 'biathlon', name: 'Biathlon', season: 'Winter', better: 'lower',
   how: [{ g: 'hold', text: '<b>Hold</b> and let go to keep the pulse in the green.' }, { g: 'tap', text: 'At the range, <b>tap</b> as the sight crosses the cap. A calm pulse helps.' }],
-  goal: 'Two laps, ten caps to hit',
+  goal: 'Three laps, ten caps to hit',
   models: ['living', 'xmas'],
   loading: 'Fluffing up the cotton wool…',
   create: (ctx) => new Biathlon(ctx),

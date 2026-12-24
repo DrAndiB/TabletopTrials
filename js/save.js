@@ -5,6 +5,9 @@ const BLANK = {
   easy: false, music: true, quality: 'auto', orient: 'auto',
   party: [{ code: 'LU', easy: false }, { code: 'DE', easy: true }], partyN: 3,
 };
+// events whose results cannot be compared with those of an earlier version (a longer race, another way to count): the
+// number goes up, and the old records go
+const FORM = { biathlon: 2, curling: 2 };
 let data = null;
 export function save() {
   if (!data) {
@@ -17,6 +20,7 @@ export function save() {
       if (!data.code) data.code = old?.teams?.[0]?.code || 'LU';
     } catch (e) { /* no storage: play without */ }
     data.code = data.code || 'LU';
+    for (const id of Object.keys(FORM)) if (data.best[id] && data.best[id].form !== FORM[id]) delete data.best[id];
   }
   return data;
 }
@@ -27,7 +31,7 @@ export const coinCount = () => Object.values(save().coins).reduce((a, b) => a + 
 export function offerBest(def, value, text) {
   const b = save().best, cur = b[def.id];
   if (cur && !(def.better === 'lower' ? value < cur.value - 1e-9 : value > cur.value + 1e-9)) return false;
-  b[def.id] = { value, text };
+  b[def.id] = { value, text, ...(FORM[def.id] ? { form: FORM[def.id] } : {}) };
   store();
   return !!cur;
 }

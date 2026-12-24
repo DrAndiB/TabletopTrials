@@ -47,12 +47,13 @@ export class Hud {
   }
   // the big number jumps when something is added to it
   bump() { this.numEl.classList.remove('bump'); void this.numEl.offsetWidth; this.numEl.classList.add('bump'); }
-  // rows: [{ c, text }] in order, first on top
-  ladder(rows) {
+  // rows: [{ c, text }] in order, first on top; turn: the index of whoever is throwing now, if they take turns
+  ladder(rows, turn = null) {
     rows.forEach((x, k) => {
       const r = this.rows.get(x.c.index);
       if (!r) return;
       if (r.text !== x.text) { r.b.textContent = x.text; r.text = x.text; }
+      r.d.classList.toggle('turn', x.c.index === turn);
       if (r.k !== k) {
         r.d.style.transform = `translateY(${k * 100}%)`;
         if (r.k != null && x.c.human && k < r.k) { r.d.classList.remove('up'); void r.d.offsetWidth; r.d.classList.add('up'); }

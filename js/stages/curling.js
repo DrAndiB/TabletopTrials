@@ -41,17 +41,18 @@ export class TableStage extends Play {
       const brush = K.M.place('gear/toothbrush', 0, 0, 0, { color: c.paint.shirt });
       // the team's caps: painted in the shirt colour, the flag on top
       const top = new THREE.MeshPhysicalMaterial({ map: K.TX.toTexture(flagCanvas(c.code, 128), { wrap: false }), roughness: 0.35, clearcoat: 0.6 });
-      const home = { x: 40 + i * 9, z: -21 - (i % 2) * 3 };
+      const home = { x: 40 + i * 9, z: -22 - (i % 2) * 3 };
       fig.root.position.set(home.x, 0, home.z);
-      this.players.push({ c, fig, brush, i, me: c.human, top, home, idle: this.r() * 10 });
+      this.players.push({ c, fig, brush, i, me: c.human, top, home, idle: this.r() * 10, twin: competitors.slice(0, i).some((o) => o.code === c.code) });
     });
     this.me = this.players.find((p) => p.me);
     closeRoom(K, [{ x: 420, z: 60, ry: -Math.PI / 2, w: 460, y: -76, window: [150, 96, 142], view: sunriseSky(8) }, { x: -300, z: 60, ry: Math.PI / 2, w: 460, y: -76 }], { h: 280, paper: this.paper });
   }
 
-  // a crown cap in the team's colour, the flag on its top; stands on y = 0
+  // a crown cap in the team's colour, the flag on its top; stands on y = 0. Two of the family with one flag: the second
+  // one's caps are black
   capMesh(p) {
-    const cap = this.ctx.kit.M.place('gear/cap', 0, 0, 0, { color: p.c.paint.shirt }), top = new THREE.Mesh(this.capTop, p.top);
+    const cap = this.ctx.kit.M.place('gear/cap', 0, 0, 0, { color: p.twin ? 0x35302c : p.c.paint.shirt }), top = new THREE.Mesh(this.capTop, p.top);
     top.receiveShadow = true; cap.add(top);
     return cap;
   }

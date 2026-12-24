@@ -214,7 +214,7 @@ BOT.biathlon = (e, c, st, sigma) => {
   }
   if (t < (st.next ?? 0)) return;
   st.next = t + 0.1 + sigma * 2.5;
-  const mat = me.lap * 866 + me.mat - me.s, calm = e.visits !== me.lap + 1 && mat > 0 && mat < 90 && me.st === 'ski';
+  const mat = me.lap * 866 + me.mat - me.s, calm = me.lap < 2 && e.visits !== me.lap + 1 && mat > 0 && mat < 90 && me.st === 'ski';
   const want = !calm && !e.blown && e.p + e.pv * (0.1 + sigma) < 0.68 + G() * sigma * 1.2;
   if (want && !c.down) c.press(); else if (!want && c.down) c.release();
 };

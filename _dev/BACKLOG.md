@@ -6,6 +6,14 @@
   whether any event wants a different thumb movement.
 - Halfpipe: the jump from silver to gold is the steepest of all twelve.
 
+## Done (v31): a last lap, and curling in rounds (rules 4)
+- Biathlon: a full last lap after the second shooting, straight past the range, with a bell. Marks up by one lap.
+- Curling: three rounds, two caps each a round, everybody throws in turn. The rivals really throw: they try a few throws
+  in their head, take the best one and stray from it by level (`ERR`). All caps on the target count when everybody has
+  thrown, then the table is cleared; the leader throws first in the next round, the last one has the last cap. About 85
+  seconds for a scripted player, 65 with a tap at every turn of the others.
+- Together: curling is one game for the whole family.
+
 ## Done (v30): the first game log from a phone (rules 3)
 - Swimming was lost five times out of five in the bronze round (20.5 to 24.5 s against 19.8 s, always too low at the
   rings): a dotted line shows where letting go would take you, gold when it goes through a ring; dives are shallower,

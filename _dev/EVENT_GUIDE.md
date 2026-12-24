@@ -6,7 +6,10 @@ the event extends the stage. Register it in `js/events/index.js`, with an icon.
 
 ## What makes a good one
 - One thumb, one idea, understood after the first try. If the card needs a third sentence, the event is too clever.
-- 12 to 30 seconds a go, and the player is always the one playing. Rivals run alongside, or are marks to beat.
+- 12 to 30 seconds a go, and the player is always the one playing. Rivals run alongside, or are marks to beat. Only in
+  curling do they take turns: their throws run faster than the player's, and a tap hurries them along.
+- `shared: true` in an event's definition: in Together the whole family plays it in one game (each competitor has `hand`
+  and `easy`), instead of one go after the other.
 - A safe way that works and a greedy way that is faster. Mistakes cost speed or points, never a long wait.
 - A miss must look like the player's fault: show the moment (gold on the floor, a ring, a line), not a meter.
 - Words on the screen are two or three at most, and never over the thing the player has to look at.

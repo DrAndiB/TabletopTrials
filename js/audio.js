@@ -462,6 +462,8 @@ export class Sound {
     this.tone(2650 * 1.5, dur, { type: 'sine', vol: 0.03, vib: 200, vibRate: 34, attack: 0.01 });
     this.noiseBurst(dur, { freq: 2600, q: 6, type: 'bandpass', vol: 0.05 });
   }
+  // the last lap: a hand bell
+  bell() { for (let k = 0; k < 6; k++) if (!this.note('glk', k % 2 ? 88 : 91, { v: 0.75, when: k * 0.12 })) this.tone(k % 2 ? 1319 : 1568, 0.35, { type: 'sine', vol: 0.07, when: k * 0.12 }); }
   // "on your marks" / "set" cue: a soft wood block
   block(high = false) { if (this.play('block', { rate: high ? 1.2 : 0.9 })) return; this.tone(high ? 1250 : 900, 0.09, { type: 'sine', vol: 0.18 }); this.noiseBurst(0.03, { freq: 2500, type: 'bandpass', q: 3, vol: 0.06 }); }
   // a wooden foot on the floor; v 0..1

@@ -40,6 +40,7 @@ const SEG = (() => {
   });
 })();
 export const LAP = SEG[SEG.length - 1].s0 + SEG[SEG.length - 1].len;
+export const RANGES = 2;              // a stop at the range at the end of each of the first laps, then one lap to the finish
 const STADIUM = SEG[SEG.length - 1];
 const PEAK = 21;               // the cushion's height
 export const SHOTS = 5;
@@ -103,10 +104,11 @@ export function penAt(d, n, lane) {
   const p = at(d), q = at(d + 0.6), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
   return { x: p[0], z: p[1], dx: l < 0.05 ? 1 : (q[0] - p[0]) / l, dz: l < 0.05 ? 0 : (q[1] - p[1]) / l, y: 0, slope: 0, kind: 'pen' };
 }
-// on the track: distance s from the start of the first lap, the skier's lane, and the mat they stop at
+// on the track: distance s from the start of the first lap, the skier's lane, and the mat they stop at; straight past
+// the range in the last lap
 export function skiAt(s, lane, mat) {
   const at = (d) => {
-    const u = ((d % LAP) + LAP) % LAP, k = rangeOffset(u) / RANGE_OFF, m = clamp(1 - Math.abs(u - mat) / 14, 0, 1), off = lane * (1 - 0.8 * k) + 12.5 * k;
+    const u = ((d % LAP) + LAP) % LAP, on = d < RANGES * LAP ? 1 : 0, k = (on * rangeOffset(u)) / RANGE_OFF, m = on * clamp(1 - Math.abs(u - mat) / 14, 0, 1), off = lane * (1 - 0.8 * k) + 12.5 * k;
     return trackAt(u, off + (21 - off) * m * m * (3 - 2 * m));
   };
   // it heads where it really goes, lane changes and all

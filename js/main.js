@@ -144,9 +144,15 @@ function partyName(k) {
   const P = S.party, n = countryByCode(P[k].code).name, same = P.slice(0, k).filter((o) => o.code === P[k].code).length;
   return same ? `${n} ${same + 1}` : n;
 }
-// whoever has already had a go runs along at their own mark; other nations fill the empty lanes
-function partyCast() {
+// whoever has already had a go runs along at their own mark; other nations fill the empty lanes. Where everybody takes
+// turns in the same game (def.shared), the whole family plays it together and nobody else
+function partyCast(def) {
   const P = S.party;
+  if (def.shared) {
+    const all = P.map((p, k) => competitor(p.code, { hat: k ? 'none' : S.hat, number: k + 1, name: partyName(k), hand: true, easy: !!p.easy }));
+    run.me = all[0]; run.rivals = all.slice(1);
+    return;
+  }
   run.fill = run.fill || nations(3, P.map((x) => x.code));
   run.me = competitor(P[run.p].code, { hat: run.p === 0 ? S.hat : 'none', number: run.p + 1, name: partyName(run.p) });
   const played = run.marks.map((m, k) => (m.dnf ? null : competitor(P[k].code, { number: k + 1, name: partyName(k), mark: m.value }))).filter(Boolean);
@@ -158,7 +164,7 @@ function card(def, ready) {
   $('#card-kicker').textContent = run.mode === 'games' ? `${gamesName(S.level)} · ${run.i + 1} of ${n}` : party ? `Event ${run.i + 1} of ${n}` : run.tier < 3 ? `${TIER_NAME[run.tier]} round` : 'Champions\' round';
   $('#card-icon').innerHTML = later ? `<img src="${flagURL(run.me.code, 200)}" alt="" style="height:64px;border:3px solid #1f1a17;border-radius:10px">` : eventIcon(def.id);
   $('#card-title').textContent = later ? run.me.name : def.name;
-  $('#card-goal').textContent = party ? (later ? `Your go at the ${def.name.toLowerCase()}` : `${run.me.name} first`) : def.goal;
+  $('#card-goal').textContent = party && def.shared ? 'Everybody throws in turn: pass the phone round' : party ? (later ? `Your go at the ${def.name.toLowerCase()}` : `${run.me.name} first`) : def.goal;
   $('#card-how').innerHTML = def.how.map((h) => `<div class="how"><span class="ph-g g-${h.g}"><i></i><i></i></span><span>${h.text}</span></div>`).join('');
   const top = ready && !party && [...game.ev.ctx.rivals].sort((a, b) => (a.value != null && b.value != null && a.value !== b.value ? (a.value - b.value) * (def.better === 'lower' ? 1 : -1) : (b.skill || 0) - (a.skill || 0)))[0];
   $('#card-rival').innerHTML = top ? `<img src="${top.flag}" alt="">The one to beat: ${top.name}` : '&nbsp;';
@@ -169,7 +175,7 @@ async function loadEvent() {
   if (busy) return;
   busy = true;
   const mine = run, def = eventById(run.events[run.i]);
-  if (run.mode === 'party') partyCast();
+  if (run.mode === 'party') partyCast(def);
   if (run.mode === 'games') for (const c of run.rivals) c.skill = c.base + (c.likes === def.season ? 1.1 : 0);
   cardReady = false; run.nth = 0;
   $('#confetti').innerHTML = '';
@@ -318,7 +324,8 @@ async function podium() {
 // ---------- together ----------
 function partyResult() {
   const { def, mine } = run.last, n = S.party.length;
-  run.marks.push({ value: mine.dnf ? null : mine.value, text: mine.text, dnf: mine.dnf });
+  if (def.shared) run.marks = S.party.map((_, k) => { const r = run.last.rows.find((x) => x.c.number === k + 1); return { value: r.value, text: r.text, dnf: r.dnf }; });
+  else run.marks.push({ value: mine.dnf ? null : mine.value, text: mine.text, dnf: mine.dnf });
   $('#res-coin').innerHTML = '';
   const c = S.party.map((p, k) => ({ ...competitor(p.code), name: partyName(k), k }));
   const rows = rank(def, run.marks, c);
