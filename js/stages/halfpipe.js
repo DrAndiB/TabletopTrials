@@ -228,6 +228,9 @@ export class GarageStage extends Play {
   dispose() { for (const r of this.riders) r.fig.dispose(); }
 
   // on the workbench, paint tins for a podium, the pegboard behind
-  ceremonySpot() { return { x: 110, y: 52, z: -136, style: 'tins', gear: 'helmet', yaw: 0, pitch: 0.12, width: 50 }; }
+  ceremonySpot() {
+    for (const o of this.fairy.parts) o.visible = false;       // the string of lights would hang in front of the podium
+    return { x: 110, y: 52, z: -136, style: 'tins', gear: 'helmet', yaw: 0, pitch: 0.12, width: 46 };
+  }
 }
 

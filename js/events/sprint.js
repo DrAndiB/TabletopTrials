@@ -112,7 +112,12 @@ export class Runner extends HallStage {
 
   camera(dt, tt) {
     const ru = this.me, P = this.phase;
-    if (P === 'attract' || P === 'ready') {
+    if (P === 'attract') {
+      // the home screen: you in the middle, the others warming up beside you
+      // (on a wide screen on the left, beside the buttons)
+      const wide = this.ctx.R.camera.aspect > 1.2, yaw = Math.PI / 2 - 0.3 + Math.sin(tt * 0.2) * 0.1, o = wide ? 11 : 0;
+      this.view({ x: -5 + Math.cos(yaw) * o, y: wide ? 4.5 : 2.6, z: ru.z - Math.sin(yaw) * o, yaw, pitch: 0.1, d: wide ? 50 : 56, fov: 40 }, 0);
+    } else if (P === 'ready') {
       // from the front: four athletes warming up behind their line
       this.view({ x: 6, y: 6.2, z: 0.5, yaw: Math.PI / 2 - 0.35 + Math.sin(tt * 0.2) * 0.16, pitch: 0.12, d: 66, fov: 40 }, 0);
     } else if (P === 'over' || P === 'done') {

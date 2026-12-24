@@ -101,6 +101,7 @@
     <h2 id="card-title"></h2>
     <p id="card-goal" class="goal"></p>
     <div id="card-how"></div>
+    <p id="card-rival"></p>
     <div id="card-foot"></div>
   </div>
 </section>
@@ -129,6 +130,17 @@
 
 <div id="confetti" aria-hidden="true"></div>
 <div id="boot"><div class="boot-fig"></div><p>Tidying the playroom…</p></div>
+<script>
+// a file that did not arrive would leave the loading screen up for ever
+window.__bootFailed = function (why) {
+  var b = document.getElementById('boot');
+  if (b.classList.contains('done')) return;
+  b.innerHTML = '<p>The playroom did not open.<br><small></small></p><button class="btn yellow">Try again</button>';
+  b.querySelector('small').textContent = why || 'Some of it did not load.';
+  b.querySelector('button').onclick = function () { location.reload(); };
+};
+window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') window.__bootFailed(); }, true);
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

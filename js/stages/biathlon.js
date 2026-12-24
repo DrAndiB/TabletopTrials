@@ -380,7 +380,7 @@ export class LoungeStage extends Play {
   setCaps() { for (const row of this.targets) for (const t of row) { t.flip = -1; t.cap.visible = true; t.cap.rotation.x = 0; t.cap.position.set(t.x, t.y, t.z); } }
   dispose() { for (const s of this.skiers) s.fig.dispose(); }
 
-  // on a stack of bricks in front of the penguins, the fire behind
-  ceremonySpot() { return { x: 40, y: 0, z: -100, style: 'bricks', gear: 'ski', yaw: 0.1, pitch: 0.2, width: 60 }; }
+  // on a stack of bricks inside the loop, the fire and the penguins behind
+  ceremonySpot() { return { x: 76, y: 1, z: -14, style: 'bricks', gear: 'ski', yaw: 0.25, pitch: 0.16, width: 52 }; }
 }
 

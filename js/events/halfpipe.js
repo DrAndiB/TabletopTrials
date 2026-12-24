@@ -10,7 +10,7 @@ import { ORD, clamp, damp, ease } from '../play.js';
 const TAU = Math.PI * 2;
 const G = 48, GA = 32, AIRS = 7, DRIFT = 8.6; // gravity in toy time, in the pipe and in the air; jumps in a run; how fast it goes down the pipe
 const TRICK = 0.42;                         // seconds for one trick
-const PAR = [100, 150, 220, 295, 325];
+const PAR = [75, 115, 165, 230, 290];
 const worth = (n) => 5 + 5 * n;              // the first trick in a jump 10, then 15, 20 …
 const GOLD = [6, 5, 4.2, 3.6];              // how wide the gold is
 const TRICKS = { left: { n: '360', a: 180 }, right: { n: '360', a: 0 }, up: { n: 'Backflip', a: 270 }, down: { n: 'Grab', a: 90 } };
@@ -27,7 +27,7 @@ class Halfpipe extends GarageStage {
     this.total = 0; this.n = 0; this.log = []; this.place = null; this.streak = 0;
     this.s = { x: X0, q: QL, v: 0, dir: -1, E: 9, crouch: 0, held: 0, crash: 0 };
     this.a = null; this.landed = 0; this.best = 0; this.want = null;
-    if (!this.card) { this.card = document.createElement('div'); this.card.className = 'callout'; this.card.innerHTML = '<i></i><b>➜</b>'; }
+    if (!this.card) { this.card = document.createElement('div'); this.card.className = 'callout'; this.card.innerHTML = '<i></i><b><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#1f1a17" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 5.5l6.5 6.5-6.5 6.5"/></svg></b>'; }
     this.gold();
     this.cut();
   }

@@ -17,7 +17,7 @@ export class Game {
     this.ev = null; this.def = null; this.kit = null;
     this.state = 'idle';     // idle | attract | ready | running | done
     this.time = 0; this.acc = 0; this.paused = false;
-    this.speed = 1; this.slowT = 0;
+    this.speed = 1; this.slowT = 0; this.wake = 0;
     this.clockOffset = 0;    // real seconds minus game seconds, for the timestamps of presses
     this.onEventEnd = null;  // fn({ def, results, me, rivals })
   }
@@ -27,7 +27,7 @@ export class Game {
   async load(def, me, rivals, { lv = 0, seed = 1, attract = false, easy = false } = {}) {
     this.unload();
     this.def = def;
-    this.time = 0; this.acc = 0; this.paused = false; this.speed = 1; this.slowT = 0;
+    this.time = 0; this.acc = 0; this.paused = false; this.speed = 1; this.slowT = 0; this.wake = 0;
     // the player gets the second lane, where the camera sees best
     const list = [rivals[0], me, ...rivals.slice(1)].filter(Boolean);
     this.competitors = list.map((c, i) => ({ ...c, index: i, human: c === me, flag: flagURL(c.code, 72) }));
@@ -43,7 +43,7 @@ export class Game {
   retry({ lv, seed }) {
     const x = this.ev.ctx;
     x.lv = lv; x.rand = rng(seed * 977 + 5); this.ev.r = x.rand;
-    this.time = 0; this.acc = 0; this.speed = 1; this.slowT = 0; this.R.shake = 0;
+    this.time = 0; this.acc = 0; this.speed = 1; this.slowT = 0; this.wake = 0; this.R.shake = 0;
     this.ev.to('ready');
     this.ev.reset();
     this.start();
@@ -101,9 +101,11 @@ export class Game {
     return new Promise((resolve) => { this.ceremonyEnd = () => { this.ceremonyEnd = null; this.stick.enable(false); this.caption(null); resolve(); }; });
   }
 
+  get pace() { return this.speed * (1 - 0.85 * this.wake); }
   pause(on) {
     if (this.state !== 'running') return false;
     this.paused = on;
+    if (!on) this.wake = 1;                       // time picks up speed again after a pause, over a second
     this.stick.enable(!on);
     return true;
   }
@@ -119,18 +121,20 @@ export class Game {
     if (!this.paused) {
       if (this.slowT > 0) { this.slowT -= dt; if (this.slowT <= 0) this.speed = 1; }
       this.stick.tick(dt);
-      this.acc += dt * this.speed;
+      if (this.wake > 0) this.wake = Math.max(0, this.wake - dt);
+      this.acc += dt * this.pace;
       let n = 0;
       while (this.acc >= STEP && n < 24) { this.time += STEP; this.ev.update(STEP); this.acc -= STEP; n++; }
       if (n >= 24) this.acc = 0;
     }
-    this.frame(this.paused ? 0 : dt * this.speed, this.paused ? 0 : dt);
+    this.frame(this.paused ? 0 : dt * this.pace, this.paused ? 0 : dt);
   }
 
   // dt: game seconds (slower in slow motion), real: real seconds
   frame(dt, real = dt) {
     if (!this.ev) return;
     this.ev.frame(dt, real);
+    if (this.paused) this.sound.silenceLoops();
     this.R.shake = clamp((this.R.shake || 0) * Math.exp(-7 * real), 0, 6);
     if (this.director) { this.R.shake = 0; this.R.camera.fov = 30; this.R.camera.updateProjectionMatrix(); this.director.apply(this.R, dt); }
     this.R.render();
@@ -149,7 +153,7 @@ export class Game {
   }
 
   unload() {
-    this.speed = 1; this.slowT = 0;
+    this.speed = 1; this.slowT = 0; this.wake = 0;
     this.stick.enable(false);
     this.director = null;
     this.caption(null);

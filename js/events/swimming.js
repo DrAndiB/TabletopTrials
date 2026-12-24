@@ -8,7 +8,7 @@ import { Pacer, ORD, clamp, damp, lerp } from '../play.js';
 
 const X0 = -1, WALL = L - 5.5, HOME = 5.5;             // the blocks, the far wall, the finish (middle of the body)
 const LEN1 = WALL - X0, D = LEN1 + (WALL - HOME);      // the whole way
-const PAR = [19.4, 17.2, 15.9, 15.2, 14.9];
+const PAR = [19.8, 17.6, 16.1, 15.3, 14.9];
 const CRUISE = 10, VMAX = 26;
 const UP = 72, DOWN = -100, GRAV = -92, DEEP = -(WY - FLOOR) + 4.2;
 const RING_R = 4.6, SLACK = 4.1;                       // a ring, and how far off its middle still counts

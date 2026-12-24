@@ -381,8 +381,8 @@ export class HallStage extends Play {
     const lb = [['A', 'B', 'C', 'D', 'E', 'F'], ['G', 'O', 'L', 'D', 'W', 'I'], ['N', 'R', 'U', 'S', 'H', 'Y'], ['F', 'U', 'N', 'J', 'O', 'Y']];
     [[338, 2.8, 42, 0.2], [344.5, 2.8, 43, -0.15], [341, 8.4, 42.6, 0.4], [-48, 2.8, 40, 0.3]].forEach(([x, y, z, ry], i) => {
       const m = letterBlock(lb[i], 5.6, i + 3); m.position.set(x, y, z); m.rotation.y = ry; g.add(m);
+      m.userData.crowdMember = { size: 6 };      // out of the way for the podium
     });
-    K.contact(341, 42.5, 9, 6, 0.4);
     // a robot vacuum on its rounds, along the front of the hall
     const vac = new THREE.Group();
     const body = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 3.4, 32), K.plastic(0x3a3d44, 0.4));

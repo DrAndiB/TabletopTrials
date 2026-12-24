@@ -303,6 +303,7 @@ export class FairyLights {
     this.halo = new THREE.Points(geo, new THREE.PointsMaterial({ size: halo, map: glowTexture(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85 }));
     this.halo.renderOrder = 5;
     group.add(this.halo);
+    this.parts = [wireM, im, this.halo];
     this.c = c;
   }
   // a gentle twinkle: each bulb breathes at its own pace

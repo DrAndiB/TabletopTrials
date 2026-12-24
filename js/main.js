@@ -73,7 +73,7 @@ let hatI = 0;
 function renderHat(i) {
   hatI = (i + HATS.length) % HATS.length;
   const h = HATS[hatI], open = coinCount() >= h.need;
-  $('#hat-name').innerHTML = open ? h.name : `${h.name}<br><i>at ${h.need} coins</i>`;
+  $('#hat-name').innerHTML = open ? h.name : `${h.name}<br><i>at ${h.need} coin${h.need === 1 ? '' : 's'}</i>`;
   const fig = game.state === 'attract' && game.ev?.me?.fig;
   if (fig) fig.setHat(h.id);
   if (open && S.hat !== h.id) { S.hat = h.id; store(); }
@@ -119,6 +119,8 @@ function startGames() {
   }
   store();
   const me = meAs(), rivals = nations(3, [S.code]);
+  // one rival is good at everything, one comes into their own in summer and one in winter
+  rivals.forEach((c, k) => { c.base = k ? -0.2 : 0.5; c.likes = [null, 'Summer', 'Winter'][k]; });
   run = { mode: 'games', events: order, i: 0, me, rivals, lv: gamesLv(S.level), points: new Map([me, ...rivals].map((c) => [c.code, 0])), again: 1, fails: 0 };
   loadEvent();
 }
@@ -156,6 +158,8 @@ function card(def, ready) {
   $('#card-title').textContent = later ? run.me.name : def.name;
   $('#card-goal').textContent = party ? (later ? `Your go at the ${def.name.toLowerCase()}` : `${run.me.name} first`) : def.goal;
   $('#card-how').innerHTML = def.how.map((h) => `<div class="how"><span class="ph-g g-${h.g}"><i></i><i></i></span><span>${h.text}</span></div>`).join('');
+  const top = ready && !party && [...game.ev.ctx.rivals].sort((a, b) => (a.value != null && b.value != null && a.value !== b.value ? (a.value - b.value) * (def.better === 'lower' ? 1 : -1) : (b.skill || 0) - (a.skill || 0)))[0];
+  $('#card-rival').innerHTML = top ? `<img src="${top.flag}" alt="">The one to beat: ${top.name}` : '&nbsp;';
   $('#card-foot').innerHTML = ready ? '<button class="btn big yellow" id="card-go">Go!</button>' : '<div class="dots"><i></i><i></i><i></i></div>';
 }
 let cardReady = false;
@@ -164,6 +168,7 @@ async function loadEvent() {
   busy = true;
   const mine = run, def = eventById(run.events[run.i]);
   if (run.mode === 'party') partyCast();
+  if (run.mode === 'games') for (const c of run.rivals) c.skill = c.base + (c.likes === def.season ? 1.1 : 0);
   cardReady = false;
   $('#confetti').innerHTML = '';
   hud.visible(false); sound.stopMusic(0.5);
@@ -251,7 +256,7 @@ function showResult() {
     if (mine.place < 3) { $('#res-coin').innerHTML = coin(TIERS[2 - mine.place], 'huge'); setTimeout(() => sound.slam(won), 180); }
     const total = new Map(run.points);
     for (const r of rows) total.set(r.c.code, total.get(r.c.code) + POINTS[r.place]);
-    $('#res-list').innerHTML = rows.map((r) => row(r, `<span><em>${total.get(r.c.code)}</em> <span class="pts">+${POINTS[r.place]}</span></span>`)).join('');
+    $('#res-list').innerHTML = rows.map((r) => row({ ...r, text: String(r.text).replace(' points', '') }, `<span><em>${total.get(r.c.code)}</em> <span class="pts">+${POINTS[r.place]}</span></span>`)).join('');
     const last = run.i >= run.events.length - 1;
     const list = [{ text: last ? 'The podium' : 'Next event', fn: () => { run.points = total; if (last) podium(); else { run.i++; loadEvent(); } } }];
     if (run.again > 0 && mine.place > 0) list.push({ text: 'Second try<small>one per Games</small>', fn: () => { run.again--; again(); } });
@@ -498,5 +503,5 @@ function frame(now) {
   if (test !== '1') requestAnimationFrame(frame);
 })().catch((err) => {
   console.error(err);
-  $('#boot').innerHTML = `<p>Sorry, the game could not start.<br><small>${String((err && err.message) || err)}</small></p>`;
+  window.__bootFailed(String((err && err.message) || err));
 });

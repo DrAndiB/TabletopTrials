@@ -265,6 +265,6 @@ export class RugStage extends Play {
   dispose() { for (const t of this.throwers) t.fig.dispose(); }
 
   // on the arm of the sofa, next to the plush fans
-  ceremonySpot() { return { x: 230, y: 58.5, z: -114, style: 'cushions', gear: 'sprint', yaw: 0.65, pitch: 0.14, width: 60 }; }
+  ceremonySpot() { return { x: 230, y: 58.5, z: -114, style: 'cushions', gear: 'sprint', yaw: 0.35, pitch: 0.16, width: 44 }; }
 }
 
