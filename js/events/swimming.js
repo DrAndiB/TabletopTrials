@@ -8,14 +8,15 @@ import { Pacer, ORD, clamp, damp, lerp } from '../play.js';
 
 const X0 = -1, WALL = L - 5.5, HOME = 5.5;             // the blocks, the far wall, the finish (middle of the body)
 const LEN1 = WALL - X0, D = LEN1 + (WALL - HOME);      // the whole way
-const PAR = [19.8, 18.8, 17.6, 16.2, 15.2];
+const PAR = [19.8, 19.2, 18.6, 17.5, 16];
 const CRUISE = 10, VMAX = 26;
 const UP = 72, DOWN = -100, GRAV = -92, DEEP = -(WY - FLOOR) + 4.2;
-const RING_R = 4.6, SLACK = [5.4, 4.6, 4.1, 4.1];      // a ring, and how far off its middle still counts
-const DEPTH = [-13.5, -16, -19, DEEP];                 // how deep a dive goes at most: holding too long costs less at first
+const RING_R = 4.6, SLACK = [5.4, 4.8, 4.5, 4.1];      // a ring, and how far off its middle still counts
+const DEPTH = [-13.5, -15.5, -17, DEEP];                // how deep a dive goes at most: holding too long costs less at first
+const LEAD = [0.12, 0.12, 0.1, 0.05];                  // the line is for letting go in a moment: seeing it turn gold takes time
 const DOTS = 22;                                       // the dotted line
 const RINGS = 14;
-const ENTRY = [0.24, 0.18, 0.15, 0.15];                // press this close to touching the water: a clean entry
+const ENTRY = [0.24, 0.2, 0.18, 0.15];                 // press this close to touching the water: a clean entry
 const KICK = [0.4, 0.3, 0.22, 0.22];                   // press this long before the wall, or any time while turning
 const y0 = WY - 0.4;                                   // the surface, for the middle of a body
 
@@ -104,7 +105,7 @@ class Swimming extends TubStage {
       const dtp = now - this.pressT;
       if (hold && dtp < this.entryW) this.entry(s, dtp);
     } else if (!wasUp && s.y > 0) { sound.splash(0.35); this.splash(toX(s.d), s.z, 9); s.judged = true; }
-    if (!s.judged && now - this.enterT > this.entryW) { s.judged = true; if (!hold) { this.splats++; s.v *= this.lv < 0.8 ? 0.95 : 0.9; this.streak = 0; hud.combo(0); sound.splash(1); hud.say('Splash!', 'white', { dur: 0.6 }); } }
+    if (!s.judged && now - this.enterT > this.entryW) { s.judged = true; if (!hold) { this.splats++; s.v *= this.at([0.95, 0.94, 0.93, 0.9]); this.streak = 0; hud.combo(0); sound.splash(1); hud.say('Splash!', 'white', { dur: 0.6 }); } }
     // the water slows you down to a paddle; the air does not
     s.v = damp(s.v, CRUISE, s.y > 0 ? 0.08 : s.v > CRUISE ? 0.48 : 1.2, dt);
     const d0 = s.d;
@@ -141,16 +142,16 @@ class Swimming extends TubStage {
     s.v = Math.min(VMAX, s.v + (q === 2 ? 3.2 : 1.7)); this.clean++;
     this.hit(q, q === 2 ? 'Clean!' : 'Smooth', { dur: 0.55 });
   }
-  // where letting go now would take you: up to the next leap and back to the water; gold when it goes through a ring.
+  // where letting go in a moment would take you: up to the next leap and back to the water; gold when it goes through a ring.
   // Shorter in the higher rounds.
   aimLine() {
     const s = this.me, on = this.phase === 'race' && this.ctx.stick.down && s.y < 0 && !(s.turn > 0);
     this.dots.visible = on; let hits = 0, misses = 0;
     if (!on) return;
-    const q = { y: s.y, vy: s.vy }, end = this.turned ? D : LEN1, dt = 1 / 60, part = this.ctx.easy ? 1 : clamp(this.at([1, 0.85, 0.6, 0.45]), 0, 1);
+    const q = { y: s.y, vy: s.vy }, end = this.turned ? D : LEN1, dt = 1 / 60, part = this.ctx.easy ? 1 : clamp(this.at([1, 0.9, 0.75, 0.5]), 0, 1), lead = Math.max(0, this.at(LEAD));
     const path = []; let d = s.d, v = s.v, up = false, k = this.next;
     for (let i = 0; i < 130 && d < end; i++) {
-      dolphin(q, false, dt, this.deep); v = damp(v, CRUISE, q.y > 0 ? 0.08 : v > CRUISE ? 0.48 : 1.2, dt); d += v * dt;
+      dolphin(q, i * dt < lead, dt, this.deep); v = damp(v, CRUISE, q.y > 0 ? 0.08 : v > CRUISE ? 0.48 : 1.2, dt); d += v * dt;
       const r = this.rings[k]; if (r && d >= r.d) { if (Math.abs(q.y - r.y) > this.slack * 0.85) misses++; else if (r.up) hits++; k++; }
       if (q.y > 0) up = true; else if (up) break;
       path.push([d, q.y]);

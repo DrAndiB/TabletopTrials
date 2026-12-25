@@ -6,6 +6,18 @@
   whether any event wants a different thumb movement.
 - Halfpipe: the champions' round cannot be won by waiting for the light, only by letting go a moment before it.
 
+## Done (v33): one thumb movement is one swipe, gold within reach (rules 6)
+After a log of 116 goes, 35 of 36 coins ("Generally quite ok now. Some golds are challenging").
+- Halfpipe: a swipe of ordinary length counted two to five times, so nearly every trick after the first was wrong (first
+  trick right in 85 of 123 jumps, second in 11 of 101) and many falls were not the player's. `js/stick.js` now sees one
+  swipe per movement; without lifting, the next one starts where the finger turns or after a rest. The test players used
+  to swipe just far enough for one; now they swipe as far as a thumb does.
+- Marks for silver and gold in sprint, swimming, ski jump and halfpipe set so that a player like the one in the log wins
+  gold in a quarter to half of the goes (sprint 3% before, swimming 4%). The champions' marks came down a little too.
+- Swimming: the dots show where letting go in a tenth of a second leads; rings, entries and depth kinder in silver, gold.
+- Biathlon: taps came 40 ms late on average, so the shot also counts where the sight was 45 ms before.
+- After two lost goes the rivals ease off faster (0.2 of a level a go instead of 0.12, at most 0.6 as before).
+
 ## Done (v32): fair rivals in the biathlon, curling in two rounds (rules 5)
 Asked for after 57 goes on a phone; the records start anew with it (`SINCE` in `js/save.js`), coins and hats stay.
 - Biathlon: the rivals used to make up for their misses by skiing faster than the player can. Now each has a pace of

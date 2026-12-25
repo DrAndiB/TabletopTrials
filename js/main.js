@@ -193,8 +193,8 @@ async function loadEvent() {
   cardReady = true;
   card(def, true);
 }
-// after a few lost goes at the same round the rivals quietly ease off a little
-const levelNow = () => Math.max(-0.4, run.lv - Math.min(0.6, Math.max(0, run.fails - 1) * 0.12));
+// after two lost goes at the same round the rivals quietly ease off, a little more every time
+const levelNow = () => Math.max(-0.4, run.lv - Math.min(0.6, Math.max(0, run.fails - 1) * 0.2));
 function go() {
   if (screen !== 'card' || !cardReady) return;
   sound.ensure(); sound.click();

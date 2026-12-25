@@ -10,9 +10,10 @@ import { POSES, REST, blendPose } from '../figurine.js';
 import { ORD, clamp, damp, lerp } from '../play.js';
 import { rng } from '../util.js';
 
-const RIDE = [57.5, 61.4, 61.8, 62.7, 63.4];         // the best rival's speed on the flat (yours in the green: 54, at full speed 66)
-const MISS = [0.34, 0.22, 0.17, 0.12, 0.09];       // how often the rivals miss
+const RIDE = [57.5, 61.4, 61.8, 62.3, 63.2];         // the best rival's speed on the flat (yours in the green: 54, at full speed 66)
+const MISS = [0.34, 0.22, 0.17, 0.14, 0.1];        // how often the rivals miss
 const AIMING = [4.6, 4.2, 3.9, 3.6, 3.4];          // and how long they take for five shots, up to 0.8 s more
+const SEEN = 0.045;                                // the picture a finger answers is this old: the shot counts where the sight was then, if that is better
 const CALM = 150, REST_TO = 0.33;                  // so long before the mat the green moves down, to a pulse of 120
 const LAPS = RANGES + 1, FIN = LAPS * LAP + LINE;  // where the race ends
 const MID = 0.68, ZONE = [0.32, 0.27, 0.23, 0.2]; // the good part of the pulse: its middle, how wide
@@ -186,7 +187,7 @@ class Biathlon extends LoungeStage {
     }
     const tap = evs.find((e) => e.k === 'down');
     if (!tap || now < a.ready) return;
-    const [x, y] = this.sway(tap.t), hit = Math.hypot(x, y) < 1.08 * (this.ctx.easy ? 1.25 : 1), c = this.targets[me.i][this.k];
+    const [x, y] = [tap.t, tap.t - SEEN].map((u) => this.sway(u)).sort((p, q) => Math.hypot(...p) - Math.hypot(...q))[0], hit = Math.hypot(x, y) < 1.08 * (this.ctx.easy ? 1.25 : 1), c = this.targets[me.i][this.k];
     me.shots.push(hit); this.k++; me.kick = 1; this.shotAt.push(Math.hypot(x, y).toFixed(1));
     const off = this.timing(tap.t); this.tapped.push(off);
     if (this.k === SHOTS) this.jot(`range ${this.visits}: ${me.shots.filter(Boolean).length} of ${SHOTS}, off by ${this.shotAt.join(' ')} caps, tapped ${this.tapped.map((v) => `${v > 0 ? '+' : ''}${Math.round(v * 1000)}`).join(' ')} ms, pulse ${Math.round(85 + 105 * this.rangeP)}, ${(now - this.rangeT).toFixed(1)} s`);

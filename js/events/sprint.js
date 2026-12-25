@@ -7,7 +7,7 @@ import { Pacer, ORD, clamp, damp } from '../play.js';
 
 const STEP = 5.7;                       // cm between footfalls
 const V0 = 14, VMAX = 37.5;             // out of the blocks; flat out
-const PAR = [12.4, 11.0, 10.25, 9.9, 9.7];
+const PAR = [12.4, 11.5, 11.05, 10.55, 10.2];
 const PERFECT = 0.048, GOOD = 0.105;    // seconds either side of the footfall
 const FIRST = 10;
 

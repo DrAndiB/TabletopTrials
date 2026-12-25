@@ -11,7 +11,8 @@
 import { clamp } from './util.js';
 
 const clock = () => performance.now() / 1000;
-const SWIPE = 38;
+const SWIPE = 38, REST = 0.1;     // so far is a swipe; so long without moving, and the next one may go the same way
+const WAY = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 const KEYS = {
   Space: 0, Enter: 0, KeyW: 0, ArrowUp: 0, KeyS: 0, ArrowDown: 0,
   ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1,
@@ -60,7 +61,7 @@ export class Stick {
   // ---- fingers and the mouse
   press(id, x, y, t = clock()) {
     const side = x < window.innerWidth / 2 ? -1 : 1;
-    const p = { id, x0: x, y0: y, x, y, t0: t, lx: x, ly: y, lt: t, vx: 0, vy: 0, side, sx: x, sy: y, fx: x, fy: y };
+    const p = { id, x0: x, y0: y, x, y, t0: t, lx: x, ly: y, lt: t, vx: 0, vy: 0, side, sx: x, sy: y, fx: x, fy: y, way: null };
     this.ptrs.set(id, p);
     if (this.main == null) { this.main = id; this.t0 = t; }
     this.lastSide = side;
@@ -70,14 +71,20 @@ export class Stick {
   move(id, x, y, t = clock()) {
     const p = this.ptrs.get(id);
     if (!p) return;
-    const u = this.unit, dt = Math.max(1e-3, t - p.lt);
+    const u = this.unit, dt = Math.max(1e-3, t - p.lt), mx = x - p.lx, my = y - p.ly;
     p.vx += (((x - p.lx) * u) / dt - p.vx) * 0.5; p.vy += (((y - p.ly) * u) / dt - p.vy) * 0.5;
     p.x = x; p.y = y; p.lx = x; p.ly = y; p.lt = t;
-    // a swipe: this far from where the last one ended, so a finger can go on swiping without lifting
+    // a swipe: this far from where the finger set off. However long the movement is, it is one swipe; without lifting, the
+    // next one starts where the finger turns, or after a moment's rest
+    if (p.way) {
+      const [wx, wy] = WAY[p.way], on = mx * wx + my * wy, off = Math.abs(mx * wy) + Math.abs(my * wx);
+      if (dt > REST) { p.way = null; p.sx = x - mx; p.sy = y - my; } else if (on >= off) { p.sx = x; p.sy = y; }
+    }
     const sx = (x - p.sx) * u, sy = (y - p.sy) * u;
     if (Math.hypot(sx, sy) > SWIPE) {
-      this.push({ k: 'swipe', dir: Math.abs(sx) > Math.abs(sy) ? (sx > 0 ? 'right' : 'left') : sy > 0 ? 'down' : 'up', t });
-      p.sx = x; p.sy = y;
+      const dir = Math.abs(sx) > Math.abs(sy) ? (sx > 0 ? 'right' : 'left') : sy > 0 ? 'down' : 'up';
+      if (dir !== p.way) this.push({ k: 'swipe', dir, t });
+      p.way = dir; p.sx = x; p.sy = y;
     }
     // the steering anchor follows a finger that has gone past full lock: turning back answers at once
     const R = this.range / u;
@@ -120,7 +127,7 @@ export class Stick {
   }
   // the drag starts again from where the finger is now
   anchor() {
-    for (const p of this.ptrs.values()) { p.x0 = p.x; p.y0 = p.y; p.fx = p.x; p.fy = p.y; p.sx = p.x; p.sy = p.y; }
+    for (const p of this.ptrs.values()) { p.x0 = p.x; p.y0 = p.y; p.fx = p.x; p.fy = p.y; p.sx = p.x; p.sy = p.y; p.way = null; }
     this.sync();
   }
   tick(dt) {

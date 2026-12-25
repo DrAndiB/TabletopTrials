@@ -10,11 +10,11 @@ import { ORD, clamp, damp, ease } from '../play.js';
 const TAU = Math.PI * 2;
 const G = 48, GA = 32, AIRS = 7, DRIFT = 8.6; // gravity in toy time, in the pipe and in the air; jumps in a run; how fast it goes down the pipe
 const TRICK = 0.42;                         // seconds for one trick
-const PAR = [80, 115, 155, 230, 290];
+const PAR = [80, 115, 145, 190, 260];
 const worth = (n) => 5 + 5 * n;              // the first trick in a jump 10, then 15, 20 …
 const GOLD = [9, 6, 4.4, 3.6];              // how wide the gold is
 const NEAR = [12, 8, 6, 6], LATE = [0.36, 0.24, 0.15, 0.12];   // before the gold, and seconds past the edge: still half a push
-const LEAD = [0.3, 0.26, 0.21, 0.06];       // seconds the gold lights up before the middle of it
+const LEAD = [0.3, 0.26, 0.21, 0.12];       // seconds the gold lights up before the middle of it
 const TRICKS = { left: { n: '360', a: 180 }, right: { n: '360', a: 0 }, up: { n: 'Backflip', a: 270 }, down: { n: 'Grab', a: 90 } };
 const DIRS = Object.keys(TRICKS), HINT = '<b>Hold</b>. Let go when the gold lights up';
 const CROUCH = { ...REST, y: -0.4, lean: 0.25, hipL: 0.55, hipR: 0.55, kneeL: 0.9, kneeR: 0.9, abL: 0.6, abR: 0.6, shL: 0.3, shR: 0.3, elL: 0.3, elR: 0.3, head: -0.1, spL: 0.25, spR: 0.25 };
@@ -206,7 +206,7 @@ class Halfpipe extends GarageStage {
     // the arrow: turns with the trick wanted, the ring round it is the air left. It goes away when no other trick
     // fits; in the champions' round that is for the player to judge
     if (this.card) {
-      const c = this.card, tells = this.safe || this.lv < 2.3, on = !!a && !(a.next) && P === 'ride' && (!tells || this.fits());
+      const c = this.card, tells = this.safe || this.lv < 2.7, on = !!a && !(a.next) && P === 'ride' && (!tells || this.fits());
       this.flash = Math.max(0, (this.flash || 0) - dt * 5);
       c.classList.toggle('on', on);
       if (on) {

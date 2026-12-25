@@ -199,7 +199,7 @@ BOT.halfpipe = (e, c, st, sigma) => {
   if (left < 0.05 + G() * sigma * 1.2) { st.at = 1e9; return; }
   const wrong = Math.random() < sigma * 0.8, d = wrong ? 'left' : e.want, V = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[d], u = innerWidth / 360 * 46;
   const x = innerWidth / 2, y = innerHeight * 0.75; st.sw = 1; c.press(x, y);
-  c.later(0.05, () => c.move(x + V[0] * u, y + V[1] * u)); c.later(0.09, () => { c.release(); st.sw = 0; });
+  for (const [at, far] of [[0.02, 0.4], [0.04, 1], [0.055, 1.8], [0.07, 2.6], [0.085, 3]]) c.later(at, () => c.move(x + V[0] * u * far, y + V[1] * u * far)); c.later(0.1, () => { c.release(); st.sw = 0; });      // as long as a real thumb's
 };
 BOT.biathlon = (e, c, st, sigma) => {
   startTap(e, c, st, sigma);
@@ -251,11 +251,11 @@ BOT.halfpipeH = (e, c, st, sigma) => {
   }
   const a = e.a;
   if (c.down && !st.sw && !st.saw) c.release();
-  if (a.next || a.wait || st.sw || (e.fits && (e.safe || e.lv < 2.3) && !e.fits())) return;
+  if (a.next || a.wait || st.sw || (e.fits && (e.safe || e.lv < 2.7) && !e.fits())) return;
   if (st.w !== e.want + a.k + a.tricks.length) { st.w = e.want + a.k + a.tricks.length; st.at = t + 0.38 + Math.abs(G()) * sigma * 2; }
   if (t < st.at) return;
   const V = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[e.want], u = innerWidth / 360 * 46, x = innerWidth / 2, y = innerHeight * 0.75; st.sw = 1; c.press(x, y);
-  c.later(0.05, () => c.move(x + V[0] * u, y + V[1] * u)); c.later(0.09, () => { c.release(); st.sw = 0; });
+  for (const [at, far] of [[0.02, 0.4], [0.04, 1], [0.055, 1.8], [0.07, 2.6], [0.085, 3]]) c.later(at, () => c.move(x + V[0] * u * far, y + V[1] * u * far)); c.later(0.1, () => { c.release(); st.sw = 0; });      // as long as a real thumb's
 };
 window.HUMAN = (on = true) => { for (const k of ['swimming', 'halfpipe']) { BOT[k + 'S'] ??= BOT[k]; BOT[k] = on ? BOT[k + 'H'] : BOT[k + 'S']; } };
 

@@ -7,7 +7,7 @@ import * as P from './skijump-physics.js';
 import { POSES, blendPose } from '../figurine.js';
 import { clamp, damp, lerp } from '../play.js';
 
-const JUMPS = 2, PAR = [130, 153, 156, 158, 159.5], WIDTH = [6, 5, 4, 3.2, 3], SWING = [0.5, 0.65, 0.8, 0.95, 1];
+const JUMPS = 2, PAR = [130, 147, 151.5, 155.5, 158.5], WIDTH = [6, 5, 4, 3.2, 3], SWING = [0.5, 0.65, 0.8, 0.95, 1];
 const STYLE = [10, 5, 0, -10];                 // metres for the landing: perfect, good, plain, a fall
 const fmt = (m) => `${m.toFixed(1)} m`;
 
