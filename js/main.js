@@ -10,7 +10,7 @@ import { EVENTS, eventById, eventIcon } from './events/index.js';
 import { COUNTRIES, countryByCode } from './data/countries.js';
 import { flagURL } from './flags.js';
 import { hapticsOn, setHaptics } from './haptics.js';
-import { save, store, coinCount, offerBest, gamesName, gamesLv, HATS } from './save.js';
+import { save, store, coinCount, offerBest, lostGoes, noteLost, gamesName, gamesLv, HATS } from './save.js';
 import { addGo, addError, logText, logCount, clearLog } from './log.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -116,7 +116,7 @@ function startGames() {
     if (!pool.length) { S.bag = S.bag.filter((id) => eventById(id).season !== season); pool = EVENTS.filter(fits); }
     if (!pool.length) pool = EVENTS;
     // the very first event is the one that explains itself
-    const e = !k && !Object.keys(S.best).length ? EVENTS[0] : pool[Math.floor(Math.random() * pool.length)];
+    const e = !k && !Object.keys(S.best).length && !coinCount() && S.level === 1 ? EVENTS[0] : pool[Math.floor(Math.random() * pool.length)];
     order.push(e.id); S.bag.push(e.id);
   }
   store();
@@ -129,6 +129,7 @@ function startGames() {
 function startEvent(id) {
   run = { mode: 'event', events: [id], i: 0, me: meAs(), rivals: nations(3, [S.code]), fails: 0 };
   setTier();
+  run.fails = Math.min(6, lostGoes(id, run.tier));
   loadEvent();
 }
 // the next round to win: bronze 0, silver 1, gold 2, and 3 for the champions
@@ -262,7 +263,7 @@ function showResult() {
   if (run.mode === 'event') {
     $('#res-kicker').textContent = `${def.name} · ${run.tier < 3 ? TIER_NAME[run.tier] : 'Champions\''} round`;
     if (won) {
-      run.fails = 0;
+      run.fails = 0; noteLost(def.id, run.tier, 0);
       if (run.tier < 3) {
         S.coins[def.id] = run.tier + 1; store();
         title = `${TIER_NAME[run.tier]} coin!`;
@@ -270,7 +271,7 @@ function showResult() {
         setTimeout(() => sound.slam(true), 180);
       } else title = 'Champion!';
       confetti();
-    } else { run.fails++; if (!line) line = `${wins(winner.c.name).replace('win', 'won').replace('wons', 'won')} with ${winner.text}`; }
+    } else { noteLost(def.id, run.tier, ++run.fails); if (!line) line = `${wins(winner.c.name).replace('win', 'won').replace('wons', 'won')} with ${winner.text}`; }
     $('#res-list').innerHTML = rows.map((r) => row(r)).join('');
     const tier = S.coins[def.id] || 0;
     buttons([{ text: !won ? 'Again' : tier < 3 ? `On to ${TIER_NAME[tier].toLowerCase()}` : 'Play on', fn: again }, { text: 'Events', fn: events }]);
@@ -515,7 +516,11 @@ function togglePause() {
 function quit() { logGo(`left: ${game.ev?.phase}`); game.paused = false; game.state = 'done'; if (run?.mode === 'event') events(); else home(); }
 tap('#btn-pause', togglePause);
 tap('#btn-resume', togglePause);
-tap('#btn-restart', () => { logGo(`started again: ${game.ev?.phase}`); game.paused = false; again(); });
+tap('#btn-restart', () => {
+  // a go given up counts as lost, once it has really begun
+  if (run?.mode === 'event' && game.time > 5) noteLost(run.events[0], run.tier, ++run.fails);
+  logGo(`started again: ${game.ev?.phase}`); game.paused = false; again();
+});
 tap('#btn-quit', quit);
 
 window.addEventListener('keydown', (e) => {

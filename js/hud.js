@@ -93,14 +93,17 @@ export class Hud {
   }
   // a bar under the hint: value 0..1, zone [a, b] is the good part
   // needle: a mark that wanders along the bar instead of a filling one, up under the big number
-  gauge(value, { zone = null, tone = 'gold', label = '', needle = false } = {}) {
+  // boost: a second, thin bar underneath, 0..1: how much of the top speed is there
+  gauge(value, { zone = null, tone = 'gold', label = '', needle = false, boost = null } = {}) {
     if (value == null) { this.gaugeEl.classList.remove('on'); this._gauge = null; return; }
-    if (this._gauge == null) this.gaugeEl.innerHTML = '<span></span><div><u></u><i></i></div>';
+    if (this._gauge == null) this.gaugeEl.innerHTML = '<span></span><div><u></u><i></i></div><s><em>speed</em><q><b></b></q></s>';
     this.gaugeEl.classList.add('on'); this.gaugeEl.classList.toggle('needle', needle);
     const i = this.gaugeEl.querySelector('i'), u = this.gaugeEl.querySelector('u');
     const at = `${(clamp(value, 0, 1) * 100).toFixed(1)}%`; i.style.width = needle ? '' : at; i.style.left = needle ? at : ''; i.style.background = TONE[tone] || tone;
     u.style.display = zone ? '' : 'none';
     if (zone) { u.style.left = `${zone[0] * 100}%`; u.style.width = `${(zone[1] - zone[0]) * 100}%`; }
+    const s = this.gaugeEl.querySelector('s'); s.style.display = boost == null ? 'none' : '';
+    if (boost != null) { s.classList.toggle('full', boost >= 1); s.querySelector('b').style.width = `${(clamp(boost, 0, 1) * 100).toFixed(0)}%`; }
     const l = this.gaugeEl.querySelector('span');
     if (l.textContent !== label) l.textContent = label;
     this._gauge = 1;

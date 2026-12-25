@@ -214,7 +214,7 @@ BOT.biathlon = (e, c, st, sigma) => {
   }
   if (t < (st.next ?? 0)) return;
   st.next = t + 0.1 + sigma * 2.5;
-  const mat = me.lap * 866 + me.mat - me.s, calm = me.lap < 2 && e.visits !== me.lap + 1 && mat > 0 && mat < 90 && me.st === 'ski';
+  const mat = me.lap * 866 + me.mat - me.s, calm = me.lap < 2 && e.visits !== me.lap + 1 && mat > 0 && mat < 130 && me.st === 'ski';
   const want = !calm && !e.blown && e.p + e.pv * (0.1 + sigma) < 0.68 + G() * sigma * 1.2;
   if (want && !c.down) c.press(); else if (!want && c.down) c.release();
 };
@@ -236,21 +236,22 @@ BOT.swimmingH = (e, c, st, sigma) => {
   const r = e.rings[e.next], gold = e.aimed !== undefined && !window.NOLINE ? e.aimed : r && (r.up ? true : s.y <= r.y);
   if (gold || s.y <= -20) { st.busy = t + late + 0.3; c.later(late, () => { if (c.down) c.release(); }); }
 };
-// Halfpipe: PUSH = how often they get the push right (0 = never), and they swipe whenever an arrow is there
+// Halfpipe: PUSH = in how many jumps they hold and let go when the gold lights up (0 = never), and they swipe whenever an arrow is there
 BOT.halfpipeH = (e, c, st, sigma) => {
   const t = __tt.game.time, s = e.s;
   if (e.phase !== 'ride') { if (c.down) c.release(); return; }
   if (!e.a) {
     st.w = null; if (s.crash > 0) return;
-    if (st.n !== e.n) { st.n = e.n; st.try = Math.random() < (window.PUSH ?? 0); st.rel = 6 + G() * 60 * sigma; }
+    if (st.n !== e.n) { st.n = e.n; st.try = Math.random() < (window.PUSH ?? 1); st.saw = 0; }
     const left = 45.56 - s.q * s.dir;
-    if (st.try && !c.down && left > 30 && Math.abs(s.q) < 40) c.press();
-    if (c.down && left <= st.rel) c.release();
+    if (st.try && !c.down && !st.saw && left > 30 && Math.abs(s.q) < 40) c.press();
+    // sees the gold light up, then lets go: 0.3 s later, in real time also when the game runs slower
+    if (c.down && e.near && !st.saw) { st.saw = 1; c.later((0.3 + G() * sigma) * __tt.game.speed, () => { if (c.down) c.release(); }); }
     return;
   }
   const a = e.a;
-  if (c.down && !st.sw) c.release();
-  if (a.next || a.wait || st.sw || (e.fits && (e.safe || e.lv < 1.5) && !e.fits())) return;
+  if (c.down && !st.sw && !st.saw) c.release();
+  if (a.next || a.wait || st.sw || (e.fits && (e.safe || e.lv < 2.3) && !e.fits())) return;
   if (st.w !== e.want + a.k + a.tricks.length) { st.w = e.want + a.k + a.tricks.length; st.at = t + 0.38 + Math.abs(G()) * sigma * 2; }
   if (t < st.at) return;
   const V = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[e.want], u = innerWidth / 360 * 46, x = innerWidth / 2, y = innerHeight * 0.75; st.sw = 1; c.press(x, y);

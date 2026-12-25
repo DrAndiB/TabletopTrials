@@ -23,10 +23,10 @@ animals watching from shoebox stands. Sibling of [Tabletop Turbo](https://github
 | Pole vault | Press and hold on the gold tape to plant the straw, let go when it stands up straight. |
 | Ski jump | Hold to crouch, let go on the gold tape, slide up and down to ride the fan's wind, let go to land. |
 | Speed skating | Slide across the ice: the inside is short, a rival's slipstream is fast. Swing out for a slingshot. |
-| Curling | Three rounds, everybody throws in turn: pull back and let go like a catapult, rub to carry or bend the cap. Knock the others off the target. A tap hurries the rivals along. |
+| Curling | Two rounds of three caps each, everybody throws in turn, and the second round goes the other way round: pull back and let go like a catapult, rub to carry or bend the cap. Knock the others off the target. A tap hurries the rivals along. |
 | Bobsled | Slide to steer onto the gold strips, round the toys left in the tube. |
-| Halfpipe | Hold and let go on the gold for height, swipe where the arrow points for tricks. Land in time. |
-| Biathlon | Three laps, a stop at the range after the first two. Hold and let go to keep the pulse in the green; at the range, tap as the sight crosses the cap. |
+| Halfpipe | Hold, let go when the gold lights up for height, swipe where the arrow points for tricks. Land in time. |
+| Biathlon | Three laps, a stop at the range after the first two. Hold and let go to keep the pulse in the green: the longer, the faster. Let go before the range; there, tap as the sight crosses the cap. |
 
 Touch, mouse or keys: space is a tap, the arrows slide and swipe, Escape pauses. It plays upright and sideways.
 **Game log** (in the options): the game notes every go on the device, with timings, misses, places and frame rates.
@@ -36,7 +36,7 @@ There is an Android app too: the same game in a Capacitor wrapper, see [`app/REA
 ## How it is meant to feel
 1. One thumb and one idea per event, clear after the first try.
 2. Under half a minute a go, and no waiting for a computer's turn. Two exceptions, asked for: the biathlon has a last
-   lap after the second shooting (about a minute), and curling is played in real rounds (a minute and a half).
+   lap after the second shooting (about a minute), and curling is played in real rounds (up to a minute and a half).
 3. Safe is easy, greedy is fast: the last moment before the hurdle, the one extra somersault, the balloon close to
    the line.
 4. Losing by a little, and back at the start at once.

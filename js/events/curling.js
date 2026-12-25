@@ -1,15 +1,15 @@
-// Curling: three rounds. Everybody throws in turn, two caps each a round: pull back and let go like a catapult, then
+// Curling: two rounds. Everybody throws in turn, three caps each a round: pull back and let go like a catapult, then
 // rub the table to carry the cap further, on the left or the right to bend it. When all have thrown, every cap on the
-// target counts for its owner, and the table is cleared. Whoever leads throws first in the next round, so whoever is
-// last has the last cap. The rivals' throws take care of themselves, and a tap hurries them along.
+// target counts for its owner, and the table is cleared. The second round goes in reverse order: you begin the first
+// one and have the very last cap. The rivals' throws take care of themselves, and a tap hurries them along.
 // Handed round among a family (Together), everybody throws their own caps in the same game.
 import * as THREE from '../../vendor/three.bundle.js';
 import { TableStage, R, TEE, BACK, SIDE, RINGS, REL_X } from '../stages/curling.js';
 import { POSES, REST, blendPose } from '../figurine.js';
 import { clamp, damp, lerp } from '../play.js';
 
-const ROUNDS = 3;
-const ERR = [13, 8.6, 5.8, 4.2, 3.4];             // how far the best rival's caps stray, as a rule
+const ROUNDS = 2;
+const ERR = [15, 9.4, 6.2, 4.4, 3.5];             // how far the best rival's caps stray, as a rule
 const DECEL = 24, SWEEP = 0.3, BEND = 9;            // friction, how much of it sweeping takes away, how far rubbing at the side bends
 const PULL = [28, 190], REACH = [84, 170];          // the finger's way back, and how far down the table that goes
 const BOUNCE = 0.92;
@@ -17,7 +17,7 @@ const PACE = 1.8, HURRY = 3.4;                      // the rivals' throws go fas
 const HACK = { x: REL_X - 6.2, z: 0.6 }, WALK = 62; // where they throw from, how fast they run there
 const speedFor = (x) => Math.sqrt(2 * DECEL * Math.max(1, x - REL_X));
 const pointsAt = (s) => { const d = Math.hypot(s.x - TEE, s.z); for (const [r, p] of RINGS) if (d < r + 0.3) return p; return 0; };
-const lineX = (k) => REL_X + 1 + k * 4.1;           // the caps still to come, in a row beside the thrower
+const lineX = (k) => REL_X + 1 + k * 3.6;           // the caps still to come, in a row beside the thrower
 const still = (list) => !list.some((s) => s.live && (s.vx || s.vz));
 
 class Curling extends TableStage {
@@ -27,14 +27,14 @@ class Curling extends TableStage {
     this.sweepA = 0; this.power = 0; this.aim = 0; this.ids = 0;
     for (const p of this.players) { p.hand = p.me || !!p.c.hand; p.easy = p.c.easy ?? this.ctx.easy; p.way = []; p.x = p.home.x; p.z = p.home.z; p.ry = 0.5; p.spare = []; }
     this.shared = this.players.filter((p) => p.hand).length > 1;
-    this.each = this.players.length < 3 ? 3 : 2;    // caps a round
+    this.each = this.players.length < 3 ? 4 : 3;    // caps a round
     this.fmt = (v) => `${v} point${v === 1 ? '' : 's'}`;
     this.order = this.players; this.fill();
   }
   // the caps of a round, lined up in the order they are thrown
   fill() {
     for (let k = 0; k < this.each * this.order.length; k++) {
-      const p = this.order[k % this.order.length], mesh = p.spare.pop() || this.capMesh(p), s = { id: this.ids++, p, mesh, x: lineX(k), z: 11.5, vx: 0, vz: 0, spin: this.r() * 6, w: 0, live: false, gone: null, pts: 0 };
+      const p = this.order[k % this.order.length], mesh = p.spare.pop() || this.capMesh(p), s = { id: this.ids++, p, mesh, x: lineX(k), z: 12.6, vx: 0, vz: 0, spin: this.r() * 6, w: 0, live: false, gone: null, pts: 0 };
       mesh.position.set(s.x, 0, s.z); mesh.scale.setScalar(1); mesh.visible = true; this.ctx.kit.group.add(mesh); this.caps.push(s); this.line.push(s);
     }
   }
@@ -54,7 +54,7 @@ class Curling extends TableStage {
     this.fill(); this.count(); this.cut();
   }
   start() { this.sayRound(); this.go(); }
-  sayRound() { const last = this.order[this.order.length - 1]; this.ctx.hud.say(`Round ${this.round}`, 'white', { dur: 1.2, sub: this.round === 1 || this.shared ? '' : last.me ? 'You have the last cap' : this.order[0].me ? 'You lead, so you throw first' : '' }); }
+  sayRound() { const last = this.order[this.order.length - 1]; this.ctx.hud.say(`Round ${this.round}`, 'white', { dur: 1.2, sub: this.round === 1 ? '' : this.shared ? `${last.c.name} has the last cap` : 'Now you have the last cap' }); }
   // the next cap in the line
   go() {
     const s = this.cur = this.line.shift(), p = this.p = s.p, { hud } = this.ctx;
@@ -85,7 +85,7 @@ class Curling extends TableStage {
     const rows = [...this.players].sort((a, b) => this.now(b) - this.now(a) || b.hand - a.hand);
     hud.ladder(rows.map((p) => ({ c: p.c, text: `${this.now(p)}` })), this.phase === 'tally' ? null : this.p.c.index);
     hud.num(`${this.now(who)}`, this.shared ? who.c.name : `round ${this.round} of ${ROUNDS}`);
-    hud.tries(Array.from({ length: this.each }, (_, k) => ({ s: k < this.each - left ? 'done' : k === this.each - left && this.p === who && this.phase === 'aim' ? 'now' : '' })));
+    hud.tries(this.phase === 'tally' ? [] : Array.from({ length: this.each }, (_, k) => ({ s: k < this.each - left ? 'done' : k === this.each - left && this.p === who && this.phase === 'aim' ? 'now' : '' })));
     return rows.indexOf(who);
   }
 
@@ -140,7 +140,7 @@ class Curling extends TableStage {
     this.to('slide'); sound.whoosh(p.hand ? 0.8 : 0.35);
     this.before = new Map(this.caps.map((c) => [c, c.live ? pointsAt(c) : 0])); this.had = this.now(p); this.led = this.players.every((q) => this.now(q) <= this.had);
   }
-  // everybody has thrown: the caps count, and the next round's order is settled
+  // everybody has thrown: the caps count, and the next round goes the other way round
   tally() {
     this.count(); this.to('tally');
     const { hud, sound } = this.ctx, top = Math.max(...this.players.map((p) => p.pts)), won = this.players.filter((p) => p.pts === top), me = this.me;
@@ -150,7 +150,7 @@ class Curling extends TableStage {
     const who = !top ? 'Nobody scores' : won.length > 1 ? `A draw at +${top}` : won[0].me && !this.shared ? `+${top} for you` : `${won[0].c.name} +${top}`;
     hud.say(mine && !this.shared && won.length === 1 ? `Round ${this.round} is yours!` : `Round ${this.round}`, mine ? 'gold' : 'white', { dur: 1.9, sub: this.shared || won.includes(me) || !top ? who : `${who}, you +${me.got}` });
     hud.bump(); hud.hint(''); if (mine) sound.coin(this.round); else sound.block();
-    this.order = [...this.order].sort((a, b) => b.total - a.total);
+    this.order = [...this.order].reverse();
     this.send(this.p, 'home'); if (this.round < ROUNDS) this.send(this.order[0], 'hack');
     this.board();
   }
@@ -401,7 +401,7 @@ class Curling extends TableStage {
 export default {
   id: 'curling', name: 'Curling', season: 'Winter', better: 'higher', shared: true,
   how: [{ g: 'pull', text: '<b>Pull back</b> and let go. Knock the others’ caps away!' }, { g: 'rub', text: '<b>Rub</b> to carry the cap further, on one side to bend it.' }],
-  goal: 'Three rounds, everyone in turn',
+  goal: 'Two rounds, everyone in turn',
   models: ['kitchen', 'home', 'garage'],
   loading: 'Polishing the kitchen table…',
   create: (ctx) => new Curling(ctx),

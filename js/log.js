@@ -5,7 +5,7 @@
 // knowing with this.jot('…'). RULES goes up by one whenever scoring, timing windows or rivals change, so that goes
 // under different rules are not mixed up.
 const KEY = 'tabletop-trials.log.v1';
-export const RULES = 4;
+export const RULES = 5;
 const KEEP = 400, SHOWN = 100, JOTS = 1200;       // goes kept, goes in a copy, letters of detail per go
 
 let list = null;

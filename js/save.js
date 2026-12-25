@@ -4,10 +4,11 @@ const BLANK = {
   code: null, hat: 'none', coins: {}, best: {}, seen: {}, level: 1, wins: 0, bag: [],
   easy: false, music: true, quality: 'auto', orient: 'auto',
   party: [{ code: 'LU', easy: false }, { code: 'DE', easy: true }], partyN: 3,
+  lost: {}, since: 0,
 };
-// events whose results cannot be compared with those of an earlier version (a longer race, another way to count): the
-// number goes up, and the old records go
-const FORM = { biathlon: 2, curling: 2 };
+// the number goes up when the old results cannot be compared any more (a longer race, another way to count): all records
+// start anew then. Coins, hats and the Games stay
+const SINCE = 1;
 let data = null;
 export function save() {
   if (!data) {
@@ -20,7 +21,7 @@ export function save() {
       if (!data.code) data.code = old?.teams?.[0]?.code || 'LU';
     } catch (e) { /* no storage: play without */ }
     data.code = data.code || 'LU';
-    for (const id of Object.keys(FORM)) if (data.best[id] && data.best[id].form !== FORM[id]) delete data.best[id];
+    if (data.since !== SINCE) { data.best = {}; data.since = SINCE; store(); }
   }
   return data;
 }
@@ -31,10 +32,14 @@ export const coinCount = () => Object.values(save().coins).reduce((a, b) => a + 
 export function offerBest(def, value, text) {
   const b = save().best, cur = b[def.id];
   if (cur && !(def.better === 'lower' ? value < cur.value - 1e-9 : value > cur.value + 1e-9)) return false;
-  b[def.id] = { value, text, ...(FORM[def.id] ? { form: FORM[def.id] } : {}) };
+  b[def.id] = { value, text };
   store();
   return !!cur;
 }
+
+// goes lost in a row at the round an event is on: the rivals ease off, also after a break
+export const lostGoes = (id, tier) => { const l = save().lost[id]; return l && l.tier === tier ? l.n : 0; };
+export function noteLost(id, tier, n) { if (n) save().lost[id] = { tier, n }; else delete save().lost[id]; store(); }
 
 // The Games, one after the other: each win opens the next, with stronger rivals
 export const GAMES = ['The Playroom Games', 'The House Games', 'The Garden Games', 'The Street Games', 'The School Games', 'The Village Games', 'The Town Games', 'The Country Games', 'The World Games', 'The Moon Games'];

@@ -4,7 +4,20 @@
 - The whole rework (v28) was balanced with scripted players, not with people. After playing on a real phone, look at:
   the marks per level (`PAR` at the top of every event), whether the bronze rounds are too easy or too hard, and
   whether any event wants a different thumb movement.
-- Halfpipe: the jump from silver to gold is the steepest of all twelve.
+- Halfpipe: the champions' round cannot be won by waiting for the light, only by letting go a moment before it.
+
+## Done (v32): fair rivals in the biathlon, curling in two rounds (rules 5)
+Asked for after 57 goes on a phone; the records start anew with it (`SINCE` in `js/save.js`), coins and hats stay.
+- Biathlon: the rivals used to make up for their misses by skiing faster than the player can. Now each has a pace of
+  their own, below the player's full speed, and loses the time of every penalty loop. Their loops are written over them.
+- Biathlon: a bar shows the speed that builds up in the green; before the range the green moves down to a calm pulse
+  and easing off costs nothing; a miss says too early or too late, and the loops say when the pulse was too high.
+- Halfpipe: all 21 jumps in the log let go after the edge, because the gold lit up only 0.26 s before it. It lights up
+  earlier now, time slows down until the first pushes have worked, and letting go late is forgiven for longer. The gold
+  round is less of a cliff: the arrow goes away there too when no other trick fits.
+- Curling: two rounds of three caps each, in turn, the second in reverse order. The player starts and has the last cap.
+- "Start again" counts as a lost go, and the help after lost goes stays when the event is left.
+- Still open: ski jump, swimming and bobsled in gold were not won yet in the log; wait for goes with rules 5.
 
 ## Done (v31): a last lap, and curling in rounds (rules 4)
 - Biathlon: a full last lap after the second shooting, straight past the range, with a bell. Marks up by one lap.
