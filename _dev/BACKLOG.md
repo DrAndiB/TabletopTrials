@@ -6,6 +6,11 @@
   whether any event wants a different thumb movement.
 - Halfpipe: the champions' round cannot be won by waiting for the light, only by letting go a moment before it.
 
+## Done (v34): halfpipe marks (rules 7)
+- First go in a log after the swipe fix: 295 points, 20 of 20 tricks right, three a jump (79 before). The marks had been
+  lowered together with the fix, for test players who manage two a jump: gold back to 155, champions 190 -> 240.
+- 36 of 36 coins in that log, but no go yet in a champions' round with these rules, and none at all in the Games.
+
 ## Done (v33): one thumb movement is one swipe, gold within reach (rules 6)
 After a log of 116 goes, 35 of 36 coins ("Generally quite ok now. Some golds are challenging").
 - Halfpipe: a swipe of ordinary length counted two to five times, so nearly every trick after the first was wrong (first
