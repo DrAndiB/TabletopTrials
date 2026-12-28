@@ -37,10 +37,11 @@ const OUTFITS = {
   swim: ['torso_suit', 'upper_naked', 'fore_bare', 'thigh_swim', 'shin_bare', 'foot_bare', 'swimcap'],
   helmet: ['torso_jacket', 'upper_jacket', 'fore_jacket', 'thigh_trousers', 'shin_trousers', 'foot_boot', 'helmet'],
   ski: ['torso_jacket', 'upper_jacket', 'fore_jacket', 'thigh_trousers', 'shin_trousers', 'foot_boot', 'helmet'],
+  figure: ['torso_tee', 'upper_tee', 'fore_band', 'thigh_race', 'shin_race', 'foot_skate', null],      // and a tulle skirt, see tulle()
   skate: ['torso_race', 'upper_race', 'fore_race', 'thigh_race', 'shin_race', 'foot_skate', 'hood'],
 };
 const COVERED = { swimcap: 1, helmet: 1, hood: 1 };      // no hair to be seen under these
-const FLAT_UNDER = { bobble: 1, chef: 1, cowboy: 1, top: 1, propeller: 1, viking: 1, crown: 1, party: 1 };   // big hair would stick out of these
+const FLAT_UNDER = { bobble: 1, chef: 1, cowboy: 1, top: 1, propeller: 1, viking: 1, crown: 1, party: 1, wreath: 1, pirate: 1, wizard: 1, teapot: 1 };   // big hair would stick out of these
 const WOODEN = 43, WOOL = 46;                            // surfaces, see models.js
 
 let faceGeo = null;
@@ -149,6 +150,19 @@ const BONES = ['hips', 'spine', 'head', 'skull', 'shL', 'elL', 'shR', 'elR', 'hi
 const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 
 // ---------- the figurine ----------
+// a skirt of three layers of tulle that stand out in waves
+function tulle(color) {
+  const P = [], I = [], n = 60;
+  for (let l = 0; l < 3; l++) for (let j = 0; j < 4; j++) for (let i = 0; i <= n; i++) {
+    const a = (i / n) * TAU, u = j / 3, r = 1.02 + u * (2.15 - l * 0.16), w = Math.sin(a * (11 + l * 2) + l) * 0.24 * u;
+    P.push(Math.sin(a) * r, 0.42 - l * 0.16 - u * u * (0.34 + l * 0.34) + w, Math.cos(a) * r);
+    if (i && j) { const k = (l * 4 + j) * (n + 1) + i; I.push(k - n - 2, k - 1, k, k - n - 2, k, k - n - 1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35), roughness: 0.9, side: THREE.DoubleSide, transparent: true, opacity: 0.86 }));
+  m.castShadow = true; m.receiveShadow = true; return m;
+}
+
 export class Figurine {
   // paint: {shirt, shorts, trim} colours; seed picks skin tone, hair and style (or pass skin/hair/style)
   constructor({ paint = { shirt: '#e23b2e', shorts: '#1f1a17', trim: '#ffffff' }, seed = 1, number = null, skin, hair, style, hat = 'none' } = {}) {
@@ -274,11 +288,13 @@ export class Figurine {
   }
 
   // 'none' | 'sprint' (headband) | 'ski' (helmet, goggles, craft-stick skis) | 'swim' (cap, goggles)
-  // | 'helmet' (helmet, goggles) | 'skate' (helmet, goggles, blades)
+  // | 'helmet' (helmet, goggles) | 'skate' (helmet, goggles, blades) | 'figure' (blades and a tulle skirt)
   setGear(kind) {
     if (kind === this.gear) return;
     this.gear = kind;
     this.buildMesh();
+    if (kind === 'figure' && !this.tulle) { this.tulle = tulle(this.paint.trim); this.hips.add(this.tulle); }
+    if (this.tulle) this.tulle.visible = kind === 'figure';
   }
 
   // apply a pose (missing keys keep REST values)
@@ -313,6 +329,7 @@ export class Figurine {
 
   dispose() {
     if (this.mesh) this.mesh.geometry.dispose();
+    if (this.tulle) { this.tulle.geometry.dispose(); this.tulle.material.dispose(); }
     if (this.bib) { this.bib.material.map.dispose(); this.bib.material.dispose(); }
     this.skeleton.dispose();
     this.root.parent?.remove(this.root);

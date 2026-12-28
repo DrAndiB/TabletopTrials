@@ -72,6 +72,8 @@ html:not(.can-touch) .touch-only, html:not(.in-app) .app-only, .in-app #btn-fs {
 /* ---------- events, country, party ---------- */
 .event-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .event-card { background: var(--paper); border: 3px solid var(--ink); border-radius: 18px; padding: 10px 8px 9px; display: grid; justify-items: center; gap: 4px; box-shadow: 0 4px 0 var(--ink); }
+.event-grid h3 { grid-column: 1 / -1; margin: 6px 0 -2px 4px; font: 400 20px/1 var(--display); color: var(--ink-2); } .event-grid h3:first-child { margin-top: 0; }
+.event-card { position: relative; } .event-card em { position: absolute; right: -4px; top: -6px; font: 800 12px/1 var(--body); color: #fff; background: #e23b2e; border: 2.5px solid var(--ink); border-radius: 99px; padding: 4px 8px; }
 .event-card:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .event-card .ev-ico { width: 52px; height: 52px; }
 .event-card b { font: 400 18px/1.1 var(--display); }
@@ -201,6 +203,10 @@ html:not(.can-touch) .touch-only, html:not(.in-app) .app-only, .in-app #btn-fs {
 .g-pull i { animation: g-pull 1.5s infinite; }
 .g-rub i { animation: g-slide .42s infinite ease-in-out; }
 .g-swipe i { animation: g-swipe 1.1s infinite; }
+.g-sides i { left: 5px; animation: g-tap .9s infinite; } .g-sides i + i { display: block; left: 28px; animation-delay: .45s; }
+.g-circle i { animation: g-circle .8s infinite linear; }
+.g-flick i { animation: g-flick 1.2s infinite; }
+.g-trace i { animation: g-trace 2.4s infinite linear; }
 @keyframes g-tap { 0%, 55%, 100% { transform: scale(.62); opacity: .5; } 20% { transform: scale(1.1); opacity: 1; } }
 @keyframes g-hold { 0%, 100% { transform: scale(.6); opacity: .5; } 15%, 80% { transform: scale(1.1); opacity: 1; box-shadow: 0 0 0 6px rgba(255, 201, 60, .35); } }
 @keyframes g-rel { 0%, 45% { transform: scale(1.1); } 70%, 100% { transform: translateY(-8px) scale(.7); opacity: .4; } }
@@ -208,6 +214,9 @@ html:not(.can-touch) .touch-only, html:not(.in-app) .app-only, .in-app #btn-fs {
 @keyframes g-slidev { 0%, 100% { transform: translateY(8px); } 50% { transform: translateY(-8px); } }
 @keyframes g-pull { 0% { transform: translate(7px, -8px); } 60%, 75% { transform: translate(-9px, 9px); opacity: 1; } 90%, 100% { transform: translate(-9px, 9px) scale(.6); opacity: 0; } }
 @keyframes g-swipe { 0% { transform: translateX(-14px); opacity: 0; } 25% { opacity: 1; } 70%, 100% { transform: translateX(14px); opacity: 0; } }
+@keyframes g-circle { 0% { transform: translate(0, -9px); } 25% { transform: translate(11px, 0); } 50% { transform: translate(0, 9px); } 75% { transform: translate(-11px, 0); } 100% { transform: translate(0, -9px); } }
+@keyframes g-flick { 0%, 20% { transform: translate(-6px, 10px); opacity: 1; } 55% { transform: translate(6px, -10px); opacity: 1; } 75%, 100% { transform: translate(9px, -15px); opacity: 0; } }
+@keyframes g-trace { 0%, 100% { transform: translate(-14px, 0); } 12% { transform: translate(-9px, -8px); } 38% { transform: translate(9px, 8px); } 50% { transform: translate(14px, 0); } 62% { transform: translate(9px, -8px); } 88% { transform: translate(-9px, 8px); } }
 
 /* ---------- ceremony, confetti, boot ---------- */
 #cine-cap { position: fixed; left: 0; right: 0; top: calc(34px + var(--st)); text-align: center; color: #fff; pointer-events: none; opacity: 0; padding: 0 14px; }

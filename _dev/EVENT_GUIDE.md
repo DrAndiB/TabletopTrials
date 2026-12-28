@@ -56,7 +56,8 @@ export default {
   shows across; `cut()` for a hard cut.
 - `beginCount()` and `countdown(presses)`: "Ready…" and GO at a moment nobody can guess.
 - The game log (`js/log.js`): `hit` and `miss` are noted by themselves, `jot('…')` adds a line with the numbers that
-  tell how a go went (how early, how far off, how long). Raise `RULES` there whenever scoring, timing or rivals change.
+  tell how a go went (how early, how far off, how long). Raise `RULES` there whenever scoring, timing or rivals
+  of an event change (a new event is no reason).
 - `reset()` runs again for "Again" and "Start again": set every counter there, not only in `build()`.
 - Do not name a field of a stage like a method of `Play` (`win`, `at`, `to`, `view`, `hit`, `place` …).
 

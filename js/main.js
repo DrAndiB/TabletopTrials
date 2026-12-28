@@ -389,10 +389,12 @@ function renderEvents() {
   $('#ev-total').textContent = `${coinCount()} / ${EVENTS.length * 3}`;
   const g = $('#event-grid');
   g.innerHTML = '';
+  let season = null;
   for (const ev of EVENTS) {
-    const n = S.coins[ev.id] || 0, b = document.createElement('button');
+    if (ev.season !== season) { season = ev.season; g.insertAdjacentHTML('beforeend', `<h3>${season}</h3>`); }
+    const n = S.coins[ev.id] || 0, b = document.createElement('button'), fresh = !n && !S.best[ev.id] && coinCount() > 0;
     b.className = 'event-card' + (n >= 3 ? ' full' : '');
-    b.innerHTML = `${eventIcon(ev.id)}<b>${ev.name}</b><span class="coins">${TIERS.map((t, k) => coin(k < n ? t : '')).join('')}</span><span class="best">${S.best[ev.id] ? `best ${S.best[ev.id].text}` : ''}</span>`;
+    b.innerHTML = `${fresh ? '<em>new</em>' : ''}${eventIcon(ev.id)}<b>${ev.name}</b><span class="coins">${TIERS.map((t, k) => coin(k < n ? t : '')).join('')}</span><span class="best">${S.best[ev.id] ? `best ${S.best[ev.id].text}` : ''}</span>`;
     b.onclick = () => { sound.ensure(); sound.click(); startEvent(ev.id); };
     g.appendChild(b);
   }

@@ -1,11 +1,11 @@
 # Tabletop Trials
 
-Tiny wooden athletes, a whole house as their stadium: a multi-sport game of twelve quick events for one thumb.
-A chalk track on the floorboards, a dolphin race in the bathtub, a bobsled run down poster tubes, with stuffed
-animals watching from shoebox stands. Sibling of [Tabletop Turbo](https://github.com/DrAndiB/TabletopTurbo).
+Tiny wooden athletes, a whole house as their stadium: a multi-sport game of eighteen quick events for one thumb.
+A chalk track on the floorboards, a dolphin race in the bathtub, a bobsled run down poster tubes, ice hockey in the
+freezer, with stuffed animals, garden gnomes and ice lollies watching. Sibling of [Tabletop Turbo](https://github.com/DrAndiB/TabletopTurbo).
 
 ## Play
-- **The Games**: five events out of the twelve, about three minutes. Three rivals, points after every event, a
+- **The Games**: five events out of the eighteen, about three minutes. Three rivals, points after every event, a
   podium at the end. Win and the next Games open, with stronger rivals. One second try per Games.
 - **Events**: every event on its own. Win the bronze round to open silver, then gold, then the champions' round.
   "Again" is back at the start within a second. Chocolate coins open hats.
@@ -21,12 +21,18 @@ animals watching from shoebox stands. Sibling of [Tabletop Turbo](https://github
 | Diving | Hold to bend the ruler, let go to jump; hold to spin, let go to go in straight. One more somersault? |
 | Javelin | Slide to aim the dotted line through the balloons, let go as close to the red line as you dare. |
 | Pole vault | Press and hold on the gold tape to plant the straw, let go when it stands up straight. |
+| Speed climbing | Up the fridge on magnets: tap left or right, wherever the next one is. Ten right in a row and you leap. |
+| Hammer throw | A tea bag on the picnic blanket. Draw circles to spin it faster, let go as it flies over the gold. A cup of tea is worth ten metres. |
+| Flying rings | Along the washing line from ring to ring: let go when the dots turn gold. Too soon, and it is a bounce on the bed sheet. |
 | Ski jump | Hold to crouch, let go on the gold tape, slide up and down to ride the fan's wind, let go to land. |
 | Speed skating | Slide across the ice: the inside is short, a rival's slipstream is fast. Swing out for a slingshot. |
 | Curling | Two rounds of three caps each, everybody throws in turn, and the second round goes the other way round: pull back and let go like a catapult, rub to carry or bend the cap. Knock the others off the target. A tap hurries the rivals along. |
 | Bobsled | Slide to steer onto the gold strips, round the toys left in the tube. |
 | Halfpipe | Hold, let go when the gold lights up for height, swipe where the arrow points for tricks. Land in time. |
 | Biathlon | Three laps, a stop at the range after the first two. Hold and let go to keep the pulse in the green: the longer, the faster. Let go before the range; there, tap as the sight crosses the cap. |
+| Downhill | Over the folds of a duvet: hold on the way down to be heavy, let go before the hill to fly. |
+| Figure skating | On the mirror of a music box: slide from note to note and be there when the ring closes; on a star, let go to jump. What you catch, you hear. |
+| Ice hockey | Twenty seconds in the freezer: flick the liquorice past the penguin. Through the gold gate it counts three. |
 
 Touch, mouse or keys: space is a tap, the arrows slide and swipe, Escape pauses. It plays upright and sideways.
 **Game log** (in the options): the game notes every go on the device, with timings, misses, places and frame rates.
@@ -68,5 +74,5 @@ python _dev/tools/serve.py 8171 .
 
 ## Checks
 The tools in `_dev/tools` use Playwright with Edge. `drive.py` moves the clock by script and takes pictures, `flow.py`
-plays a whole session in real time by touch. `checks/bots.js` holds scripted players for all twelve events (win rates
+plays a whole session in real time by touch. `checks/bots.js` holds scripted players for all eighteen events (win rates
 at every level), `checks/placement_check.js` looks for anything floating, sunk or standing inside something else.

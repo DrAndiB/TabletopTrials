@@ -11,8 +11,15 @@ import curling from './curling.js';
 import bobsled from './bobsled.js';
 import halfpipe from './halfpipe.js';
 import biathlon from './biathlon.js';
+import climbing from './climbing.js';
+import hammer from './hammer.js';
+import rings from './rings.js';
+import downhill from './downhill.js';
+import figure from './figure.js';
+import hockey from './hockey.js';
 
-export const EVENTS = [sprint, hurdles, swimming, diving, javelin, polevault, skijump, speedskating, curling, bobsled, halfpipe, biathlon];
+export const EVENTS = [sprint, hurdles, swimming, diving, javelin, polevault, climbing, hammer, rings,
+  skijump, speedskating, curling, bobsled, halfpipe, biathlon, downhill, figure, hockey];
 
 export function eventById(id) { return EVENTS.find((e) => e.id === id) || EVENTS[0]; }
 
@@ -29,6 +36,12 @@ const ICONS = {
   speedskating: '<circle cx="44" cy="12" r="5"/><path d="M40 17L24 26M36 19l-12-2M38 20l6 10M24 26l10 8-2 12M24 26l-10 4-8 8M22 50h18M4 34l4 8"/>',
   bobsled: '<path d="M6 40c16 8 36 8 52-4"/><path d="M14 34h30c6 0 10-4 10-8H22c-6 0-8 4-8 8z"/><circle cx="30" cy="18" r="5"/><path d="M12 46l40-4"/>',
   halfpipe: '<path d="M6 14v18c0 12 10 20 26 20s26-8 26-20V14"/><circle cx="46" cy="10" r="5"/><path d="M44 16l-4 10M36 30l14-6"/>',
+  climbing: '<path d="M50 4v56"/><circle cx="42" cy="12" r="3.5"/><circle cx="58" cy="24" r="3.5"/><circle cx="42" cy="38" r="3.5"/><circle cx="24" cy="16" r="5"/><path d="M38 14L28 25l-2 13M28 26l-9 1-5-8M26 38l12 1M26 38l-7 9 2 11"/>',
+  hammer: '<circle cx="24" cy="13" r="5"/><path d="M24 19l-3 17M23 23l14 1M22 24l14 3M21 36l8 9-2 13M21 36l-8 9-3 12M37 25L49 14"/><rect x="47" y="4" width="11" height="12" rx="2"/>',
+  rings: '<path d="M4 6h56M20 6v10M46 6v10"/><circle cx="20" cy="21" r="5"/><circle cx="46" cy="21" r="5"/><circle cx="31" cy="37" r="5"/><path d="M22 27l4 14 10 8 12 2M34 47l-4 10 10 3"/>',
+  downhill: '<path d="M4 26c10-2 12 8 20 14s14 0 22 8 10 8 14 8"/><circle cx="40" cy="12" r="5"/><path d="M36 17l-9 10 9 6-4 9M34 21l12 4M20 34l24 13"/>',
+  figure: '<circle cx="34" cy="8" r="5"/><path d="M33 14l-2 16M32 18L16 12M32 18l16-6M31 30l14 6 10-8M31 30l-3 14 2 10M24 56h14M8 60c14 4 34 4 48 0"/>',
+  hockey: '<path d="M44 6L30 44c-1 4-3 6-7 6H10"/><path d="M10 50v6h14c6 0 9-3 11-8"/><ellipse cx="50" cy="50" rx="9" ry="4"/><path d="M41 50v4c0 2 4 4 9 4s9-2 9-4v-4"/>',
   curling: '<ellipse cx="32" cy="40" rx="20" ry="8"/><path d="M14 38v-6c0-4 8-8 18-8s18 4 18 8v6M24 24c0-6 8-8 14-6"/>',
 };
 export function eventIcon(id) {

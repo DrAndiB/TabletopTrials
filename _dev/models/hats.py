@@ -99,5 +99,49 @@ def hat_crown():
     return front(shift(out, (-.08, .12, 0), rot('z', .08)) + SCALP())
 
 
+def hat_wreath():      # daisies and buttercups on a ring of leaves
+    r = np.random.default_rng(5); out = [col(hoop((0, .86, 0), 1.24, 1.24, .13, 'cloth', 36, 7), (.22, .46, .18))]
+    for i, t in enumerate(np.linspace(0, TAU, 30, endpoint=False)):      # leaves, up and down in turn
+        a = t + .06; up = .55 if i % 2 else -.45; d = np.array((math.cos(a), up, math.sin(a))); leaf = col(ball((0, .26, 0), .30, 'cloth', 7, 4, (.42, 1, .16)), [(.30, .58, .22), (.22, .48, .20), (.40, .66, .26)][i % 3]); out.append(leaf.moved(align(d), (1.24 * math.cos(a), .86, 1.24 * math.sin(a))))
+    for i, t in enumerate(np.linspace(0, TAU, 9, endpoint=False)):
+        big = i % 3 != 1; R = .38 if big else .27; c = WHITE if i % 3 == 0 else YEL if i % 3 == 1 else PINK; d = align((math.cos(t), .62, math.sin(t))); at = np.array((1.33 * math.cos(t), 1.00, 1.33 * math.sin(t)))
+        for k in range(9): b = k / 9 * TAU; out.append(col(ball((R * .62 * math.cos(b), .05, R * .62 * math.sin(b)), R * .40, 'cloth', 6, 4, (1, .32, 1)), c).moved(d, at))
+        out.append(col(ball((0, .07, 0), R * .38, 'plush', 9, 6, (1, .7, 1)), (.95, .62, .10) if c != YEL else (.80, .40, .08)).moved(d, at))
+    return front(shift(out, (-.06, .04, 0), rot('z', .10)) + SCALP())
+
+
+def hat_pirate():      # a black hat with the brim turned up front and back, a gold edge, a skull that smiles
+    n = 60; prof = lambda t: (1.52 + .55 * abs(math.sin(t)) ** 3, .98 * (1 - abs(math.sin(t)) ** 2.4) + .10); rows = []
+    for k in (0, .3, .6, .85, 1):
+        row = []
+        for t in np.linspace(0, TAU, n + 1): R, up = prof(t); r = 1.06 + (R - 1.06) * k ** .8; row.append((r * math.cos(t) * (1 - .10 * k), .92 + up * k ** 1.5, r * math.sin(t)))
+        rows.append(row)
+    low = [[(x * 1.05, y - .03, z * 1.03) for x, y, z in q] for q in rows]; brim = col(outward(rows, 'felt', (0, -9, 0)), (.10, .10, .13)); under = col(outward(low, 'felt', (0, 9, 0)), (.10, .10, .13)); edge = tube([((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2) for a, b in zip(rows[-1][:-1], low[-1][:-1])], .085, 'gold', 7, True)
+    f = Field((-1.4, 1.4), (.7, 2.5), (-1.4, 1.4), .045); crown = col(solid(f, smax(egg(f, (0, .98, 0), (1.12, 1.12, 1.16)), .9 - f.Y, .05), 'felt', 600, longest=.5), (.12, .12, .15))
+    x = 1.52; bone = lambda a, b: col(tube([a, b], .055, 'plas', 7), WHITE); skull = [col(ball((x, 1.66, 0), .25, 'plas', 14, 10, (.45, 1, 1)), WHITE), col(rbox((x + .01, 1.44, 0), (.16, .16, .26), .05, 'plas'), WHITE)] + [ball((x + .10, 1.67, s * .10), .062, 'eye', 9, 6, (.6, 1, 1)) for s in (-1, 1)] + [tube([(x + .115, 1.50 - .03 * math.cos(u), .09 * math.sin(u)) for u in np.linspace(-1.3, 1.3, 7)], .014, 'eye', 5)] + [bone((x + .02, 1.36, -.36), (x + .02, 1.60, .36)), bone((x + .02, 1.60, -.36), (x + .02, 1.36, .36))]
+    return front(shift([crown, brim, under, edge] + skull, (-.06, .08, 0), rot('z', .10)) + SCALP())
+
+
+def hat_wizard():      # tall, blue, bent at the top, with stars and a moon
+    axis = [((-.02 * h - .10 * max(0, h - 1.5) ** 1.8), 1.0 + h, .05 * max(0, h - 1.4) ** 2) for h in np.linspace(0, 3.1, 26)]; rad = lambda h: 1.10 * (1 - h / 3.2) ** .86 + .045 * math.sin(h * 7.0) * (h < 2.6); rows = []
+    for (x, y, z), h in zip(axis, np.linspace(0, 3.1, 26)): R = max(.05, rad(h)); rows.append([(x + R * math.cos(t), y, z + R * math.sin(t)) for t in np.linspace(0, TAU, 37)])
+    NAVY = (.17, .20, .52); cone = col(outward(rows, 'felt', (-.1, 2, 0)), NAVY); tip = col(ball(axis[-1], .11, 'felt', 9, 6), NAVY); k_ = [(1.0, 0), (1.45, -.04), (1.85, .02), (2.12, .12)]
+    brim = [[(r * math.cos(t), 1.04 + y + .06 * math.sin(3 * t) * (r > 1.4), r * math.sin(t)) for t in np.linspace(0, TAU, 49)] for r, y in k_]; low = [[(x, y - .08, z) for x, y, z in r] for r in brim]
+    out = [cone, tip, col(outward(brim, 'felt', (0, -9, 0)), NAVY), col(outward(low, 'felt', (0, 9, 0)), NAVY), col(tube([(x, y - .04, z) for x, y, z in brim[-1][:-1]], .07, 'felt', 6, True), NAVY), lathe([(1.02, 1.10), (1.04, 1.16), (1.27, 1.09), (1.29, 1.02)], 'gold', 34, 'y')]
+    pts = lambda R: [((R if k % 2 == 0 else R * .44) * math.cos(PI / 2 + k * PI / 5), (R if k % 2 == 0 else R * .44) * math.sin(PI / 2 + k * PI / 5)) for k in range(10)]
+    for h, t, R in ((.72, .15, .24), (.62, 1.35, .17), (.95, 2.4, .22), (.65, 3.6, .20), (.80, 5.1, .22), (1.55, .75, .15), (1.60, 5.75, .17), (1.55, 3.0, .15), (2.15, .1, .12)):
+        i = int(round(h / 3.1 * 25)); (x, y, z), q = axis[i], rad(h) + .015; out.append(extr(pts(R), 0, .05, 'gold').moved(rot('y', PI / 2 - t) @ rot('x', -.36), (x + q * math.cos(t), y, z + q * math.sin(t))))
+    return front(shift(out, (-.10, 0, 0), rot('z', .12)) + SCALP())
+
+
+def hat_teapot():      # the best hat there is: blue and white china, lid, spout and handle
+    BLUE = (.20, .42, .82); f = Field((-1.4, 1.4), (.9, 3.2), (-1.4, 1.4), .045); pot = col(solid(f, smax(egg(f, (0, 2.02, 0), (1.20, .98, 1.20)), 1.24 - f.Y, .06), 'plas', 900, longest=.5), (.98, .98, .97))
+    bands = [lathe([(1.18, .60), (1.18, .84), (1.26, .88), (1.32, .82)], 'plas', 34, 'y'), hoop((0, 2.02, 0), 1.205, 1.205, .035, 'plas', 40, 6), hoop((0, 2.84, 0), .66, .66, .05, 'plas', 34, 6)]
+    dots = [ball((1.17 * math.cos(t), 2.32, 1.17 * math.sin(t)), .10, 'plas', 9, 6) for t in np.arange(12) / 12 * TAU + .13] + [ball((1.15 * math.cos(t), 1.70, 1.15 * math.sin(t)), .10, 'plas', 9, 6) for t in np.arange(12) / 12 * TAU]
+    lid = [col(lathe([(2.82, .62), (2.90, .62), (3.02, .42), (3.08, .14), (3.10, 0)], 'plas', 30, 'y'), (.98, .98, .97)), col(ball((0, 3.20, 0), .16, 'plas', 12, 8), BLUE)]
+    spout = tube([(0, 1.75, -1.05), (0, 1.85, -1.42), (0, 2.20, -1.62), (0, 2.62, -1.78), (0, 2.76, -1.94)], [.30, .25, .19, .15, .15], 'plas', 12); handle = tube([(0, 2.52, 1.02), (0, 2.66, 1.44), (0, 2.42, 1.80), (0, 1.94, 1.78), (0, 1.62, 1.40), (0, 1.60, 1.06)], .12, 'plas', 9)
+    return front(shift([pot] + [col(b, BLUE) for b in bands + dots] + lid + [col(spout, (.98, .98, .97)), col(handle, BLUE)], (-.06, -.02, 0), rot('z', .07)) + SCALP())
+
+
 MODELS = {k: fn for k, fn in list(globals().items()) if k.startswith('hat_')}
 META = dict(ao=1.4, gap=6)

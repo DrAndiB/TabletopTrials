@@ -22,17 +22,23 @@ const ROOMS = {
   attic: { decay: 1.25, bright: 0.45, wet: 0.2, amb: ['creak'] },
   garage: { decay: 1.5, bright: 0.55, wet: 0.25, amb: ['buzz'] },
   fireside: { decay: 0.6, bright: 0.35, wet: 0.12, amb: ['crackle', 'clock'] },
+  // bed: whose recorded background it has
+  garden: { decay: 0.3, bright: 0.5, wet: 0.05, amb: ['birds'], bed: 'hall' },
+  stairs: { decay: 1.0, bright: 0.45, wet: 0.16, amb: ['clock'], bed: 'living' },
+  dresser: { decay: 0.9, bright: 0.6, wet: 0.2, amb: [], bed: 'bedroom' },
+  freezer: { decay: 0.85, bright: 0.75, wet: 0.22, amb: ['fridge'], bed: 'kitchenNight' },
   menu: { decay: 0.8, bright: 0.5, wet: 0.1, amb: [] },
 };
 // the room each event is in
 const SCENES = {
   sprint: 'hall', hurdles: 'hall', swimming: 'bathroom', diving: 'bedroom', javelin: 'living', polevault: 'playroom',
   skijump: 'december', speedskating: 'kitchenNight', curling: 'kitchen', bobsled: 'attic', halfpipe: 'garage', biathlon: 'fireside',
+  climbing: 'kitchen', hammer: 'garden', rings: 'garden', downhill: 'stairs', figure: 'dresser', hockey: 'freezer',
 };
 
 // what 'hiss' is in each event, and which recorded loops an event needs
-const SURFACE = { skijump: 'ski', biathlon: 'ski', speedskating: 'skate', curling: 'slide', bobsled: 'sled', halfpipe: 'board' };
-const LOOPS = { skijump: ['ski', 'wind', 'fan'], biathlon: ['ski'], speedskating: ['skate'], curling: ['slide', 'brush'], bobsled: ['sled', 'wind'], halfpipe: ['board', 'wind'], diving: ['wind'], swimming: ['water'] };
+const SURFACE = { skijump: 'ski', biathlon: 'ski', speedskating: 'skate', curling: 'slide', bobsled: 'sled', halfpipe: 'board', downhill: 'ski', figure: 'skate', hockey: 'slide' };
+const LOOPS = { skijump: ['ski', 'wind', 'fan'], biathlon: ['ski'], speedskating: ['skate'], curling: ['slide', 'brush'], bobsled: ['sled', 'wind'], halfpipe: ['board', 'wind'], diving: ['wind'], swimming: ['water'], hammer: ['wind'], rings: ['wind'], downhill: ['ski', 'wind'], figure: ['skate'], hockey: ['slide'] };
 const LOOP_FULL = { hiss: 0.4, wind: 0.6, fan: 1, brush: 1, water: 1 };   // the level at which a recorded loop is at its loudest
 const MUSIC_REC = 0.2, JINGLE = 0.34, BED = 0.17;
 
@@ -240,9 +246,9 @@ export class Sound {
     const roomId = SCENES[id] || (id === 'menu' ? 'menu' : null);
     this.room = ROOMS[roomId] || null;
     // the recordings of this room and event; the others are let go
-    const bed = REC.bedLoop(roomId) ? `amb/${roomId}` : null, loops = LOOPS[id] || [];
+    const bedId = this.room?.bed || roomId, bed = REC.bedLoop(bedId) ? `amb/${bedId}` : null, loops = LOOPS[id] || [];
     REC.keepOnly('amb/', bed ? [bed] : []);
-    if (bed) REC.load(bed).then((b) => { if (b && this.sceneId === id) this.startBed(roomId); });
+    if (bed) REC.load(bed).then((b) => { if (b && this.sceneId === id) this.startBed(bedId); });
     for (const l of loops) REC.load(`loops/${l}`);
     if (!this.ctx) return;
     for (const k in this.recLoops) if (!loops.includes(k)) { const L = this.recLoops[k]; L.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); L.s.stop(this.ctx.currentTime + 1); delete this.recLoops[k]; }
@@ -261,7 +267,7 @@ export class Sound {
       else if (a === 'buzz') this.hum([120, 240, 360], 0.004, 900);
       else this.amb[a] = t + rand(0.5, 3);
     }
-    if (bed && REC.have(bed)) this.startBed(roomId);
+    if (bed && REC.have(bed)) this.startBed(bedId);
   }
 
   // the recorded background: copies of one long recording, each fading into the next; it replaces the synthesised one

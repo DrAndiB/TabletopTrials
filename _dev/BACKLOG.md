@@ -6,6 +6,17 @@
   whether any event wants a different thumb movement.
 - Halfpipe: the champions' round cannot be won by waiting for the light, only by letting go a moment before it.
 
+## Done (v35): six more events
+Asked for ("Generally works quite well for me. Can you add 6 more disciplines, 3 summer, 3 winter. Surprise me!").
+- Summer: climbing (kitchen fridge), hammer throw (picnic in the garden), flying rings (washing line in the garden).
+  Winter: downhill (duvet on the bed), figure skating (music box), ice hockey (freezer). Each has a thumb movement that no other event has: sides,
+  circles, letting go of a swing, weight, sliding in time, flicking.
+- New crowds: garden gnomes, nesting dolls, ice lollies. New sets of models: `garden`, `frost`, `dresser`. Four hats for 40 to 54 coins.
+- The waltz of the music box is our own; what the player misses stays silent, the accompaniment goes on.
+- The rules of the twelve older events are as they were, so `RULES` stays at 7 and their goes in the log still count.
+- Balanced with scripted players only. Look at first in a log: hammer (how far off the letting go is), rings (early or late against the gold), figure
+  skating (how far from the notes: the scripted players follow the thumb better than people do), hockey (share of saves).
+
 ## Done (v34): halfpipe marks (rules 7)
 - First go in a log after the swipe fix: 295 points, 20 of 20 tricks right, three a jump (79 before). The marks had been
   lowered together with the fix, for test players who manage two a jump: gold back to 155, champions 190 -> 240.

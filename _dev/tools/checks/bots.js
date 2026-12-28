@@ -1,5 +1,5 @@
 import('/js/events/swimming.js').then((m) => { window.__dolphin = m.dolphin; });
-// Scripted players for all twelve events: how hard is a go, in numbers? sigma = how far off their timing is, in seconds.
+// Scripted players for all eighteen events: how hard is a go, in numbers? sigma = how far off their timing is, in seconds.
 //   TABLE('sprint')     win rates, results and seconds for three players at four levels
 //   GO('sprint', 1, 0.045)   one go: { value, text, place, sec }
 //   AUTO(0.045)         plays whatever is on by itself in real time; with window.REAL = 1 through real pointer events
@@ -261,3 +261,82 @@ window.HUMAN = (on = true) => { for (const k of ['swimming', 'halfpipe']) { BOT[
 
 // plays by itself in real time, whatever event is on: AUTO(sigma) once
 window.AUTO = (sigma = 0.045) => { let ev = null, c, st; const f = () => { requestAnimationFrame(f); const g = __tt.game; if (g.state !== 'running' || g.paused) { ev = null; return; } const key = g.ev.ctx.rand; if (key !== ev) { ev = key; c = CTL(); st = {}; } c.tick(); BOT[g.def.id](g.ev, c, st, sigma); }; f(); };
+// Speed climbing: looks, taps the side it saw; now and then the wrong one
+BOT.climbing = (e, c, st, sigma) => {
+  startTap(e, c, st, sigma);
+  if (e.phase !== 'race') return;
+  const t = __tt.game.time, m = e.me;
+  if (m.slip > 0) { st.at = t + 0.12 + sigma; return; }
+  if (m.leap > 0.08) { st.at = t + 0.1 + sigma * 1.5; return; }
+  st.at ??= t + 0.15;
+  if (t < st.at || m.k >= e.route.length) return;
+  const side = Math.random() < sigma * 0.55 ? -e.route[m.k] : e.route[m.k];
+  c.press(innerWidth / 2 + side * innerWidth * 0.2, innerHeight * 0.75); c.release();
+  st.at = t + 0.18 + sigma * 1.7 + Math.abs(G()) * sigma * 0.8;
+};
+// Hammer throw: the thumb draws circles, faster and faster, and lets go when the bag comes round to the gold
+BOT.hammer = (e, c, st, sigma) => {
+  if (e.phase !== 'spin') { if (c.down) c.release(); return; }
+  const t = __tt.game.time, u = Math.min(innerWidth, innerHeight) / 360, r = 42 * u, X = innerWidth / 2, Y = innerHeight * 0.74;
+  if (st.n !== e.n || (!c.down && t > (st.again || 0))) { st.n = e.n; st.a = 0; st.t0 = t; st.last = t; st.f = 2.45 - sigma * 9 + G() * sigma * 2; st.wait = 3.1 + G() * 0.4; st.err = G() * sigma; c.press(X + r, Y); }
+  if (!c.down) return;
+  const k = t - st.t0, f = st.f * Math.min(1, 0.45 + k * 0.5);
+  st.a += (t - st.last) * f * 6.2832; st.last = t;
+  if (t > (st.mv || 0)) { st.mv = t + 1 / 60; c.move(X + Math.cos(st.a) * r * (1 + 0.1 * Math.sin(st.a * 2)), Y + Math.sin(st.a) * r); }
+  // looks at the bag, not at the thumb: how long ago it was in the middle of the gold
+  if (k > st.wait) { const off = ((((e.phi * e.turn + Math.PI / 2 + Math.PI) % 6.2832) + 6.2832) % 6.2832) - Math.PI, w = Math.max(4, Math.abs(e.w)); if (off / w >= st.err && off / w < st.err + 0.04) { c.release(); st.again = t + 0.6; } }
+};
+// Flying rings: lets go when the dots turn gold, a little early or late
+BOT.rings = (e, c, st, sigma) => {
+  if (e.phase === 'count' && e.gone != null && !st.go) { st.go = 1; c.later(Math.max(0.12, 0.24 + G() * sigma), () => c.press()); return; }
+  if (e.phase !== 'race') { if (c.down && e.phase !== 'count') c.release(); return; }
+  const b = e.b, t = __tt.game.time;
+  if (!b.on) { if (!c.down && b.since > 0.12) c.press(); st.k = null; return; }
+  if (!c.down) { c.press(); return; }
+  if (st.k !== b.k) { st.k = b.k; st.at = t + Math.max(0.15, e.opensIn() + 1.2 * sigma + G() * sigma * 0.9); }
+  if (t >= st.at) { c.release(); st.at = t + 0.3; }
+};
+// Downhill: holds where the ground goes down, lets go before it comes up, and dives onto the next slope; late by as much as
+// the hands are slow, and not always right
+import('/js/events/downhill-physics.js').then((m) => { window.__hill = m; });
+BOT.downhill = (e, c, st, sigma) => {
+  startTap(e, c, st, sigma);
+  if (e.phase !== 'race') { if (e.phase === 'over' && c.down) c.release(); return; }
+  const { ground, step } = window.__hill, t = __tt.game.time, s = e.s; st.q ??= [];
+  if (t >= (st.look || 0)) {
+    st.look = t + 0.03; let want;
+    if (!s.air) want = ground(e.P, s.x + s.vx * 0.03).k < -0.12; else {
+      const o = { ...s }; let q = 0; for (let i = 0; i < 160; i++) { const r = step(o, true, 1 / 60, e.P); if (r && r.land != null) { q = r.land; break; } }
+      want = q > 0.93 && ground(e.P, o.x).k < -0.3;
+    }
+    if (want !== st.w) { st.w = want; st.q.push([t + Math.max(0, sigma * 1.25 + G() * sigma), want]); }
+  }
+  while (st.q.length && st.q[0][0] <= t) { const w = st.q.shift()[1]; if (w && !c.down) c.press(); else if (!w && c.down) c.release(); }
+};
+// Figure skating: the thumb goes from note to note, a little beside them, and lets go on the stars
+BOT.figure = (e, c, st, sigma) => {
+  if (e.phase !== 'skate') { if (c.down) c.release(); return; }
+  const t = __tt.game.time, one = Math.min(innerWidth, innerHeight) / 360, n = e.notes[e.next]; if (!n) return;
+  if (!c.down) { if (t > (st.again || 0) && !e.air) { c.press(innerWidth / 2, innerHeight * 0.72); st.from = null; } return; }
+  if (st.i !== n.i) { st.i = n.i; st.from = [e.tx, e.tz, e.now]; st.ex = G() * sigma * 30; st.ez = G() * sigma * 34; st.late = sigma * 0.6 + G() * sigma * 0.6; st.up = G() * sigma; }
+  st.from ??= [e.tx, e.tz, e.now];
+  if (n.star && e.now >= n.t + st.up - 0.004) { c.release(); st.again = t + 0.36; return; }
+  // there a moment before the beat, as the skater comes a little after the thumb
+  const [x0, z0, t0] = st.from, T = Math.max(0.08, n.t - 0.11 + st.late - t0), u = Math.min(1, Math.max(0, (e.now - t0) / T)), k = u * u * (3 - 2 * u), wx = x0 + (n.x + st.ex - x0) * k, wz = z0 + (n.z + st.ez - z0) * k;
+  if (t > (st.mv || 0)) { st.mv = t + 1 / 60; c.move(c.x + ((wx - e.tx) / e.sx) * one, c.y + ((wz - e.tz) / e.sz) * one); }
+};
+// Ice hockey: looks where the penguin is (a little late), waits for a gap, takes the gold one if it is open, flicks not quite straight
+BOT.hockey = (e, c, st, sigma) => {
+  const t = __tt.game.time; if (e.phase !== 'play') { if (c.down) c.release(); return; }
+  (st.seen ??= []).push([t, e.g.x, e.g.v]); while (st.seen.length > 1 && st.seen[1][0] < t - (0.1 + sigma * 2.2)) st.seen.shift();
+  if (st.go) {   // the flick itself: 90 units in five hundredths of a second
+    const u = Math.min(1, (t - st.go.t) / 0.05), one = Math.min(innerWidth, innerHeight) / 360; c.move(st.go.x + st.go.d[0] * 90 * u * one, st.go.y + st.go.d[1] * 90 * u * one); if (u >= 1) { c.release(); st.go = null; st.n = e.shots; } return;
+  }
+  if (e.p.state !== 'lie') { st.t0 = null; return; }
+  st.t0 ??= t + 0.24 + Math.abs(G()) * sigma * 2; if (t < st.t0) return;
+  const [, gx, gv] = st.seen[0], see = e.at([0.2, 0.17, 0.15, 0.135]), top = e.at([28, 42, 52, 60]), len = 46 / 150, room = (x) => { const s = Math.sign(x - gx), run = Math.max(0, top * (len - see) * (gv * s > 0 ? 1 : 0.45)); return Math.abs(x - gx) - run - 4.6; };
+  const free = (x) => !e.cubes.some((q) => q.visible && Math.abs(q.position.x - (e.p.x + (x - e.p.x) * ((12 - q.position.z) / 46))) < 5.5), waited = t - st.t0;
+  let x = null; if (room(e.gateX) > 0.5 && free(e.gateX)) x = e.gateX; else for (const y of [-9.5, 9.5, -6, 6]) if (waited > 0.35 && room(y) > 1.2 && free(y)) { x = y; break; }
+  if (x == null && waited > 1.2) x = gx > 0 ? -9.5 : 9.5; if (x == null) return;
+  const [dx, dy] = e.flickFor(x), a = G() * sigma * 1.15, s = Math.sin(a), k = Math.cos(a); st.go = { t, x: innerWidth / 2, y: innerHeight * 0.78, d: [dx * k - dy * s, dx * s + dy * k] }; c.press(st.go.x, st.go.y);
+};

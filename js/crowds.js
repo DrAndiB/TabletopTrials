@@ -1,5 +1,5 @@
-// The spectators: plush toys, rubber ducks, gingerbread people, snowmen, boiled eggs, tin robots and penguins.
-// Modelled in Blender (_dev/models/crowd.py), instanced, so a whole crowd is a few draw calls. All of them take spots
+// The spectators: plush toys, rubber ducks, gingerbread people, snowmen, boiled eggs, tin robots, penguins, garden gnomes,
+// ice lollies and nesting dolls. Modelled in Blender (_dev/models/crowd.py, garden.py, frost.py, dresser.py), instanced, so a whole crowd is a few draw calls. All of them take spots
 // [{ x, y, z, ry, size }] (ry = 0 faces +z) and are moved with update(t, level): the more excited, the higher they hop.
 import * as THREE from '../vendor/three.bundle.js';
 import { roomModels } from './models.js';
@@ -21,7 +21,7 @@ class HopCrowd {
   add(path, who = null, color = null, { arms = false, cast = 'round' } = {}) {
     who ||= this.spots.map((_, i) => i);
     if (!who.length) return null;
-    const mesh = this.models.many('crowd/' + path, who.map((i) => ({ x: 0, y: 0, z: 0, color: color ? color(i) : null })), { cast });
+    const mesh = this.models.many(path.includes('/') ? path : 'crowd/' + path, who.map((i) => ({ x: 0, y: 0, z: 0, color: color ? color(i) : null })), { cast });
     mesh.frustumCulled = false; for (const c of mesh.children) c.frustumCulled = false;
     mesh.userData.crowd = this;
     this.meshes.push({ mesh, who, arms });
@@ -130,6 +130,37 @@ export function penguinCrowd(parent, spots, seed = 17) {
   const c = new HopCrowd(parent, spots, seed);
   c.add('penguin');
   c.add('penguin_hat', spots.map((_, i) => i).filter(() => c.r() < 0.5), (i) => [0xd9472b, 0x2f6fe0, 0xf2c230, 0x2fae5a, 0x8a55c9][i % 5], { cast: false });
+  c.update(0, 0);
+  return c;
+}
+
+// garden gnomes in felt hats (models: 'garden')
+export function gnomeCrowd(parent, spots, seed = 19) {
+  // a long row in pieces, so that those out of the picture are not drawn
+  if (spots.length > 12) {
+    const all = [], n = Math.ceil(spots.length / 8); for (let k = 0; k < n; k++) all.push(gnomeCrowd(parent, spots.slice(k * 8, k * 8 + 8), seed + k));
+    for (const c of all) for (const { mesh } of c.meshes) for (const m of [mesh, ...mesh.children]) { m.computeBoundingSphere(); m.boundingSphere.radius += 8; m.frustumCulled = true; }
+    return { spots, update: (t, level) => { for (const c of all) c.update(t, level); } };
+  }
+  const c = new HopCrowd(parent, spots, seed), coats = [0x2f6fe0, 0x2fae5a, 0xd9472b, 0x8a55c9, 0xef7d2c], hats = [0xd9472b, 0xd9472b, 0x2f6fe0, 0xf2c230, 0x2fae5a];
+  c.add('garden/gnome', null, (i) => coats[i % 5]);
+  c.add('garden/gnome_hat', null, (i) => hats[(i * 3 + 1) % 5], { cast: false });
+  c.update(0, 0);
+  return c;
+}
+
+// ice lollies (models: 'frost')
+export function lollyCrowd(parent, spots, seed = 23) {
+  const c = new HopCrowd(parent, spots, seed);
+  c.add('frost/lolly', null, (i) => spots[i].color ?? [0xe8482f, 0xf2a81e, 0x4fb84a, 0xd9559a, 0x4a9be0, 0x8a55c9][i % 6], { cast: 'box' });
+  c.update(0, 0);
+  return c;
+}
+
+// nesting dolls (models: 'dresser')
+export function dollCrowd(parent, spots, seed = 29) {
+  const c = new HopCrowd(parent, spots, seed);
+  c.add('dresser/doll', null, (i) => spots[i].color ?? [0xd9472b, 0x2f6fe0, 0x2fae5a, 0xf2a81e, 0x8a55c9][i % 5]);
   c.update(0, 0);
   return c;
 }

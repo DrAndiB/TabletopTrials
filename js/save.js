@@ -60,4 +60,8 @@ export const HATS = [
   { id: 'unicorn', name: 'Unicorn horn', need: 28 },
   { id: 'duck', name: 'Duck on the head', need: 32 },
   { id: 'crown', name: 'Paper crown', need: 36 },
+  { id: 'wreath', name: 'Flower wreath', need: 40 },
+  { id: 'pirate', name: 'Pirate hat', need: 45 },
+  { id: 'wizard', name: 'Wizard\'s hat', need: 50 },
+  { id: 'teapot', name: 'Teapot', need: 54 },
 ];
