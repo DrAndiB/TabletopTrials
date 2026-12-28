@@ -30,7 +30,7 @@ freezer, with stuffed animals, garden gnomes and ice lollies watching. Sibling o
 | Bobsled | Slide to steer onto the gold strips, round the toys left in the tube. |
 | Halfpipe | Hold, let go when the gold lights up for height, swipe where the arrow points for tricks. Land in time. |
 | Biathlon | Three laps, a stop at the range after the first two. Hold and let go to keep the pulse in the green: the longer, the faster. Let go before the range; there, tap as the sight crosses the cap. |
-| Downhill | Over the folds of a duvet: hold on the way down to be heavy, let go before the hill to fly. |
+| Downhill | Down the stairs on the folds of a duvet: hold on the way down to be heavy, let go before the hill to fly. |
 | Figure skating | On the mirror of a music box: slide from note to note and be there when the ring closes; on a star, let go to jump. What you catch, you hear. |
 | Ice hockey | Twenty seconds in the freezer: flick the liquorice past the penguin. Through the gold gate it counts three. |
 
