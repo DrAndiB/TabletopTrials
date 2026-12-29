@@ -32,7 +32,7 @@ class Climbing extends FridgeStage {
       c.k = 0; c.y = 0; c.x = laneX(c.i); c.side = 1; c.pull = 1; c.top = null; c.slip = 0; c.leap = 0;
       if (!c.me) c.pace = new Pacer(HOLDS, c.c.value, { tau: 0.35, seed: c.i + Math.floor(this.r() * 900), wobble: 0.02, delay: 0.2 });
     }
-    this.taps = 0; this.slips = 0; this.leaps = 0; this.said = false;
+    this.taps = 0; this.wrong = []; this.last = ''; this.slips = 0; this.leaps = 0; this.said = false;
     this.cut();
   }
   start() { this.beginCount(); this.ctx.hud.hint('sides', 'Tap left or right: where the next magnet is'); this.ladder(); }
@@ -43,15 +43,15 @@ class Climbing extends FridgeStage {
     if (m.leap > 0.08 || m.k >= HOLDS) return;
     if (m.slip > 0) return;
     if (side !== this.route[m.k]) {
-      m.slip = this.at(SLIP); m.k = Math.max(0, m.k - 1); this.slips++; hud.combo(0);
+      this.wrong.push(`${m.k + 1}${this.last}`); this.last = 's'; m.slip = this.at(SLIP); m.k = Math.max(0, m.k - 1); this.slips++; hud.combo(0);
       this.miss(this.slips % 2 ? 'Other side!' : 'Slipped!', { dur: 0.6 }); sound.stumble();
       return;
     }
-    m.side = side; m.k++; m.pull = 0; this.taps++;
+    m.side = side; m.k++; m.pull = 0; this.taps++; this.last = '';
     this.hit(1, null);
     this.dust(m);
     if (this.streak % LEAP === 0 && m.k < HOLDS - 1) {
-      const far = Math.min(FAR, HOLDS - 1 - m.k); m.k += far; m.leap = 0.34; this.leaps++; m.side = this.route[m.k - 1];
+      const far = Math.min(FAR, HOLDS - 1 - m.k); m.k += far; m.leap = 0.34; this.leaps++; this.last = 'l'; m.side = this.route[m.k - 1];
       hud.say('Leap!', 'gold', { dur: 0.7 }); sound.whoosh(0.9); this.ctx.buzz('good'); this.punch(0.05);
     }
     if (m.k >= HOLDS) this.finish();
@@ -68,7 +68,7 @@ class Climbing extends FridgeStage {
     hud.num(this.value.toFixed(2), ''); hud.bump();
     hud.say(place === 0 ? 'First!' : ORD[place], place === 0 ? 'gold' : 'white', { big: true, dur: 1.2 });
     for (let k = 0; k < 26; k++) this.particles.emit(laneX(m.i), holdY(HOLDS) + 2, 3, { spread: 16, up: 10, color: COLORS[k % 6], size: 0.9, life: 0.9, grav: 34 });
-    this.jot(`${this.value.toFixed(2)} s, ${this.taps} right (${(this.taps / Math.max(1, this.clock)).toFixed(1)} a second), ${this.slips} wrong, ${this.leaps} leaps`);
+    this.jot(`${this.value.toFixed(2)} s, ${this.taps} right (${(this.taps / Math.max(1, this.clock)).toFixed(1)} a second), ${this.slips} wrong, ${this.leaps} leaps${this.wrong.length ? `; wrong at magnet (l right after a leap, s after a slip) ${this.wrong.join(' ')}` : ''}`);
   }
 
   // who is how high: the rivals by their pace, whoever is at the top by their time

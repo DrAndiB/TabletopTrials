@@ -1,21 +1,30 @@
 // Downhill: over the duvets on the big staircase. Hold and the skier crouches and gets heavy: on the gold, that is on the way
 // down, it pushes. Let go before the hill comes up again and it throws you into the air. Coming down along the next slope
-// keeps all the speed and a little more; flat onto a hill and the feathers fly.
+// keeps all the speed and a little more; flat onto a hill and the feathers fly. In the air a spot on the duvet shows where
+// it would come down with the thumb held from now on: a red ring would be a bump, a green disc would not.
+// The ring can be seen on its way to the gold, so the thumb can be ready: the right moment is over in a tenth of a second.
+import * as THREE from '../../vendor/three.bundle.js';
 import { StairsStage, LANES } from '../stages/downhill.js';
 import { ground, step, LEN } from './downhill-physics.js';
 import { POSES, REST, blendPose } from '../figurine.js';
 import { clamp, damp, lerp, Pacer, ORD } from '../play.js';
 
-const PAR = [14.6, 12.4, 11.5, 10.9, 10.4];
+const PAR = [13.2, 11.5, 10.8, 10.3, 10.0];
 const V0 = [36, 46, 56];             // speed out of the gate: late, good, flying start
 const SMOOTH = 0.965, BUMP = 0.86;   // how much along the slope a landing has to be
 const BIG = 0.85;                    // seconds in the air that are worth a word
 
 class Downhill extends StairsStage {
+  async build() {
+    await super.build();
+    this.mark = new THREE.Group(); this.mark.visible = false; this.ctx.kit.group.add(this.mark);
+    const part = (g, color, order) => { const m = new THREE.Mesh(g.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false })); m.renderOrder = order; this.mark.add(m); return m; };
+    part(new THREE.RingGeometry(3.2, 5.6, 40), 0xffffff, 3); this.markRing = part(new THREE.RingGeometry(3.6, 5.1, 40), 0xffffff, 4); this.markDisc = part(new THREE.CircleGeometry(3.7, 32), 0x1f9d4d, 4);
+  }
   reset() {
     this.setMarks(this.at(PAR), 0.62, (v) => `${v.toFixed(2)} s`, { better: 'lower' });
     this.s = { x: 0, y: ground(this.P, 0).y, vx: 0, vy: 0, air: false, airT: 0 };
-    this.clock = 0; this.hold = false; this.place = null; this.smooth = 0; this.bumps = 0; this.jumps = 0; this.airSum = 0; this.held = 0; this.heldOk = 0; this.streak = 0; this.tilt = 0; this.crouch = 0; this.squash = 0;
+    this.clock = 0; this.hold = false; this.place = null; this.smooth = 0; this.bumps = 0; this.jumps = 0; this.airSum = 0; this.held = 0; this.heldOk = 0; this.streak = 0; this.tilt = 0; this.crouch = 0; this.squash = 0; this.lands = [];
     for (const p of this.racers) { p.x = 0; p.y = this.s.y; p.vy = 0; p.top = null; p.tilt = 0; if (!p.me) p.pace = new Pacer(LEN, p.c.value, { tau: 0.7, seed: p.i + Math.floor(this.r() * 900), wobble: 0.02, delay: 0.25 }); }
     this.cut();
   }
@@ -46,7 +55,7 @@ class Downhill extends StairsStage {
       if (e === 'off') { this.offV = Math.hypot(s.vx, s.vy); if (this.offV > 60 && s.vy > 8) sound.play('whoosh', { v: 0.5, rate: 0.9 }); } else if (e && e.t > 0.22) this.land(e);
       const v = Math.hypot(s.vx, s.vy);
       hud.num(this.clock.toFixed(1), `${Math.round(v)} km/h`); hud.combo(this.streak >= 2 ? this.streak : 0);
-      if (s.x > 240) hud.hint('');
+      if (s.air && s.airT > 0.12 && s.x > 90 && s.x < 460) hud.hint('hold', 'In the air: hold when the ring is on the gold'); else if (s.x > 240) hud.hint('');
       if (s.x >= LEN) this.finish(); else if (this.clock > 60) { this.done(60, 'Time is up', { dnf: true }); return; }
     } else {
       // out over the landing, and stop
@@ -60,7 +69,7 @@ class Downhill extends StairsStage {
 
   fluff(n, up) { this.particles.emit(this.s.x, this.s.y + 1, LANES[0], { n, spread: 26, up, color: 0xffffff, size: 1.3, life: 0.9, alpha: 0.9, grav: 14 }); }
   land({ land: q, t }) {
-    const { sound, hud } = this.ctx; this.jumps++; this.squash = 1;
+    const { sound, hud } = this.ctx; this.jumps++; this.squash = 1; this.lands.push(Math.round(q * 100));
     if (q > SMOOTH) { this.smooth++; this.hit(2, t > BIG ? 'Whee!' : 'Smooth!', { dur: 0.6, punch: 0.05 }); this.fluff(6, 8); sound.play('soft', { v: 0.7 }); } else if (q > BUMP) { this.streak = 0; hud.combo(0); this.ctx.feel?.('g'); sound.play('soft', { v: 0.8 }); this.fluff(8, 10); } else { this.bumps++; this.miss('Bump!', { dur: 0.6, shake: 0.6 }); sound.play('pillow', { v: 0.9 }); this.fluff(34, 26); }
   }
 
@@ -69,18 +78,26 @@ class Downhill extends StairsStage {
     this.value = Math.round(this.clock * 100) / 100; this.me.top = this.clock; this.to('over'); this.hold = false; hud.hint(''); hud.combo(0); sound.bell(); this.punch(0.08);
     const place = (this.place = this.ladder());
     hud.num(this.value.toFixed(2), ''); hud.bump(); hud.say(place === 0 ? 'First!' : ORD[place], place === 0 ? 'gold' : 'white', { big: true, dur: 1.2 });
-    this.jot(`${this.value.toFixed(2)} s, ${this.jumps} jumps, ${this.smooth} smooth, ${this.bumps} bumps, in the air ${Math.round((this.airSum / this.clock) * 100)}%, held ${this.held.toFixed(1)} s on the ground, ${Math.round((this.heldOk / Math.max(0.01, this.held)) * 100)}% of it downhill`);
+    this.jot(`${this.value.toFixed(2)} s, ${this.jumps} jumps, ${this.smooth} smooth, ${this.bumps} bumps, in the air ${Math.round((this.airSum / this.clock) * 100)}%, held ${this.held.toFixed(1)} s on the ground, ${Math.round((this.heldOk / Math.max(0.01, this.held)) * 100)}% of it downhill; landings (100 = along the slope) ${this.lands.join(' ')}`);
   }
 
   frame(dt, real) {
     const tt = this.ctx.time(), P = this.phase, s = this.s, { sound, hud } = this.ctx, v = Math.hypot(s.vx, s.vy);
     this.excite = P === 'over' ? 0.85 : P === 'race' ? 0.45 : 0.15;
     this.ambient(dt, tt, s.x, s.y);
-    this.poseMe(dt, tt, v);
+    this.poseMe(dt, tt, v); this.showSpot();
     for (const p of this.racers) if (!p.me) this.poseRival(p, dt, tt);
     const go = P === 'race' || P === 'over'; sound.setLoop('hiss', go && !s.air ? clamp(v / 260, 0, 0.45) : 0); sound.setLoop('wind', go ? clamp((v - 40) / 160, 0, 0.6) : 0);
     hud.rush(P === 'race' ? clamp((v - 95) / 90, 0, 0.5) : 0);
     this.camera(real, tt, v);
+  }
+
+  // where it comes down if the thumb holds from now on
+  showSpot() {
+    const m = this.mark, s = this.s; m.visible = false; if (this.phase !== 'race' || !s.air || s.airT < 0.08) return;
+    const o = { ...s }; let e = null; for (let i = 0; i < 180 && !e; i++) e = step(o, true, 1 / 60, this.P);
+    if (!e || e.land == null || e.t - s.airT < 0.07) return;
+    const g = ground(this.P, o.x); m.visible = true; m.position.set(o.x, g.y + 0.5, LANES[0]); m.rotation.z = Math.atan(g.k); const ok = e.land > BUMP; this.markDisc.visible = ok; this.markRing.material.color.set(ok ? 0x1f9d4d : 0xe0342a); const k = 1 + 0.06 * Math.sin(this.ctx.time() * 14); m.scale.set(k, 1, k);
   }
 
   put(p, x, y, tilt) { p.fig.root.position.set(x, y, p.z); p.fig.root.rotation.set(0, Math.PI / 2, tilt); }
@@ -127,7 +144,7 @@ class Downhill extends StairsStage {
 
 export default {
   id: 'downhill', name: 'Downhill', season: 'Winter', better: 'lower',
-  how: [{ g: 'hold', text: '<b>Hold</b> on the gold, on the way down.' }, { g: 'release', text: '<b>Let go</b> before the hill, and fly over it.' }],
+  how: [{ g: 'hold', text: '<b>Hold</b> on the gold, on the way down.' }, { g: 'release', text: '<b>Let go</b> before the hill and fly. <b>Hold</b> again when the ring is on the gold.' }],
   goal: 'Down the stairs, first into the hall',
   models: ['living', 'home'],
   loading: 'Shaking out the duvets…',

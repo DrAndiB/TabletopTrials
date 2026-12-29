@@ -6,6 +6,26 @@
   whether any event wants a different thumb movement.
 - Halfpipe: the champions' round cannot be won by waiting for the light, only by letting go a moment before it.
 
+## Done (v36): the first log of the six new events (rules 8)
+After 75 goes in the six new events, 53 of 54 coins. Wishes for it: gold in the rings only without a fall, skating stays quite challenging, hockey and climbing
+as they are, the downhill harder.
+- Rings: 27 goes, 61 falls. The player let go about 0.4 s after every catch; the gold came after 0.24 to 0.35 s, but after a jump that was
+  0.24 s late only after 0.42 s, because the swing started from its lowest again: 14 of 27 fell. `LOW` is now close to `MID`, so the rhythm holds. A
+  gold mark on the way of the hands shows where to let go; a moment too soon still counts (`EARLY`, less from round to round). From
+  `GOLD` on (also when the rivals ease off) a fall costs so much that only a run without one wins.
+- Figure skating: 27% of the notes missed after a caught one, 68% after a missed one, 8% with two beats of time. The skater keeps closer to the
+  thumb, a note counts a moment before and after its ring closes, circles about a tenth bigger; in bronze the box plays the middle notes of the
+  quick bars itself. Marks are a share of all points now, hard to get on purpose.
+- Downhill: 43 of 69 landings were bumps, but the coins came quickly. A ring on the duvet shows where holding now would land (red: a bump, green:
+  not), marks about 7% faster.
+- Hammer: a wider way out for bronze (the first throws went into the net, let go too late). Climbing and hockey: rules untouched.
+- Log: how early or late a fall was, how far off a missed note, how clean every landing, which wrong taps came right after a leap (l) or a slip (s),
+  seconds to aim.
+- `FIT` in `_dev/tools/checks/bots.js`: players fitted to this log for rings and skating (`TABLE('rings', 40, [['log', 'log']])`). The others are far
+  better than people there; use these for the marks.
+- Not done, as the player finds climbing easy enough: 9 of 29 wrong taps came right after a leap, 8 right after a slip (one magnet back, so
+  "Other side!" is often wrong then).
+
 ## Done (v35): six more events
 Asked for ("Generally works quite well for me. Can you add 6 more disciplines, 3 summer, 3 winter. Surprise me!").
 - Summer: climbing (kitchen fridge), hammer throw (picnic in the garden), flying rings (washing line in the garden).

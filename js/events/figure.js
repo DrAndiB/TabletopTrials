@@ -1,6 +1,7 @@
 // Figure skating on a music box. Put the thumb anywhere and slide: the skater goes where the thumb goes. The notes of the
 // melody stand on the mirror, and a ring closes round each of them in time; be there when it closes, and the note sounds.
 // Notes that are missed stay silent, so the better the skating, the more of the tune can be heard. On a star, let go: a jump.
+// For bronze the box plays the middle notes of the quick bars itself, so that there is time to look at the next one.
 import * as THREE from '../../vendor/three.bundle.js';
 import { MusicBoxStage, ICE, RAD } from '../stages/figure.js';
 import { POSES, REST, blendPose } from '../figurine.js';
@@ -16,9 +17,11 @@ const TUNE = [
   [1, 91], [1, 90], [1, 88], [2, 95], [1, 93], [1, 86], [1, 88], [1, 90], [3, 91, 1],
 ];
 const CHORDS = [[43, 59, 62], [52, 59, 64], [50, 57, 60], [43, 59, 62], [45, 57, 60], [50, 59, 62], [45, 57, 61], [50, 57, 62], [48, 60, 64], [43, 59, 62], [45, 57, 60], [43, 59, 62], [52, 59, 64], [43, 59, 62], [50, 57, 60], [43, 59, 62]];
-const BARS = CHORDS.length, MOST = TUNE.reduce((s, n) => s + (n[2] ? 10 : 3), 0);
-const PAR = [74, 98, 114, 122, 127];
-const REACH = [5.6, 4.9, 4.3, 3.9];      // how near is near enough
+const BARS = CHORDS.length;
+const PAR = [0.7, 0.67, 0.7, 0.76, 0.82];      // of all the points there are (fewer for bronze); hard to get on purpose
+const REACH = [6.2, 5.4, 4.8, 4.3];      // how near is near enough
+const SOON = 0.08, LATE = 0.16;          // and when: so many seconds before and after the ring has closed
+const ALL = 0.6;                         // from this round on every note has to be skated
 const STEP = [11.5, 14, 16, 18];         // how far it is from beat to beat
 const AIR = 0.62, SHOW = 2.6 * BEAT;     // seconds in the air; how long before its beat a note appears
 const EDGE = RAD - 3.2;
@@ -36,19 +39,20 @@ class Figure extends MusicBoxStage {
   }
 
   reset() {
-    this.setMarks(Math.round(this.at(PAR)), 7, (v) => `${Math.round(v)} points`, { step: 1 });
     this.score = 0; this.caught = 0; this.jumps = 0; this.perfect = 0; this.place = null; this.streak = 0; this.offs = [];
     this.x = 0; this.z = 4; this.vx = this.vz = 0; this.tx = 0; this.tz = 4; this.held = false; this.air = null; this.spin = 0; this.head = 0; this.bar = -1; this.spiral = 0; this.y = 0; this.away = false;
-    this.next = 0; this.notes = this.steps(); this.now = -IN - 0.35;
+    this.next = 0; this.auto = []; this.notes = this.steps(); this.now = -IN - 0.35;
+    this.most = this.notes.reduce((s, n) => s + (n.star ? 10 : 3), 0); this.setMarks(Math.round(this.at(PAR) * this.most), 7, (v) => `${Math.round(v)} points`, { step: 1 });
     this.cut();
   }
   // where the notes stand: arcs that turn now one way, now the other, and stay on the mirror
   steps() {
     const out = [], L = this.at(STEP), r = this.r; let t = 0, x = 0, z = 4, a = r() * TAU, bend = r() < 0.5 ? 1 : -1, gap = 1.2;
-    TUNE.forEach(([len, midi, star], i) => {
+    TUNE.forEach(([len, midi, star]) => {
+      if (this.lv < ALL && t % 3 === 1) { this.auto.push({ t: t * BEAT, midi, len: len * BEAT }); t += len; gap += len; return; }
       const d = Math.min(24, L * Math.min(2, gap)); let b = a + bend * (0.55 + r() * 0.5), k = 0, nx, nz;
       do { nx = x + Math.sin(b) * d; nz = z + Math.cos(b) * d; b += bend * 0.35; k++; } while (Math.hypot(nx, nz) > RAD - 7.5 && k < 40);
-      x = clamp(nx, -21, 21); z = clamp(nz, -21, 21); a = b - bend * 0.35; out.push({ i, t: t * BEAT, len: len * BEAT, midi, star: !!star, x, z, state: 0, at: 0 }); t += len; gap = len; if (star || r() < 0.16) bend = -bend;
+      x = clamp(nx, -21, 21); z = clamp(nz, -21, 21); a = b - bend * 0.35; out.push({ i: out.length, t: t * BEAT, len: len * BEAT, midi, star: !!star, x, z, state: 0, at: 0 }); t += len; gap = len; if (star || r() < 0.16) bend = -bend;
     });
     return out;
   }
@@ -59,6 +63,7 @@ class Figure extends MusicBoxStage {
     const { stick, hud } = this.ctx, evs = this.ctx.presses();
     if (this.phase !== 'skate' && this.phase !== 'bow') return;
     this.now += dt; this.music();
+    while (this.auto.length && this.now >= this.auto[0].t) { const a = this.auto.shift(); this.ctx.sound.note('glk', a.midi, { v: 0.45, dur: a.len + 0.5 }); }
     // the thumb: the skater follows it, wherever on the screen it is
     for (const e of evs) {
       if (e.key) { if (e.k === 'down' && (stick.keys.has('Space') || stick.keys.has('Enter'))) this.jump(); continue; }     // the arrows steer, space jumps
@@ -71,10 +76,10 @@ class Figure extends MusicBoxStage {
     }
     if (stick.keys.size) { this.tx = clamp(this.tx + stick.kx * 46 * dt, -EDGE, EDGE); this.tz = clamp(this.tz - stick.ky * 46 * dt, -EDGE, EDGE); }
     // a skater glides: it comes after the thumb a little later
-    const W = 17, Z = 0.92; this.vx += (W * W * (this.tx - this.x) - 2 * Z * W * this.vx) * dt; this.vz += (W * W * (this.tz - this.z) - 2 * Z * W * this.vz) * dt; this.x += this.vx * dt; this.z += this.vz * dt;
+    const W = 24, Z = 0.92; this.vx += (W * W * (this.tx - this.x) - 2 * Z * W * this.vx) * dt; this.vz += (W * W * (this.tz - this.z) - 2 * Z * W * this.vz) * dt; this.x += this.vx * dt; this.z += this.vz * dt;
     if (this.air) { this.air.t += dt; if (this.air.t >= AIR) { this.air = null; this.ctx.sound.play('skate', { v: 0.7 }); this.particles.emit(this.x, ICE + 0.3, this.z, { n: 9, spread: 14, up: 6, color: 0xffffff, size: 0.7, life: 0.4, grav: 30 }); } }
     if (this.phase === 'skate') this.judge();
-    if (this.phase === 'bow' && this.t > 2.3) this.done(this.score, `${this.caught} of ${TUNE.length} notes, ${this.jumps} of 3 jumps`);
+    if (this.phase === 'bow' && this.t > 2.3) this.done(this.score, `${this.caught} of ${this.notes.length} notes, ${this.jumps} of 3 jumps`);
     const n = this.notes[this.next];
     if (this.phase === 'skate') hud.hint(...(!n ? [''] : n.star && n.t - this.now < 2.4 ? ['release', 'Let go on the star: jump!'] : this.next < 5 ? ['slide', 'Slide: be on the note when its ring closes'] : !this.held && !this.air && n.t - this.now < 1.2 ? ['slide', 'Slide!'] : ['']));
   }
@@ -92,16 +97,17 @@ class Figure extends MusicBoxStage {
   jump() {
     if (this.air) return;
     const n = this.notes[this.next], { sound } = this.ctx; this.air = { t: 0, big: false }; sound.play('whoosh', { v: 0.35, rate: 1.3 });
-    if (n?.star && Math.abs(n.t - this.now) < 0.34) { n.up = this.now; this.air.big = true; }
+    if (n?.star) { if (Math.abs(n.t - this.now) < 0.34) { n.up = this.now; this.air.big = true; } else n.off = this.now - n.t; }
   }
 
   judge() {
-    const R = this.win(this.at(REACH)); let n = this.notes[this.next];
-    while (n && this.now >= n.t) {
-      const d = Math.hypot(this.x - n.x, this.z - n.z);
+    const R = this.win(this.at(REACH)), now = this.now; let n = this.notes[this.next];
+    while (n && now >= n.t - SOON) {
+      n.near = Math.min(n.near ?? 99, Math.hypot(this.x - n.x, this.z - n.z)); if (now < n.t) return;
+      const d = n.near;
       if (n.star) {
-        if (n.up != null && d < R * 2) { const off = Math.abs(n.up - n.t); this.offs.push(`*${Math.round((n.up - n.t) * 100)}`); this.take(n, off < this.win(0.14) ? 2 : 1); this.jumps++; } else if (this.now > n.t + 0.34) this.lose(n); else return;
-      } else if (d < R) { this.offs.push(d.toFixed(0)); this.take(n, d < R * 0.5 ? 2 : 1); } else if (this.now > n.t + 0.12) this.lose(n); else return;
+        if (n.up != null && d < R * 2) { const off = Math.abs(n.up - n.t); this.offs.push(`*${Math.round((n.up - n.t) * 100)}`); this.take(n, off < this.win(0.14) ? 2 : 1); this.jumps++; } else if (now > n.t + 0.34) this.lose(n); else return;
+      } else if (d < R) { this.offs.push(d.toFixed(0)); this.take(n, d < R * 0.5 ? 2 : 1); } else if (now > n.t + LATE) this.lose(n); else return;
       this.next++; n = this.notes[this.next];
     }
     if (!n) this.finish();
@@ -114,7 +120,7 @@ class Figure extends MusicBoxStage {
     this.particles.emit(n.x, ICE + (n.star ? 7 : 3), n.z, { n: n.star ? 30 : 9, spread: n.star ? 26 : 13, up: n.star ? 16 : 9, color: 0xffd35a, size: 0.9, life: 0.6, grav: 26 });
     hud.num(String(this.score), ''); hud.bump(); hud.combo(this.streak >= 4 ? this.streak : 0); this.chase(this.score);
   }
-  lose(n) { n.state = -1; n.at = this.now; this.streak = 0; this.offs.push('x'); this.ctx.feel?.('x', n.star ? 'no jump' : 'note'); this.ctx.hud.combo(0); this.ctx.buzz('bad'); if (n.star) this.ctx.hud.say('No jump', 'red', { dur: 0.7 }); }
+  lose(n) { n.state = -1; n.at = this.now; this.streak = 0; this.offs.push(n.star ? `x*${n.up != null ? `${n.near.toFixed(0)}cm` : n.off != null && Math.abs(n.off) < 1.5 ? Math.round(n.off * 100) : ''}` : `x${Math.min(99, n.near ?? 99).toFixed(0)}`); this.ctx.feel?.('x', n.star ? 'no jump' : 'note'); this.ctx.hud.combo(0); this.ctx.buzz('bad'); if (n.star) this.ctx.hud.say('No jump', 'red', { dur: 0.7 }); }
 
   finish() {
     if (this.phase !== 'skate') return;
@@ -122,7 +128,7 @@ class Figure extends MusicBoxStage {
     hud.say(place === 0 ? 'First!' : ORD[place], place === 0 ? 'gold' : 'white', { big: true, dur: 1.3 });
     // roses from the dolls
     for (let k = 0; k < 40; k++) { const a = Math.random() * TAU; this.particles.emit(this.x + Math.cos(a) * 26, ICE + 26 + Math.random() * 14, this.z + Math.sin(a) * 26, { vx: -Math.cos(a) * 16, vz: -Math.sin(a) * 16, spread: 10, up: 4, color: [0xe8486a, 0xf6a8c0, 0xffffff][k % 3], size: 1.5, life: 1.5, alpha: 1, grav: 34 }); }
-    this.jot(`${this.score} of ${MOST} points, ${this.caught} of ${TUNE.length} notes, ${this.perfect} perfect, ${this.jumps} jumps; how far off (cm; * = jump, hundredths of a second): ${this.offs.join(' ')}`);
+    this.jot(`${this.score} of ${this.most} points, ${this.caught} of ${this.notes.length} notes, ${this.perfect} perfect, ${this.jumps} jumps; how far off (cm; x missed; * = jump, hundredths of a second): ${this.offs.join(' ')}`);
   }
 
   frame(dt, real) {
@@ -154,6 +160,7 @@ class Figure extends MusicBoxStage {
       if (before && n.state === 0 && on > 0 && dot < 32) for (let j = 1; j < 5; j++) { const f = j / 5, d = Math.hypot(n.x - before.x, n.z - before.z), g = R / Math.max(d, 1); if (f < g * 0.9 || f > 1 - g * 0.9) continue; this.put(this.trail, dot++, lerp(before.x, n.x, f), ICE + 0.06, lerp(before.z, n.z, f), on); }
       before = n;
     }
+    for (let i = this.notes.length; i < TUNE.length; i++) for (const m of [this.golden, this.disc, this.ring]) this.put(m, i, 0, -60, 0, 0.0001);
     for (; dot < 36; dot++) this.put(this.trail, dot, 0, -60, 0, 0.0001);
     for (const m of [this.golden, this.stars, this.disc, this.ring, this.trail]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }

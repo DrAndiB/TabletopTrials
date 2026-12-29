@@ -1,7 +1,8 @@
 // Flying rings: along the washing line from ring to ring. Hold on and swing; let go and fly to the next one, which the hands
 // catch by themselves. The dots show where a jump would end: they turn gold as soon as it gets there, and letting go at that
-// very moment gives speed for the next one. A moment too soon, and it is down onto the sheet, a bounce and a second lost.
-// First to the golden ring wins.
+// very moment gives speed for the next one. A gold mark on the way of the hands shows beforehand where that will be. A
+// moment too soon still counts; more than that, and it is down onto the sheet, a bounce and a second lost. First to the
+// golden ring wins, and for gold there must not be a single fall.
 import * as THREE from '../../vendor/three.bundle.js';
 import { WashingStage, LINE, STRAP, GAP, RINGS, LANE, SHEET, BOARD, GOAL } from '../stages/rings.js';
 import { POSES, REST, blendPose } from '../figurine.js';
@@ -9,12 +10,16 @@ import { clamp, damp, lerp, ease, Pacer, ORD } from '../play.js';
 
 const G = 105, L = STRAP + 4;            // gravity; from the line to the middle of a hanging body
 const HAND = 7.9;                        // from the soles to the hands
-const LOW = 63, HIGH = 86;               // how far it swings: at least, and with a run of perfect jumps
+// how far it swings: at least, after a good jump, and with a run of perfect ones. LOW is not much less than MID, so that the
+// gold comes at nearly the same time after every catch: with a slow swing it came late, and whoever kept the rhythm fell
+const LOW = 69, MID = 71, HIGH = 86;
 const START = -52;                       // degrees
 const NOW = 0.1, SOON = 0.24;            // seconds after the dots have turned gold: perfect, and good
-const PAR = [13.0, 11.2, 10.4, 9.9, 9.6];
+const EARLY = [0.08, 0.045, 0.02, 0.01]; // let go so many seconds too soon, and it still goes, just when the gold comes
+const PAR = [12.0, 11.6, 11.0, 10.6, 10.2];
+const GOLD = 1.3;                        // from here on (gold, even when the rivals ease off) a fall costs so much that only a run without one wins
 const CATCH = [8.4, 7.6, 7.0, 6.6];      // how near the hands have to come
-const DOTS = 16, LAST = RINGS - 1;
+const DOTS = 16, ZONE = 9, LAST = RINGS - 1;
 const rad = (a) => (a * Math.PI) / 180, deg = (a) => (a * 180) / Math.PI;
 const swing = (a) => (G / L) * (1 - Math.cos(rad(a)));      // the energy of a swing that goes a degrees up
 
@@ -24,17 +29,19 @@ class Rings extends WashingStage {
     const K = this.ctx.kit;
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.62, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), DOTS); this.dots.frustumCulled = false; this.dots.visible = false; K.group.add(this.dots);
     this.glow = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.34, 8, 36), new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.95 })); this.glow.visible = false; K.group.add(this.glow);
+    // where the hands are when the gold comes, and as long as it is perfect
+    this.zone = new THREE.InstancedMesh(new THREE.SphereGeometry(0.62, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.95 }), ZONE); this.zone.frustumCulled = false; this.zone.visible = false; K.group.add(this.zone);
   }
   reset() {
     this.setMarks(this.at(PAR), 0.75, (v) => `${v.toFixed(2)} s`, { better: 'lower' });
     this.clock = 0; this.place = null; this.falls = 0; this.perfect = 0; this.lates = []; this.ends = null; this.streak = 0;
-    this.b = { on: true, k: 0, a: rad(START), w: 0, x: 0, y: 0, vx: 0, vy: 0, since: 0, mix: 0, ox: 0, oy: 0, bounce: false, open: null }; this.where();
+    this.b = { on: true, k: 0, a: rad(START), w: 0, x: 0, y: 0, vx: 0, vy: 0, since: 0, mix: 0, ox: 0, oy: 0, bounce: false, open: null, wait: false, from: null }; this.where(); this.aimAt();
     for (const p of this.flyers) { p.top = null; if (!p.me) p.pace = new Pacer(LAST, p.c.value, { tau: 0.3, seed: p.i + Math.floor(this.r() * 900), wobble: 0.015, delay: 0.25 }); }
     for (let i = 0; i < 4; i++) for (let k = 0; k < RINGS; k++) this.setRing(i, k, k ? 0 : rad(START));
     this.sheet.dip = 0; this.sheet.on = false; this.free = [];
     this.cut();
   }
-  start() { this.beginCount(); this.ctx.hud.hint('release', 'Hold on. Let go when the dots turn gold'); this.ladder(); }
+  start() { this.beginCount(); this.ctx.hud.hint('release', 'Hold on. Let go when your ring is on the gold'); this.ladder(); }
 
   // the middle of the body from the angle of the swing
   where() { const b = this.b; b.x = b.k * GAP + Math.sin(b.a) * L; b.y = LINE - Math.cos(b.a) * L; }
@@ -52,24 +59,25 @@ class Rings extends WashingStage {
   }
 
   letGo() {
-    const b = this.b, { sound } = this.ctx, a = deg(b.a), f = this.forecast(b.a, b.w, b.k);
+    const b = this.b, { sound } = this.ctx, a = deg(b.a), f = this.forecast(b.a, b.w, b.k), soon = b.wait; b.wait = false;
     b.on = false; b.vx = Math.cos(b.a) * b.w * L; b.vy = Math.sin(b.a) * b.w * L; b.bounce = false; b.from = a; b.will = f.ok;
-    const late = b.open == null ? 0 : b.since - b.open; b.q = !f.ok ? 0 : late < this.win(NOW) ? 2 : late < SOON ? 1 : 0.5; this.setFree(0, b.k); this.lates.push(f.ok ? Math.round(late * 100) : -1);
+    const late = b.open == null ? 0 : b.since - b.open; b.q = !f.ok ? 0 : late < this.win(NOW) && !soon ? 2 : late < SOON ? 1 : 0.5; this.setFree(0, b.k); this.lates.push(soon ? `-${Math.round(b.early * 100)}` : f.ok ? `${Math.round(late * 100)}` : b.open == null ? `x-${Math.round(Math.min(0.99, this.opensIn()) * 100)}` : `x+${Math.round(late * 100)}`);
     sound.play('whoosh', { v: 0.6, rate: 1.1 }); this.ctx.buzz('tick');
     if (!f.ok) this.ctx.hud.say(b.open == null ? 'Too early!' : 'Too late!', 'red', { dur: 0.7 });
     b.since = 0;
   }
-  // seconds until the dots turn gold (for the scripted player)
-  opensIn() { let { a, w } = this.b, t = 0; for (; t < 2; t += 0.01) { if (w > 0 && a > -0.1 && this.forecast(a, w, this.b.k).ok) return t; w -= (G / L) * Math.sin(a) * 0.01; a += w * 0.01; } return t; }
+  // seconds until the dots turn gold; `at` gets the angles there and when it stops being perfect
+  opensIn(at = null) { let { a, w } = this.b, t = 0, o = null; for (; t < 2; t += 0.01) { if (o == null && w > 0 && a > -0.1 && this.forecast(a, w, this.b.k).ok) { o = t; if (!at) return t; at[0] = a; } if (o != null && t >= o + this.win(NOW)) { at[1] = a; return o; } w -= (G / L) * Math.sin(a) * 0.01; a += w * 0.01; } return t; }
+  aimAt() { const z = (this.zoneAt ??= [0, 0]); this.zoneOk = this.opensIn(z) < 1.9; }
   setFree(i, k) { this.free ??= []; this.free.push({ i, k, a: this.sway[i * RINGS + k], w: -1.5 }); }
 
   grab(k) {
     const b = this.b, { sound, hud } = this.ctx, X = k * GAP, hx = b.x, hy = b.y;
     b.k = k; b.on = true; b.since = 0; b.open = null; b.a = clamp(Math.atan2(b.x - X, Math.max(3, LINE - b.y)), rad(-68), rad(25));
     // some of the speed is kept, and a perfect jump goes higher and higher
-    const pot = (G / L) * (1 - Math.cos(b.a)), was = b.E ?? swing(LOW), E = clamp(b.bounce ? swing(LOW) : b.q >= 2 ? was + (swing(HIGH) - was) * 0.4 : b.q >= 1 ? was + (swing(LOW + 7) - was) * 0.4 : swing(LOW), swing(LOW), swing(HIGH));
+    const pot = (G / L) * (1 - Math.cos(b.a)), was = b.E ?? swing(LOW), E = clamp(b.bounce ? swing(LOW) : b.q >= 2 ? was + (swing(HIGH) - was) * 0.4 : was + (swing(b.q >= 1 ? MID : LOW) - was) * 0.4, swing(LOW), swing(HIGH));
     b.E = E; b.w = Math.sqrt(2 * Math.max(0.5, E - pot));
-    this.where(); b.ox = hx - b.x; b.oy = hy - b.y; b.mix = 1;
+    this.where(); this.aimAt(); b.ox = hx - b.x; b.oy = hy - b.y; b.mix = 1;
     if (!b.bounce) { if (b.q >= 2) this.perfect++; this.streak = b.q >= 2 ? this.streak : -1; this.hit(b.q >= 2 ? 2 : 1, b.q >= 2 ? 'Perfect!' : null, { dur: 0.55 }); } else sound.play('click', { v: 0.6 });
     sound.play('block', { v: 0.5, rate: 1.3 });
     if (k >= 3) hud.hint('');
@@ -82,7 +90,7 @@ class Rings extends WashingStage {
     sound.bell(); this.punch(0.08);
     const place = (this.place = this.ladder());
     hud.num(this.value.toFixed(2), ''); hud.bump(); hud.say(place === 0 ? 'First!' : ORD[place], place === 0 ? 'gold' : 'white', { big: true, dur: 1.2 });
-    this.jot(`${this.value.toFixed(2)} s, ${this.perfect} perfect of ${LAST}, ${this.falls} falls; let go so many hundredths after gold: ${this.lates.join(' ')}`);
+    this.jot(`${this.value.toFixed(2)} s, ${this.perfect} perfect of ${LAST}, ${this.falls} falls; let go so many hundredths after gold (- before it, x a fall): ${this.lates.join(' ')}`);
   }
 
   ladder() {
@@ -98,19 +106,22 @@ class Rings extends WashingStage {
     if (this.phase === 'count') {
       const s = this.countdown(evs); if (this.gone != null) this.clock += dt;
       if (!s) return;
-      b.E = swing(LOW + s.q * 7); b.w = Math.sqrt(2 * (b.E - swing(-START))); b.since = 0; this.to('race');
+      b.E = swing(LOW + s.q * 4); b.w = Math.sqrt(2 * (b.E - swing(-START))); b.since = 0; this.aimAt(); this.to('race');
       return;
     }
     if (this.phase !== 'race' && this.phase !== 'over') return;
     this.clock += dt; b.since += dt; b.mix = Math.max(0, b.mix - dt * 7);
     if (this.phase === 'race') {
-      for (const e of evs) if (e.k === 'up' && !e.more && b.on && b.since > 0.14) { this.letGo(); break; }
+      for (const e of evs) if (e.k === 'up' && !e.more && b.on && !b.wait && b.since > 0.14) {
+        if (b.open == null) { const t = this.opensIn(); if (t <= this.win(this.at(EARLY))) { b.wait = true; b.early = t; break; } }
+        this.letGo(); break;
+      }
       hud.num(this.clock.toFixed(1), ''); hud.combo(this.streak >= 3 ? this.streak : 0);
       if (this.clock > 60) { this.done(60, 'Time is up', { dnf: true }); return; }
     }
     if (b.on) {
       b.w -= (G / L) * Math.sin(b.a) * dt; b.a += b.w * dt; this.where();
-      if (b.w <= 0) b.open = null; else if (b.open == null && this.phase === 'race' && b.a > -0.1 && this.forecast(b.a, b.w, b.k).ok) { b.open = b.since; this.ctx.buzz('tick'); sound.play('click', { v: 0.35, rate: 1.6 }); }
+      if (b.w <= 0) b.open = null; else if (b.open == null && this.phase === 'race' && b.a > -0.1 && this.forecast(b.a, b.w, b.k).ok) { b.open = b.since; this.ctx.buzz('tick'); sound.play('click', { v: 0.35, rate: 1.6 }); if (b.wait) { this.letGo(); this.ladder(); return; } }
       if (this.phase === 'over' && this.ends === 'swing' && b.a > rad(38)) { this.ends = 'jump'; b.on = false; this.setFree(0, LAST); const T = 0.7, tx = GOAL, ty = 29; b.vx = (tx - b.x) / T; b.vy = (ty - b.y) / T + (G * T) / 2; b.since = 0; }
     } else if (this.ends !== 'in') {
       b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
@@ -126,8 +137,8 @@ class Rings extends WashingStage {
   }
   // onto the sheet, and up again to the ring that was missed
   bounce(k) {
-    const b = this.b, X = k * GAP - 3, h = LINE - STRAP - 3.4 - b.y, T = Math.sqrt((2 * h) / G);
-    this.falls++; b.vy = G * T; b.vx = (X - b.x) / T; b.bounce = true; b.q = 0; b.E = swing(LOW); this.dip(b.x, 0, 6);
+    const b = this.b, X = k * GAP - 3, h = LINE - STRAP - 3.4 - b.y, T = Math.sqrt((2 * h) / G) * (this.lv < GOLD ? 0.72 : 1.05);
+    this.falls++; b.vy = h / T + (G * T) / 2; b.vx = (X - b.x) / T; b.bounce = true; b.q = 0; b.E = swing(LOW); this.dip(b.x, 0, 6);
     this.miss('Boing!', { dur: 0.6 }); this.ctx.sound.play('boing', { v: 0.9 });
   }
 
@@ -147,6 +158,8 @@ class Rings extends WashingStage {
   // the dots, and a gold ring round the one to catch
   showWay(tt) {
     const b = this.b, on = this.phase === 'race' && b.on && b.w > 0 && b.a > rad(4) && b.since > 0.12; this.dots.visible = on; this.glow.visible = false;
+    const mark = this.phase === 'race' && b.on && this.zoneOk; this.zone.visible = mark;
+    if (mark) { const [p, q] = this.zoneAt, lit = b.a >= p && b.a <= q && b.w > 0; for (let i = 0; i < ZONE; i++) { const a = lerp(p, q, i / (ZONE - 1)), s = lit ? 1.35 : 1; this.m4.makeScale(s, s, s); this.m4.setPosition(b.k * GAP + Math.sin(a) * STRAP, LINE - Math.cos(a) * STRAP, 2.6); this.zone.setMatrixAt(i, this.m4); } this.zone.instanceMatrix.needsUpdate = true; }
     if (!on) return;
     const pts = (this.pts ||= new Float32Array(DOTS * 2)), f = this.forecast(b.a, b.w, b.k, pts, this.ctx.easy ? 1 : this.at([1, 0.5, 0.34, 0.26]));
     for (let i = 0; i < DOTS; i++) { const s = i < f.n ? 1 - 0.5 * (i / DOTS) : 0; this.m4.makeScale(s, s, s); if (i < f.n) this.m4.setPosition(pts[i * 2] + 1.5, pts[i * 2 + 1] + 3.2, 0); this.dots.setMatrixAt(i, this.m4); }
@@ -221,7 +234,7 @@ void LANE;
 
 export default {
   id: 'rings', name: 'Flying rings', season: 'Summer', better: 'lower',
-  how: [{ g: 'release', text: '<b>Hold on</b> and swing, <b>let go</b> to fly to the next ring.' }, { g: 'tap2', text: 'Let go <b>as soon as the dots turn gold</b>: that is fastest.' }],
+  how: [{ g: 'release', text: '<b>Hold on</b> and swing, <b>let go</b> to fly to the next ring.' }, { g: 'tap2', text: 'Let go <b>as soon as your ring is on the gold</b>: that is fastest.' }],
   goal: 'First to the golden ring',
   models: ['garden', 'home', 'bath'],
   loading: 'Hanging out the washing…',

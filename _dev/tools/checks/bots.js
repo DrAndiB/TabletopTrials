@@ -26,6 +26,8 @@ window.CTL = () => {
   return c;
 };
 window.BOT = {};
+// players fitted to a real game log (at the end of this file): TABLE('rings', 40, [['log', 'log']])
+window.FIT = {};
 // reacts to GO! like a person would
 window.startTap = (e, c, st, sigma) => { if (e.phase === 'count' && e.gone != null && !st.go) { st.go = 1; c.later(Math.max(0.12, 0.24 + G() * sigma), () => c.tap()); return true; } return false; };
 BOT.sprint = (e, c, st, sigma) => {
@@ -50,7 +52,8 @@ window.GO = (id, lv, sigma, { max = 150, frames = false, seed = null, easy = fal
   game.ev.ctx.easy = easy;
   game.retry({ lv, seed: seed ?? (Math.random() * 1e6) | 0 });
   const c = CTL(), st = {}, t0 = game.time;
-  while (!out && game.time - t0 < max) game.simulate(1 / 20, () => { c.tick(); BOT[id](game.ev, c, st, sigma); }, frames);
+  const play = sigma === 'log' ? FIT[id] : BOT[id];
+  while (!out && game.time - t0 < max) game.simulate(1 / 20, () => { c.tick(); play(game.ev, c, st, sigma); }, frames);
   game.onEventEnd = keep;
   if (!out) return { value: null, text: 'TIMEOUT ' + game.ev.phase, place: 9, sec: max };
   const me = out.results.findIndex((r, i) => out.competitors[i].human), s = out.def.better === 'lower' ? 1 : -1, mv = out.results[me].dnf ? Infinity : out.results[me].value * s;
@@ -339,4 +342,37 @@ BOT.hockey = (e, c, st, sigma) => {
   let x = null; if (room(e.gateX) > 0.5 && free(e.gateX)) x = e.gateX; else for (const y of [-9.5, 9.5, -6, 6]) if (waited > 0.35 && room(y) > 1.2 && free(y)) { x = y; break; }
   if (x == null && waited > 1.2) x = gx > 0 ? -9.5 : 9.5; if (x == null) return;
   const [dx, dy] = e.flickFor(x), a = G() * sigma * 1.15, s = Math.sin(a), k = Math.cos(a); st.go = { t, x: innerWidth / 2, y: innerHeight * 0.78, d: [dx * k - dy * s, dx * s + dy * k] }; c.press(st.go.x, st.go.y);
+};
+
+// ---------------------------------------------------------------- fitted to the game log of 29 December 2026
+// Rings: lets go in a rhythm of its own, about 0.4 s after the catch, and only half follows the gold when it comes sooner or
+// later; the first jump is a reaction to the gold, and after a bounce the rhythm is gone. (Log: 2.3 falls a go; after a late
+// jump 14 of 27 fell, after a bounce 20 of 58, otherwise 21 of 293.)
+FIT.rings = (e, c, st) => {
+  if (e.phase === 'count' && e.gone != null && !st.go) { st.go = 1; c.later(Math.max(0.12, 0.27 + G() * 0.06), () => c.press()); return; }
+  if (e.phase !== 'race') { if (c.down && e.phase !== 'count') c.release(); return; }
+  const b = e.b, t = __tt.game.time;
+  if (!b.on) { if (!c.down && b.since > 0.12) c.press(); st.k = null; return; }
+  if (!c.down) { if (!b.wait) c.press(); return; }
+  if (st.k !== b.k) {
+    const o = e.opensIn(), first = st.first === undefined; st.first = false; st.k = b.k;
+    st.at = t + Math.max(0.15, first ? o + 0.265 + G() * 0.055 : b.bounce ? 0.36 + G() * 0.125 : 0.35 + 0.7 * Math.min(0.06, o - 0.25) + G() * 0.06);
+  }
+  if (t >= st.at) { c.release(); st.at = t + 0.3; }
+};
+// Figure skating: goes to the next note only when the one before is over, needs its time for the way, ends up beside it by a
+// share of the way, and has one more look if there is time; a missed note costs it a moment. (Log: 27% missed after a note
+// that was caught, 68% after a missed one, 8% and 40% when there were two beats of time; 20 of 33 jumps.)
+FIT.figure = (e, c, st) => {
+  if (e.phase !== 'skate') { if (c.down) c.release(); return; }
+  const F = window.FP ?? [0.07, 0.2, 0.18, 0.025, 0.26], t = __tt.game.time, one = Math.min(innerWidth, innerHeight) / 360, n = e.notes[e.next]; if (!n) return;
+  if (!c.down) { if (t > (st.again || 0) && !e.air) { c.press(innerWidth / 2, innerHeight * 0.72); st.i = null; } return; }
+  if (st.i !== n.i) {
+    const d = Math.hypot(n.x - e.tx, n.z - e.tz), s = d * F[2] + 1, lost = e.notes[e.next - 1]?.state === -1; st.i = n.i; st.from = [e.tx, e.tz];
+    st.t0 = e.now + F[0] + Math.abs(G()) * 0.05 + (lost ? F[3] : 0); st.T = F[1] + d * 0.008 + G() * 0.03; st.ex = G() * s; st.ez = G() * s; st.fix = false; st.up = 0.02 + G() * F[4];
+  }
+  if (n.star && e.now >= n.t + st.up) { c.release(); st.again = t + 0.36; return; }
+  if (!st.fix && e.now > st.t0 + st.T + 0.16) { st.fix = true; st.from = [e.tx, e.tz]; st.t0 = e.now; st.T = 0.14; st.ex *= 0.35; st.ez *= 0.35; }
+  const u = Math.min(1, Math.max(0, (e.now - st.t0) / st.T)), k = u * u * (3 - 2 * u), wx = st.from[0] + (n.x + st.ex - st.from[0]) * k, wz = st.from[1] + (n.z + st.ez - st.from[1]) * k;
+  if (t > (st.mv || 0)) { st.mv = t + 1 / 60; c.move(c.x + ((wx - e.tx) / e.sx) * one, c.y + ((wz - e.tz) / e.sz) * one); }
 };

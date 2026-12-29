@@ -23,14 +23,14 @@ freezer, with stuffed animals, garden gnomes and ice lollies watching. Sibling o
 | Pole vault | Press and hold on the gold tape to plant the straw, let go when it stands up straight. |
 | Speed climbing | Up the fridge on magnets: tap left or right, wherever the next one is. Ten right in a row and you leap. |
 | Hammer throw | A tea bag on the picnic blanket. Draw circles to spin it faster, let go as it flies over the gold. A cup of tea is worth ten metres. |
-| Flying rings | Along the washing line from ring to ring: let go when the dots turn gold. Too soon, and it is a bounce on the bed sheet. |
+| Flying rings | Along the washing line from ring to ring: let go when your ring is on the gold. Too soon, and it is a bounce on the bed sheet. |
 | Ski jump | Hold to crouch, let go on the gold tape, slide up and down to ride the fan's wind, let go to land. |
 | Speed skating | Slide across the ice: the inside is short, a rival's slipstream is fast. Swing out for a slingshot. |
 | Curling | Two rounds of three caps each, everybody throws in turn, and the second round goes the other way round: pull back and let go like a catapult, rub to carry or bend the cap. Knock the others off the target. A tap hurries the rivals along. |
 | Bobsled | Slide to steer onto the gold strips, round the toys left in the tube. |
 | Halfpipe | Hold, let go when the gold lights up for height, swipe where the arrow points for tricks. Land in time. |
 | Biathlon | Three laps, a stop at the range after the first two. Hold and let go to keep the pulse in the green: the longer, the faster. Let go before the range; there, tap as the sight crosses the cap. |
-| Downhill | Down the stairs on the folds of a duvet: hold on the way down to be heavy, let go before the hill to fly. |
+| Downhill | Down the stairs on the folds of a duvet: hold on the way down to be heavy, let go before the hill to fly, hold again when the ring on the duvet is on the gold. |
 | Figure skating | On the mirror of a music box: slide from note to note and be there when the ring closes; on a star, let go to jump. What you catch, you hear. |
 | Ice hockey | Twenty seconds in the freezer: flick the liquorice past the penguin. Through the gold gate it counts three. |
 

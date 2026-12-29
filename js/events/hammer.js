@@ -9,7 +9,7 @@ import { TAU, wrapAngle } from '../util.js';
 
 const RATE = 2.2;                        // circles a second for full power
 const THROWS = 3, PLOP = 10;             // metres for a cup
-const WIDE = 78;                         // the bag may leave this many degrees early or late
+const WIDE = [112, 78];                  // the bag may leave this many degrees early or late; more for bronze, where most let go too late
 const PAR = [66, 79, 89, 95, 99];
 const DIZZY = 5.5;                       // seconds of turning before the head spins
 const deg = (a) => (a * 180) / Math.PI, rad = (a) => (a * Math.PI) / 180;
@@ -21,12 +21,13 @@ class Hammer extends PicnicStage {
     const { kit: K } = this.ctx;
     // where to let go: a gold arc on the mat, on the side the bag comes round
     const arc = (a, o, r0 = 9.1, r1 = 12.6) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40, 1, -a, a * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: o, depthWrite: false })); m.position.y = TOP + 0.12; m.renderOrder = 1; K.group.add(m); return m; };
-    this.gold = arc(rad(46), 0.9); this.pale = arc(rad(WIDE), 0.35);
+    this.gold = arc(rad(46), 0.9); this.pales = WIDE.slice(0, 2).map((w) => arc(rad(w), 0.35)); this.pale = this.pales[1];
     this.up = new THREE.Vector3(0, -1, 0); this.dir = new THREE.Vector3();
     this.phi = 0;
   }
   reset() {
     this.setMarks(this.at(PAR), 4, (v) => `${v.toFixed(1)} m`, { step: 0.1 });
+    this.pales.forEach((m) => { m.visible = false; }); this.pale = this.pales[this.lv < 0.5 ? 0 : 1];
     this.best = null; this.n = 0; this.marks = []; this.place = null; this.streak = 0;
     for (const t of this.throwers) { t.flag.visible = !t.me; if (!t.me) t.flag.position.set(t.c.value / M_PER, TOP, -9 + t.i * 5); }
     this.net.material.opacity = 0.12; this.ready(); this.cut();
@@ -96,7 +97,7 @@ class Hammer extends PicnicStage {
 
   // it leaves along its circle: straight ahead when the bag is right beside the thrower
   throw() {
-    const { hud, sound } = this.ctx, e = deg(wrapAngle(this.phi + (this.turn * Math.PI) / 2)), wide = this.win(WIDE), power = this.p, from = this.bagAt(this.phi, power);
+    const { hud, sound } = this.ctx, e = deg(wrapAngle(this.phi + (this.turn * Math.PI) / 2)), wide = this.win(this.lv < 0.5 ? WIDE[0] : WIDE[1]), power = this.p, from = this.bagAt(this.phi, power);
     sound.setLoop('wind', 0); hud.hint(''); sound.whoosh(1); this.ctx.buzz('go');
     this.said = `power ${power.toFixed(2)} (${(Math.abs(this.wt) / TAU).toFixed(1)} circles a second), let go ${Math.abs(Math.round(e))} deg ${e * this.turn < 0 ? 'early' : 'late'}, ${this.spin.toFixed(1)} s`;
     if (Math.abs(e) > wide) {

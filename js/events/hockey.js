@@ -19,7 +19,7 @@ class Hockey extends FreezerStage {
 
   reset() {
     this.setMarks(Math.round(this.at(PAR)), 3, (v) => `${Math.round(v)} points`, { step: 1, noise: 0.4 });
-    this.score = 0; this.goals = 0; this.golds = 0; this.shots = 0; this.place = null; this.streak = 0; this.left = TIME; this.running = false; this.log = [];
+    this.score = 0; this.goals = 0; this.golds = 0; this.shots = 0; this.place = null; this.streak = 0; this.left = TIME; this.running = false; this.log = []; this.took = [];
     this.g = { x: 0, v: 0, ph: this.r() * 6, mood: 0, dive: 0 }; this.gateX = 0; this.gateW = this.at(GATE); this.clockT = 0; this.keyX = 0; this.mark.visible = false; this.bulge = null; this.old = null; this.swing = 9; this.kick = 0; this.hx = -5; this.flicked = false; this.early = null;
     this.fresh(true); this.cut();
   }
@@ -61,7 +61,7 @@ class Hockey extends FreezerStage {
   flick(dx, dy) { this.flicked = true; if (this.p.state !== 'lie' || this.placed < 0.1) { this.early = { dx, dy, t: this.clockT }; return; } this.fire(this.aimFor(dx, dy)); }
   fire(x) {
     const p = this.p, { sound, buzz } = this.ctx; if (this.phase !== 'play' || p.state !== 'lie' || this.placed < 0.1) return;
-    this.running = true; this.shots++; this.early = null;
+    if (this.running) this.took.push(this.placed); this.running = true; this.shots++; this.early = null;
     // just outside is still a goal in the easier rounds: a thumb is no ruler
     const kind = this.win(this.at([2.2, 1.5, 0.8, 0.4])), a = Math.abs(x); if (a > POST - 1.6 && a < POST - 1.6 + kind) x = Math.sign(x) * (POST - 1.9);
     x = clamp(x, -44, 44); const l = Math.hypot(x - p.x, GOAL - SPOT); Object.assign(p, { state: 'fly', t: 0, aim: x, vx: ((x - p.x) / l) * SHOT, vz: ((GOAL - SPOT) / l) * SHOT, seen: false }); this.swing = 0;
@@ -109,7 +109,7 @@ class Hockey extends FreezerStage {
     if (this.phase !== 'play') return;
     this.to('end'); this.mark.visible = false; const { hud, sound } = this.ctx, place = this.chase(this.score); hud.hint(''); hud.combo(0); hud.num(String(this.score), ''); sound.whistle(0.6);
     hud.say(place === 0 ? 'First!' : ORD[place], place === 0 ? 'gold' : 'white', { big: true, dur: 1.3 });
-    this.jot(`${this.score} points, ${this.shots} shots, ${this.goals} goals, ${this.golds} gold; aim/penguin (g goal, G gold, S saved, P post, W wide, I ice cube): ${this.log.join(' ')}`);
+    this.jot(`${this.score} points, ${this.shots} shots, ${this.goals} goals, ${this.golds} gold; aim/penguin (g goal, G gold, S saved, P post, W wide, I ice cube): ${this.log.join(' ')}; seconds to aim ${(this.took.reduce((a, b) => a + b, 0) / Math.max(1, this.took.length)).toFixed(2)}`);
   }
 
   // ------------------------------------------------------------- the picture
